@@ -252,7 +252,15 @@
 
     <div id="blocoDm">
     <h3 id="tituloDm">3. Mensagem no direct</h3>
-    <label class="check" style="margin-top:0">Pedir um dado antes de mandar o link?</label>
+    <label class="check" style="margin-top:0"><input type="checkbox" id="edSeguidores" onchange="ajustarCampos()"> Só entregar para quem me segue</label>
+    <div id="blocoSeguir">
+      <label>Mensagem pedindo para seguir</label>
+      <textarea id="edMsgSeguir" placeholder="Oi {nome}! Pra receber, é só me seguir (se ainda não segue) e tocar no botão abaixo 👇"></textarea>
+      <label>Texto do botão</label>
+      <input id="edBtSeguir" maxlength="20" placeholder="Quero receber">
+      <div class="dica">Quem já te segue recebe na hora. Quem não segue recebe esta mensagem com o botão e, ao tocar, o sistema confere de novo. No <b>comentário</b>, todo mundo recebe primeiro esta mensagem: a Meta só deixa conferir depois que a pessoa toca no botão.</div>
+    </div>
+    <label class="check">Pedir um dado antes de mandar o link?</label>
     <select id="edColetar" onchange="ajustarCampos()">
       <option value="">Não, mandar direto</option>
       <option value="email">Sim, pedir e-mail</option>
@@ -346,7 +354,7 @@ async function carregar() {
     <div class="auto">
       <div style="cursor:pointer;flex:1" onclick="abrirEditor('${a.id}')">
         <div class="nome">${esc(a.nome)}</div>
-        <div class="info"><span class="pill cinza">${NOMES[a.gatilho]}</span>${a.qualquer ? 'qualquer texto' : esc(a.palavras.join(', ') || '—')}${a.postLegenda ? ' · post: ' + esc(a.postLegenda.slice(0, 40)) : ''}${a.coletar ? ' · pede ' + a.coletar : ''} · <b>${a.disparos || 0}</b> disparos</div>
+        <div class="info"><span class="pill cinza">${NOMES[a.gatilho]}</span>${a.qualquer ? 'qualquer texto' : esc(a.palavras.join(', ') || '—')}${a.postLegenda ? ' · post: ' + esc(a.postLegenda.slice(0, 40)) : ''}${a.coletar ? ' · pede ' + a.coletar : ''}${a.soSeguidores ? ' · só seguidores' : ''} · <b>${a.disparos || 0}</b> disparos</div>
       </div>
       <label class="sw" title="Ligar/desligar"><input type="checkbox" ${a.ativa ? 'checked' : ''} onchange="alternar('${a.id}', this.checked)"><span></span></label>
     </div>`).join('') : '<div class="vazio">Nenhuma automação ainda. Crie a primeira: alguém comenta “QUERO” e recebe o link no direct.</div>';
@@ -376,6 +384,7 @@ function abrirEditor(id) {
   $('edQualquer').checked = !!a.qualquer; $('edExata').checked = !!a.exata; $('edMencao').checked = !!a.mencao;
   $('edPublicas').value = (a.respostasPublicas || []).join('\n'); $('edColetar').value = a.coletar || ''; $('edPergunta').value = a.perguntaColeta || '';
   $('edMsg').value = a.mensagem || ''; $('edBt').value = a.botaoTexto || ''; $('edLink').value = a.botaoLink || ''; $('edTag').value = a.tag || ''; $('edAtiva').checked = a.ativa !== false;
+  $('edSeguidores').checked = !!a.soSeguidores; $('edMsgSeguir').value = a.mensagemSeguir || ''; $('edBtSeguir').value = a.botaoSeguir || '';
   $('edExcluir').style.display = id ? '' : 'none';
   $('gradePosts').innerHTML = '';
   escolherPost(a.postId || '', a.postLegenda || '');
@@ -403,6 +412,7 @@ function ajustarCampos() {
   $('blocoMencao').style.display = g === 'story' ? '' : 'none';
   $('tituloDm').textContent = (g === 'comentario' ? '3' : '2') + '. Mensagem no direct';
   $('edPalavras').disabled = $('edQualquer').checked;
+  $('blocoSeguir').style.display = $('edSeguidores').checked ? '' : 'none';
   const col = $('edColetar').value;
   $('blocoPergunta').style.display = col ? '' : 'none';
   $('rotuloMsg').textContent = col ? 'Mensagem com o link (enviada depois que a pessoa responder)' : 'Mensagem com o link';
@@ -431,6 +441,7 @@ async function salvarAuto() {
     palavras: $('edPalavras').value, qualquer: $('edQualquer').checked, exata: $('edExata').checked, mencao: $('edMencao').checked,
     postId: postSel.id, postLegenda: postSel.legenda, respostasPublicas: $('edPublicas').value,
     coletar: $('edColetar').value, perguntaColeta: $('edPergunta').value, mensagem: $('edMsg').value,
+    soSeguidores: $('edSeguidores').checked, mensagemSeguir: $('edMsgSeguir').value, botaoSeguir: $('edBtSeguir').value,
     botaoTexto: $('edBt').value, botaoLink: $('edLink').value.trim(), tag: $('edTag').value, ativa: $('edAtiva').checked,
   };
   if (!corpo.qualquer && !corpo.palavras.trim() && !(corpo.gatilho === 'story' && corpo.mencao)) return toast('Coloque pelo menos uma palavra-chave');

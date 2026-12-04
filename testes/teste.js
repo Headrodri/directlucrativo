@@ -4,6 +4,7 @@ const crypto = require('crypto'), fs = require('fs'), path = require('path'), os
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dl-'));
 Object.assign(process.env, { DATA_DIR: dir, VERIFY_TOKEN: 'frase', PAINEL_SENHA: 'senha', APP_SECRET: 'segredo-meta', META_APP_ID: '111', META_CONFIG_ID: '222', PUBLIC_URL: 'https://exemplo.up.railway.app', IG_TOKEN: '' });
 const chamadas = [];
+const seguidores = new Set(); // quem "segue" a conta na Meta de mentira
 let tokenAtual = 'EAAunificado';
 global.fetch = async (url, op = {}) => {
   const u = new URL(url); const corpo = op.body ? JSON.parse(op.body) : null;
@@ -20,6 +21,7 @@ global.fetch = async (url, op = {}) => {
   if (/\/\d+$/.test(u.pathname) && (u.searchParams.get('fields') || '').startsWith('mentioned_comment')) return r({ mentioned_comment: { text: 'Olha o @head_rodri aqui', media: { username: 'loja.amiga' } } });
   if (/\/\d+$/.test(u.pathname) && (u.searchParams.get('fields') || '').startsWith('mentioned_media')) return r({ mentioned_media: { caption: 'Aula incrível com head_rodri', username: 'aluna.bia' } });
   if (u.pathname.endsWith('/mentions')) return r({ id: 'c77' });
+  if (/\/\d+$/.test(u.pathname) && (u.searchParams.get('fields') || '').includes('is_user_follow_business')) { const id = u.pathname.split('/').pop(); return r({ is_user_follow_business: seguidores.has(id), name: 'Pessoa ' + id, username: 'pessoa' + id }); }
   if (/\/\d+$/.test(u.pathname)) return r({ name: 'Ana Souza', username: 'ana.souza' });
   return { ok: false, status: 404, json: async () => ({ error: { message: 'rota não simulada ' + u.pathname } }) };
 };
@@ -197,6 +199,48 @@ servidor.listen(0, async () => {
   cts = JSON.parse((await req('GET', '/api/contatos', null, H)).body);
   ok(!chamadas.some((c) => c.p.endsWith('/messages')), 'nenhum desses avisos gerou mensagem (nem boas-vindas)');
   ok(!cts.some((c) => ['990', '991', '992', '993', '994'].includes(c.id)), 'nenhum virou contato novo');
+
+  console.log('\n— 15. Só entregar para quem me segue');
+  await req('POST', '/api/boas-vindas', { ativa: false, mensagem: '' }, H);
+  await req('POST', '/api/automacoes', { nome: 'Seguidores DM', gatilho: 'dm', palavras: 'vip', mensagem: 'Link VIP 👇', botaoTexto: 'Entrar', botaoLink: 'https://vip.com', soSeguidores: true, mensagemSeguir: 'Me segue pra liberar, {nome}!', botaoSeguir: 'Liberar' }, H);
+  const dmVip = (id, extra) => JSON.stringify({ object: 'instagram', entry: [{ id: '178414', messaging: [{ sender: { id }, recipient: { id: '178414' }, ...extra }] }] });
+  const envia = async (b) => { await req('POST', '/webhook', b, { 'x-hub-signature-256': assinar(b) }); await espera(300); };
+  const msgsPara = (id) => chamadas.filter((c) => c.p.endsWith('/messages') && c.corpo.recipient.id === id);
+  // a) quem já segue recebe direto
+  seguidores.add('701'); chamadas.length = 0;
+  await envia(dmVip('701', { message: { mid: 'v1', text: 'vip' } }));
+  ok(msgsPara('701').some((c) => c.corpo.message.attachment?.payload.buttons[0].url === 'https://vip.com'), 'quem já segue recebe o link na hora');
+  // b) quem não segue recebe o pedido com botão
+  chamadas.length = 0;
+  await envia(dmVip('702', { message: { mid: 'v2', text: 'vip' } }));
+  let m702 = msgsPara('702')[0];
+  ok(m702 && /Me segue pra liberar, \S+!/.test(m702.corpo.message.attachment.payload.text) && m702.corpo.message.attachment.payload.buttons[0].type === 'postback' && m702.corpo.message.attachment.payload.buttons[0].title === 'Liberar', 'quem não segue recebe "me segue" com o botão "Liberar"');
+  const payloadSeguir = m702.corpo.message.attachment.payload.buttons[0].payload;
+  // c) tocou sem seguir: pede de novo com "Já segui"
+  chamadas.length = 0;
+  await envia(dmVip('702', { postback: { mid: 'p1', title: 'Liberar', payload: payloadSeguir } }));
+  m702 = msgsPara('702')[0];
+  ok(m702 && /Ainda não te encontrei/.test(m702.corpo.message.attachment.payload.text) && m702.corpo.message.attachment.payload.buttons[0].title === 'Já segui ✅', 'tocou sem seguir: recebe "ainda não te encontrei" com "Já segui"');
+  // d) seguiu e tocou: recebe o link
+  seguidores.add('702'); chamadas.length = 0;
+  await envia(dmVip('702', { postback: { mid: 'p2', title: 'Já segui ✅', payload: payloadSeguir } }));
+  ok(msgsPara('702').some((c) => c.corpo.message.attachment?.payload.buttons[0].url === 'https://vip.com'), 'seguiu e tocou: recebe o link');
+  // e) digitou "já segui" em vez de tocar
+  chamadas.length = 0;
+  await envia(dmVip('703', { message: { mid: 'v3', text: 'vip' } }));
+  seguidores.add('703'); chamadas.length = 0;
+  await envia(dmVip('703', { message: { mid: 'v4', text: 'Já segui!' } }));
+  ok(msgsPara('703').some((c) => c.corpo.message.attachment?.payload.buttons[0].url === 'https://vip.com'), 'quem digita "já segui" também recebe o link');
+  // f) comentário: primeiro sempre o botão (a Meta só deixa conferir depois do toque)
+  await req('POST', '/api/automacoes', { nome: 'Seguidores comentário', gatilho: 'comentario', palavras: 'eu quero vip', mensagem: 'Link VIP 👇', botaoLink: 'https://vip.com', soSeguidores: true }, H);
+  seguidores.add('704'); chamadas.length = 0;
+  const comVip = JSON.stringify({ object: 'instagram', entry: [{ id: '178414', changes: [{ field: 'comments', value: { from: { id: '704', username: 'pessoa704' }, comment_id: 'CV1', text: 'eu quero vip', media: { id: 'M9' } } }] }] });
+  await envia(comVip);
+  const priv = chamadas.find((c) => c.p.endsWith('/messages') && c.corpo.recipient.comment_id === 'CV1');
+  ok(priv && priv.corpo.message.attachment.payload.buttons[0].type === 'postback' && priv.corpo.message.attachment.payload.buttons[0].title === 'Quero receber', 'comentário: a resposta privada vai com o botão "Quero receber" (sem link ainda)');
+  chamadas.length = 0;
+  await envia(dmVip('704', { postback: { mid: 'p3', title: 'Quero receber', payload: priv.corpo.message.attachment.payload.buttons[0].payload } }));
+  ok(msgsPara('704').some((c) => c.corpo.message.attachment?.payload.buttons[0].url === 'https://vip.com'), 'quem comentou, segue e tocou no botão recebe o link');
 
   await espera(500); // deixa o sistema terminar de salvar
   servidor.close(); fs.rmSync(dir, { recursive: true, force: true });

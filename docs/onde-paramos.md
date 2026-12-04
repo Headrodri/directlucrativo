@@ -37,7 +37,9 @@
   1. Rodrigo vai conferir a **situação cadastral** do CNPJ antigo da agência na Receita (precisa estar ATIVA): https://solucoes.receita.fazenda.gov.br/servicos/cnpjreva/cnpjreva_solicitacao.asp
   2. Confirmar o domínio comprado (headrodri.com.br?). Ele pode servir para site e e-mail da verificação e, depois, para o endereço do painel.
   3. Só então iniciar a verificação em https://business.facebook.com/latest/settings/security_center
-- **Ideia aprovada para depois de publicar:** opção "só entregar para quem me segue" (seguidor como condição).
+- **Feito:** opção "Só entregar para quem me segue" no editor de automação.
+- **Domínio headrodri.com.br:** TXT da Meta salvo no Registro.br (modo avançado). Aguardando a transição do DNS do Registro.br terminar para a Meta encontrar o código.
+- **Próximos (aprovados):** site principal em headrodri.com.br (falta: nome no site, frase, contato, se pode mostrar razão social/CNPJ) e painel em direct.headrodri.com.br. Tudo continua hospedado na Railway.
 - **Novidades já no ar:** Lives, resposta a menções e origem por link ig.me.
 
 ## Próximos passos

@@ -21,6 +21,7 @@ Automação do Instagram para a sua conta, sem mensalidade de ferramenta. Você 
 | **Disparo em massa** | Manda uma mensagem para quem falou com você nas últimas 24h, com filtro por etiqueta. |
 | **Boas-vindas** | Resposta automática na primeira mensagem de alguém. |
 | **Histórico e testador** | Mostra o que foi disparado e os erros, e testa se uma palavra-chave funciona antes de postar. |
+| **Só para seguidores** | Opção em cada automação: quem já te segue recebe o link; quem não segue recebe "me segue e toca no botão" e o sistema confere de novo. No comentário, a primeira mensagem sempre vai com o botão (a Meta só deixa conferir depois do toque). |
 | **Lives** | Automações de comentário com "Todos os posts" também valem nos comentários das suas Lives (o direct só sai enquanto a Live está no ar). |
 | **Menções** | Quando alguém marca você num post ou comentário de outra pessoa, o sistema responde em público (a Meta não permite direct nesse caso). |
 | **Origem do contato** | Quem chega pelo link `ig.me/m/SUA_CONTA?ref=codigo` ganha a etiqueta com o código, e a planilha mostra a coluna "origem". |

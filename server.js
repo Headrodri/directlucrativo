@@ -198,7 +198,58 @@ const COLETA = {
 };
 
 // Primeira mensagem de uma automação: se ela coleta dados, pergunta primeiro; senão entrega direto.
+// ---------- "Só entregar para quem me segue" ----------
+const SEGUIR_PADRAO = 'Oi {nome}! Pra receber, é só me seguir (se ainda não segue) e tocar no botão abaixo 👇';
+const SEGUIR_AINDA_NAO = 'Ainda não te encontrei nos meus seguidores 😅 Me segue e toca de novo no botão 👇';
+const PAYLOAD_SEGUIR = 'DL_SEGUIR:';
+
+// Mensagem com um botão de resposta (a pessoa toca e o sistema recebe o aviso "messaging_postbacks")
+async function enviarBotaoResposta(destino, texto, titulo, payload) {
+  const recipient = destino.commentId ? { comment_id: destino.commentId } : { id: destino.id };
+  try {
+    return await graph('POST', `/${idConta()}/messages`, {
+      recipient,
+      message: { attachment: { type: 'template', payload: { template_type: 'button', text: texto.slice(0, 640), buttons: [{ type: 'postback', title: titulo.slice(0, 20), payload }] } } },
+    });
+  } catch (e) {
+    console.warn('Botão de resposta não aceito, tentando resposta rápida:', e.message);
+    return graph('POST', `/${idConta()}/messages`, {
+      recipient,
+      message: { text: texto.slice(0, 1000), quick_replies: [{ content_type: 'text', title: titulo.slice(0, 20), payload }] },
+    });
+  }
+}
+
+// A Meta só informa se a pessoa segue depois que ela mandou mensagem ou tocou num botão
+async function segueAConta(contato) {
+  const p = await graph('GET', `/${contato.id}`, null, { fields: 'is_user_follow_business,name,username' });
+  if (p.username && !contato.username) contato.username = p.username;
+  if (p.name && !contato.nome) contato.nome = p.name.split(' ')[0];
+  return p.is_user_follow_business === true;
+}
+
+async function pedirParaSeguir(auto, contato, destino, primeiraVez) {
+  const texto = preencher(primeiraVez ? auto.mensagemSeguir || SEGUIR_PADRAO : SEGUIR_AINDA_NAO, contato);
+  const titulo = primeiraVez ? auto.botaoSeguir || 'Quero receber' : 'Já segui ✅';
+  await enviarBotaoResposta(destino, texto, titulo, PAYLOAD_SEGUIR + auto.id);
+  contato.estado = { seguir: auto.id };
+  salvar();
+}
+
+// Começa uma automação: se ela é "só para seguidores", confere antes de entregar
+async function iniciarAutomacao(auto, contato, destino) {
+  if (!auto.soSeguidores) return dispararAutomacao(auto, contato, destino);
+  if (destino.commentId) return pedirParaSeguir(auto, contato, destino, true); // no comentário ainda não dá para conferir
+  let segue;
+  try { segue = await segueAConta(contato); }
+  catch (e) { registrar('erro', contato.username, 'Não consegui conferir se segue (link entregue mesmo assim): ' + e.message, auto.nome); segue = true; }
+  if (segue) return dispararAutomacao(auto, contato, destino);
+  await pedirParaSeguir(auto, contato, destino, true);
+  registrar('pediu para seguir', contato.username, '', auto.nome);
+}
+
 async function dispararAutomacao(auto, contato, destino) {
+  if (contato.estado?.seguir) contato.estado = null;
   if (auto.coletar && COLETA[auto.coletar]) {
     await enviar(destino, { texto: preencher(auto.perguntaColeta || (auto.coletar === 'email' ? 'Me passa seu melhor e-mail que eu já te mando 👇' : 'Me passa seu WhatsApp com DDD que eu já te mando 👇'), contato) });
     contato.estado = { coletar: auto.coletar, automacaoId: auto.id, tentativas: 0 };
@@ -231,7 +282,7 @@ async function aoComentar(valor) {
     try { await responderComentario(commentId, preencher(sortear(respostas), contato)); }
     catch (e) { registrar('erro', autor.username, 'Resposta pública: ' + e.message, auto.nome); }
   }
-  try { await dispararAutomacao(auto, contato, { commentId }); registrar('enviado', autor.username, 'Direct enviado', auto.nome); }
+  try { await iniciarAutomacao(auto, contato, { commentId }); registrar('enviado', autor.username, auto.soSeguidores ? 'Direct enviado (pedindo para seguir)' : 'Direct enviado', auto.nome); }
   catch (e) { registrar('erro', autor.username, 'Direct: ' + e.message, auto.nome); }
 }
 
@@ -273,6 +324,22 @@ async function aoReceberMensagem(ev) {
   const texto = ev.message?.text || ev.postback?.payload || '';
   if (!contato.username) buscarPerfil(contato);
 
+  // 0) Resposta ao pedido de "me segue"
+  const payload = ev.postback?.payload || ev.message?.quick_reply?.payload || '';
+  const digitouQueSegue = contato.estado?.seguir && /^(ja segui|segui|pronto|ja sigo|sigo|ok)[ !.✅]*$/.test(normalizar(texto));
+  if (payload.startsWith(PAYLOAD_SEGUIR) || digitouQueSegue) {
+    const auto = db.automacoes.find((a) => a.id === (payload.startsWith(PAYLOAD_SEGUIR) ? payload.slice(PAYLOAD_SEGUIR.length) : contato.estado.seguir));
+    if (!auto) return;
+    let segue;
+    try { segue = await segueAConta(contato); }
+    catch (e) { registrar('erro', contato.username, 'Não consegui conferir se segue (link entregue mesmo assim): ' + e.message, auto.nome); segue = true; }
+    try {
+      if (segue) { await dispararAutomacao(auto, contato, destino); registrar('enviado', contato.username, 'Seguidor confirmado: link entregue', auto.nome); }
+      else { await pedirParaSeguir(auto, contato, destino, false); registrar('ainda não segue', contato.username, '', auto.nome); }
+    } catch (e) { registrar('erro', contato.username, e.message, auto.nome); }
+    return;
+  }
+
   // 1) Está no meio de uma coleta (e-mail / WhatsApp)?
   if (contato.estado?.coletar) {
     const regra = COLETA[contato.estado.coletar];
@@ -299,7 +366,7 @@ async function aoReceberMensagem(ev) {
     const auto = db.automacoes.find((a) => a.ativa && a.gatilho === 'story' && (ehMencao ? a.qualquer || a.mencao : bateGatilho(a, texto)));
     if (auto) {
       registrar(ehMencao ? 'menção no story' : 'resposta ao story', contato.username, texto, auto.nome);
-      try { await dispararAutomacao(auto, contato, destino); } catch (e) { registrar('erro', contato.username, e.message, auto.nome); }
+      try { await iniciarAutomacao(auto, contato, destino); } catch (e) { registrar('erro', contato.username, e.message, auto.nome); }
       return;
     }
   }
@@ -308,7 +375,7 @@ async function aoReceberMensagem(ev) {
   const auto = db.automacoes.find((a) => a.ativa && a.gatilho === 'dm' && bateGatilho(a, texto));
   if (auto) {
     registrar('direct', contato.username, texto, auto.nome);
-    try { await dispararAutomacao(auto, contato, destino); } catch (e) { registrar('erro', contato.username, e.message, auto.nome); }
+    try { await iniciarAutomacao(auto, contato, destino); } catch (e) { registrar('erro', contato.username, e.message, auto.nome); }
     return;
   }
 
@@ -513,6 +580,9 @@ function limparAutomacao(a) {
     botaoLink: /^https?:\/\//.test(a.botaoLink || '') ? a.botaoLink : '',
     coletar: ['email', 'whatsapp'].includes(a.coletar) ? a.coletar : '',
     perguntaColeta: String(a.perguntaColeta || ''),
+    soSeguidores: !!a.soSeguidores,
+    mensagemSeguir: String(a.mensagemSeguir || '').slice(0, 640),
+    botaoSeguir: String(a.botaoSeguir || '').slice(0, 20),
     tag: String(a.tag || '').trim().slice(0, 40),
     disparos: Number(a.disparos || 0),
     criadaEm: a.criadaEm || Date.now(),
