@@ -17,6 +17,9 @@ global.fetch = async (url, op = {}) => {
   if (u.pathname.endsWith('/replies')) return r({ id: 'c2' });
   if (u.pathname.endsWith('/media')) return r({ data: [{ id: 'p1', caption: 'post' }] });
   if (u.pathname.endsWith('/me') && u.host === 'graph.instagram.com') return r({ id: '178414', user_id: '178414', username: 'head_rodri' });
+  if (/\/\d+$/.test(u.pathname) && (u.searchParams.get('fields') || '').startsWith('mentioned_comment')) return r({ mentioned_comment: { text: 'Olha o @head_rodri aqui', media: { username: 'loja.amiga' } } });
+  if (/\/\d+$/.test(u.pathname) && (u.searchParams.get('fields') || '').startsWith('mentioned_media')) return r({ mentioned_media: { caption: 'Aula incrível com head_rodri', username: 'aluna.bia' } });
+  if (u.pathname.endsWith('/mentions')) return r({ id: 'c77' });
   if (/\/\d+$/.test(u.pathname)) return r({ name: 'Ana Souza', username: 'ana.souza' });
   return { ok: false, status: 404, json: async () => ({ error: { message: 'rota não simulada ' + u.pathname } }) };
 };
@@ -41,7 +44,7 @@ servidor.listen(0, async () => {
   ok(chamadas.every((c) => c.host === 'graph.facebook.com'), 'usou só graph.facebook.com');
   ok(chamadas.some((c) => c.p === '/v27.0/me/assigned_instagram_accounts'), 'buscou a conta do Instagram ligada ao token');
   const sub = chamadas.find((c) => c.p === '/v27.0/178414/subscribed_apps');
-  ok(sub && sub.m === 'POST' && sub.q.subscribed_fields === 'comments,messages,messaging_postbacks', 'assinou os avisos da conta 178414');
+  ok(sub && sub.m === 'POST' && sub.q.subscribed_fields === 'comments,live_comments,mentions,messages,messaging_postbacks,messaging_referral', 'assinou os 6 avisos da conta 178414 (inclui Live, menções e origem)');
   ok(chamadas.some((c) => c.p === '/v27.0/debug_token' && c.q.access_token === '111|segredo-meta'), 'conferiu a validade do token');
   let est = JSON.parse((await req('GET', '/api/estado', null, H)).body);
   ok(est.conta.tipoToken === 'unificado' && est.conta.expiraEm === 0 && est.conta.loginDisponivel, 'painel mostra: login unificado, não vence, botão de conectar ligado');
@@ -99,6 +102,7 @@ servidor.listen(0, async () => {
   chamadas.length = 0;
   r = await req('POST', '/api/token', { token: 'IGAAantigo' }, H);
   ok(r.status === 200 && chamadas.every((c) => c.host === 'graph.instagram.com'), 'conectou usando graph.instagram.com');
+  ok(chamadas.find((c) => c.p.endsWith('/subscribed_apps')).q.subscribed_fields === 'comments,live_comments,messages,messaging_postbacks,messaging_referral', 'no modelo antigo assina os avisos sem "mentions" (que não existe lá)');
   chamadas.length = 0;
   await req('POST', '/webhook', comentario.replace('C123', 'C124'), { 'x-hub-signature-256': assinar(comentario.replace('C123', 'C124')) }); await espera(300);
   ok(chamadas.some((c) => c.host === 'graph.instagram.com' && c.p === '/v27.0/178414/messages'), 'mandou o direct pelo endereço antigo');
@@ -135,6 +139,64 @@ servidor.listen(0, async () => {
   _interno.fazerBackup();
   const backups = fs.readdirSync(path.join(dir, 'backups'));
   ok(backups.length === 1 && /^db-\d{4}-\d{2}-\d{2}\.json$/.test(backups[0]), 'cópia de segurança do dia criada');
+
+  console.log('\n— 11. Comentário em Live');
+  await req('POST', '/api/token', { token: 'EAAunificado' }, H);
+  chamadas.length = 0;
+  const live = JSON.stringify({ object: 'instagram', entry: [{ id: '178414', changes: [{ field: 'live_comments', value: { from: { id: '556', username: 'carla.live' }, comment_id: 'L1', text: 'QUERO', media: { id: 'LIVE1' } } }] }] });
+  await req('POST', '/webhook', live, { 'x-hub-signature-256': assinar(live) }); await espera(300);
+  ok(chamadas.some((c) => c.p === '/v27.0/178414/messages' && c.corpo.recipient.comment_id === 'L1'), 'quem comentou QUERO na Live recebeu o direct');
+
+  console.log('\n— 12. Menções em post e comentário de outra pessoa');
+  await req('POST', '/api/automacoes', { nome: 'Menções', gatilho: 'mencao', qualquer: true, respostasPublicas: 'Valeu pela menção!' }, H);
+  chamadas.length = 0;
+  const menCom = JSON.stringify({ object: 'instagram', entry: [{ id: '178414', changes: [{ field: 'mentions', value: { comment_id: 'MC1', media_id: 'MM1' } }] }] });
+  await req('POST', '/webhook', menCom, { 'x-hub-signature-256': assinar(menCom) }); await espera(300);
+  let resp2 = chamadas.find((c) => c.p === '/v27.0/178414/mentions');
+  ok(resp2 && resp2.m === 'POST' && resp2.q.comment_id === 'MC1' && resp2.q.media_id === 'MM1' && resp2.q.message === 'Valeu pela menção!', 'respondeu em público o comentário que marcou a conta');
+  ok(!chamadas.some((c) => c.p.endsWith('/messages')), 'não tentou mandar direct (a Meta não permite)');
+  chamadas.length = 0;
+  await req('POST', '/webhook', menCom, { 'x-hub-signature-256': assinar(menCom) }); await espera(200);
+  ok(!chamadas.some((c) => c.p.endsWith('/mentions')), 'a mesma menção não é respondida duas vezes');
+  const menPost = JSON.stringify({ object: 'instagram', entry: [{ id: '178414', changes: [{ field: 'mentions', value: { media_id: 'MP1' } }] }] });
+  await req('POST', '/webhook', menPost, { 'x-hub-signature-256': assinar(menPost) }); await espera(300);
+  resp2 = chamadas.find((c) => c.p === '/v27.0/178414/mentions');
+  ok(resp2 && resp2.q.media_id === 'MP1' && !resp2.q.comment_id, 'comentou no post que marcou a conta na legenda');
+  est = JSON.parse((await req('GET', '/api/estado', null, H)).body);
+  ok(est.historico.some((h) => h.tipo === 'menção' && h.contato === 'aluna.bia'), 'o Histórico mostra quem marcou (dono do post)');
+
+  console.log('\n— 13. Origem pelo link ig.me');
+  chamadas.length = 0;
+  const abriu = JSON.stringify({ object: 'instagram', entry: [{ id: '178414', messaging: [{ sender: { id: '888' }, recipient: { id: '178414' }, referral: { ref: 'Bio', source: 'SHORTLINKS', type: 'OPEN_THREAD' } }] }] });
+  await req('POST', '/webhook', abriu, { 'x-hub-signature-256': assinar(abriu) }); await espera(300);
+  let cts = JSON.parse((await req('GET', '/api/contatos', null, H)).body);
+  let c888 = cts.find((c) => c.id === '888');
+  ok(c888 && c888.origem === 'bio' && c888.tags.includes('bio'), 'quem abriu a conversa pelo link ganhou origem e etiqueta "bio"');
+  ok(!chamadas.some((c) => c.p.endsWith('/messages')) && !c888.ultimaMensagem, 'só abrir pelo link não gera resposta nem abre a janela de 24h');
+  const comRef = JSON.stringify({ object: 'instagram', entry: [{ id: '178414', messaging: [{ sender: { id: '889' }, recipient: { id: '178414' }, message: { mid: 'r1', text: 'quero o ebook', referral: { ref: 'anuncio-black', source: 'SHORTLINKS', type: 'OPEN_THREAD' } } }] }] });
+  chamadas.length = 0;
+  await req('POST', '/webhook', comRef, { 'x-hub-signature-256': assinar(comRef) }); await espera(300);
+  cts = JSON.parse((await req('GET', '/api/contatos', null, H)).body);
+  ok(cts.find((c) => c.id === '889').origem === 'anuncio-black', 'mensagem vinda do link guarda a origem "anuncio-black"');
+  ok(chamadas.some((c) => c.p.endsWith('/messages') && c.corpo.recipient.id === '889'), 'e a automação da palavra respondeu normalmente');
+  const planilha = (await req('GET', '/api/contatos.csv', null, H)).body;
+  ok(/,origem,/.test(planilha.split("\n")[0]) && /"anuncio-black"/.test(planilha), 'a planilha (CSV) tem a coluna origem');
+
+  console.log('\n— 14. Avisos extras da Meta (mensagem editada, reação, visto, troca de atendimento)');
+  await req('POST', '/api/boas-vindas', { ativa: true, mensagem: 'Oi!' }, H);
+  chamadas.length = 0;
+  const extras = JSON.stringify({ object: 'instagram', entry: [{ id: '178414', time: 1,
+    messaging: [
+      { sender: { id: '990' }, recipient: { id: '178414' }, timestamp: 1, message_edit: { mid: 'e1', text: 'texto editado', num_edit: 1 } },
+      { sender: { id: '991' }, recipient: { id: '178414' }, timestamp: 1, reaction: { mid: 'e2', action: 'react', reaction: 'love' } },
+      { sender: { id: '992' }, recipient: { id: '178414' }, timestamp: 1, read: { mid: 'e3' } },
+      { sender: { id: '993' }, recipient: { id: '178414' }, timestamp: 1, pass_thread_control: { new_owner_app_id: '1' } },
+    ],
+    standby: [{ sender: { id: '994' }, recipient: { id: '178414' }, message: { mid: 'e4', text: 'oi' } }] }] });
+  await req('POST', '/webhook', extras, { 'x-hub-signature-256': assinar(extras) }); await espera(300);
+  cts = JSON.parse((await req('GET', '/api/contatos', null, H)).body);
+  ok(!chamadas.some((c) => c.p.endsWith('/messages')), 'nenhum desses avisos gerou mensagem (nem boas-vindas)');
+  ok(!cts.some((c) => ['990', '991', '992', '993', '994'].includes(c.id)), 'nenhum virou contato novo');
 
   await espera(500); // deixa o sistema terminar de salvar
   servidor.close(); fs.rmSync(dir, { recursive: true, force: true });

@@ -31,7 +31,7 @@
 
 ## Próximos passos
 
-1. Conferir se os campos **comments**, **messages** e **messaging_postbacks** estão assinados no webhook (etapa 3 do login unificado).
+1. Webhook: campos assinados (comments, live_comments, mentions, messages, messaging_postbacks, messaging_referral). Conferir se **live_comments** ficou "Assinado".
 2. Preencher **Configurações do app → Básico**:
    - Domínios do aplicativo: `directlucrativo-production.up.railway.app`
    - URL da Política de Privacidade: `https://directlucrativo-production.up.railway.app/politica-de-privacidade`

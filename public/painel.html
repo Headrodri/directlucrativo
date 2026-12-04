@@ -138,7 +138,7 @@
       <div class="card">
         <h2>Testar palavra-chave</h2>
         <div class="linha">
-          <select id="simTipo" style="width:auto"><option value="comentario">Comentário</option><option value="dm">Direct</option><option value="story">Resposta ao story</option></select>
+          <select id="simTipo" style="width:auto"><option value="comentario">Comentário</option><option value="dm">Direct</option><option value="story">Resposta ao story</option><option value="mencao">Menção</option></select>
           <input id="simTexto" placeholder="Digite como se fosse o seguidor, ex: eu quero" style="flex:1;min-width:180px">
           <button class="btn sec" onclick="simular()">Testar</button>
         </div>
@@ -152,7 +152,7 @@
         <div class="entre"><h2 style="margin:0">Contatos</h2>
           <div class="linha"><input id="buscaContato" placeholder="Buscar @, e-mail, tag…" oninput="desenharContatos()" style="width:220px"><a class="btn sec" href="/api/contatos.csv" style="text-decoration:none">Baixar planilha (CSV)</a></div>
         </div>
-        <div style="overflow-x:auto;margin-top:12px"><table><thead><tr><th>Usuário</th><th>E-mail</th><th>WhatsApp</th><th>Tags</th><th>Última interação</th><th></th></tr></thead><tbody id="tabContatos"></tbody></table></div>
+        <div style="overflow-x:auto;margin-top:12px"><table><thead><tr><th>Usuário</th><th>E-mail</th><th>WhatsApp</th><th>Tags</th><th>Origem</th><th>Última interação</th><th></th></tr></thead><tbody id="tabContatos"></tbody></table></div>
       </div>
     </section>
 
@@ -222,16 +222,19 @@
     <input id="edNome" placeholder="Ex: Reels Produto Lucrativo — palavra QUERO">
 
     <h3>1. Quando disparar</h3>
-    <select id="edGatilho" onchange="ajustarCampos()">
+    <select id="edGatilho" onchange="trocarGatilho()">
       <option value="comentario">Alguém comentar em um post ou Reels</option>
       <option value="dm">Alguém mandar mensagem no direct</option>
       <option value="story">Alguém responder ou me mencionar no Story</option>
+      <option value="mencao">Alguém me mencionar em post ou comentário de outra pessoa</option>
     </select>
+    <div id="dicaMencao" class="dica">A Meta só permite responder em público nesse caso (não dá para mandar direct). Deixe "Responder qualquer texto" marcado para responder toda menção.</div>
 
     <div id="blocoPost">
       <label>Em qual post?</label>
       <div class="linha"><button class="btn sec" onclick="carregarPosts()">Escolher post</button><span id="postEscolhido" class="dica">Todos os posts</span><button class="btn sec" id="limparPost" onclick="escolherPost('','')" style="display:none">Usar em todos</button></div>
       <div id="gradePosts" class="posts"></div>
+      <div class="dica">Com "Todos os posts", a automação vale também para comentários nas suas <b>Lives</b> (o direct só sai enquanto a Live estiver no ar).</div>
     </div>
 
     <label>Palavras-chave (separe por vírgula)</label>
@@ -247,6 +250,7 @@
       <div class="dica">Uma por linha. O sistema sorteia uma para não parecer robô. Deixe vazio para não responder em público.</div>
     </div>
 
+    <div id="blocoDm">
     <h3 id="tituloDm">3. Mensagem no direct</h3>
     <label class="check" style="margin-top:0">Pedir um dado antes de mandar o link?</label>
     <select id="edColetar" onchange="ajustarCampos()">
@@ -266,6 +270,7 @@
     </div>
     <label>Prévia</label>
     <div class="previa"><div class="bolha" id="prev"></div></div>
+    </div>
 
     <h3>4. Organização</h3>
     <label>Etiqueta para quem passar por aqui (opcional)</label>
@@ -285,7 +290,7 @@
 let E = null, contatos = [], editando = null, postSel = { id: '', legenda: '' };
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const NOMES = { comentario: 'Comentário', dm: 'Direct', story: 'Story' };
+const NOMES = { comentario: 'Comentário', dm: 'Direct', story: 'Story', mencao: 'Menção' };
 
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(t._t); t._t = setTimeout(() => (t.style.display = 'none'), 2800); }
 async function api(caminho, opcoes = {}) {
@@ -378,10 +383,23 @@ function abrirEditor(id) {
   $('modal').classList.add('aberto');
 }
 function fecharEditor() { $('modal').classList.remove('aberto'); }
+const PUBLICAS_COMENTARIO = 'Te mandei no direct! 📩\nCorre no direct que já tá lá 🚀\nEnviado! Confere seu direct 😉';
+const PUBLICAS_MENCAO = 'Obrigado pela menção! 🙌\nValeu por lembrar de mim! 💚';
+function trocarGatilho() {
+  // Ao mudar para "menção" numa automação nova, troca as respostas prontas e marca "qualquer texto"
+  const g = $('edGatilho').value;
+  if (g === 'mencao' && (!$('edPublicas').value.trim() || $('edPublicas').value === PUBLICAS_COMENTARIO)) $('edPublicas').value = PUBLICAS_MENCAO;
+  if (g === 'comentario' && $('edPublicas').value === PUBLICAS_MENCAO) $('edPublicas').value = PUBLICAS_COMENTARIO;
+  if (g === 'mencao' && !editando && !$('edPalavras').value.trim()) $('edQualquer').checked = true;
+  ajustarCampos();
+}
 function ajustarCampos() {
   const g = $('edGatilho').value;
   $('blocoPost').style.display = g === 'comentario' ? '' : 'none';
-  $('blocoPublica').style.display = g === 'comentario' ? '' : 'none';
+  $('blocoPublica').style.display = g === 'comentario' || g === 'mencao' ? '' : 'none';
+  $('blocoDm').style.display = g === 'mencao' ? 'none' : '';
+  $('dicaMencao').style.display = g === 'mencao' ? '' : 'none';
+  $('blocoPublica').querySelector('h3').textContent = g === 'mencao' ? '2. Resposta pública na menção' : '2. Resposta no comentário (pública)';
   $('blocoMencao').style.display = g === 'story' ? '' : 'none';
   $('tituloDm').textContent = (g === 'comentario' ? '3' : '2') + '. Mensagem no direct';
   $('edPalavras').disabled = $('edQualquer').checked;
@@ -416,7 +434,8 @@ async function salvarAuto() {
     botaoTexto: $('edBt').value, botaoLink: $('edLink').value.trim(), tag: $('edTag').value, ativa: $('edAtiva').checked,
   };
   if (!corpo.qualquer && !corpo.palavras.trim() && !(corpo.gatilho === 'story' && corpo.mencao)) return toast('Coloque pelo menos uma palavra-chave');
-  if (!corpo.mensagem.trim()) return toast('Escreva a mensagem do direct');
+  if (corpo.gatilho === 'mencao') { if (!corpo.respostasPublicas.trim()) return toast('Escreva pelo menos uma resposta pública'); }
+  else if (!corpo.mensagem.trim()) return toast('Escreva a mensagem do direct');
   if (corpo.botaoLink && !/^https?:\/\//.test(corpo.botaoLink)) return toast('O link precisa começar com https://');
   await api('/api/automacoes', { method: 'POST', body: corpo });
   fecharEditor(); toast('Automação salva'); carregar();
@@ -434,8 +453,8 @@ async function simular() {
 async function carregarContatos() { contatos = await api('/api/contatos'); desenharContatos(); contarAlvo(); }
 function desenharContatos() {
   const q = ($('buscaContato').value || '').toLowerCase();
-  const lista = contatos.filter((c) => !q || [c.username, c.nome, c.email, c.whatsapp, ...(c.tags || [])].join(' ').toLowerCase().includes(q));
-  $('tabContatos').innerHTML = lista.length ? lista.map((c) => `<tr><td>${c.username ? '@' + esc(c.username) : '<span class="dica">' + esc(c.id) + '</span>'}</td><td>${esc(c.email)}</td><td>${esc(c.whatsapp)}</td><td>${c.tags.map((t) => `<span class="pill">${esc(t)}</span>`).join('')}</td><td>${quando(c.ultimaInteracao)}</td><td><button class="btn perigo" style="padding:4px 10px" onclick="apagarContato('${c.id}')">Apagar</button></td></tr>`).join('') : '<tr><td colspan="6" class="vazio">Ninguém ainda.</td></tr>';
+  const lista = contatos.filter((c) => !q || [c.username, c.nome, c.email, c.whatsapp, c.origem, ...(c.tags || [])].join(' ').toLowerCase().includes(q));
+  $('tabContatos').innerHTML = lista.length ? lista.map((c) => `<tr><td>${c.username ? '@' + esc(c.username) : '<span class="dica">' + esc(c.id) + '</span>'}</td><td>${esc(c.email)}</td><td>${esc(c.whatsapp)}</td><td>${c.tags.map((t) => `<span class="pill">${esc(t)}</span>`).join('')}</td><td>${esc(c.origem || '—')}</td><td>${quando(c.ultimaInteracao)}</td><td><button class="btn perigo" style="padding:4px 10px" onclick="apagarContato('${c.id}')">Apagar</button></td></tr>`).join('') : '<tr><td colspan="7" class="vazio">Ninguém ainda.</td></tr>';
 }
 async function apagarContato(id) { if (!confirm('Apagar este contato e os dados dele?')) return; await api('/api/contatos/' + id, { method: 'DELETE' }); carregarContatos(); }
 function contarAlvo() {

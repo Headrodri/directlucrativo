@@ -26,7 +26,7 @@ Este é o Passo 3 do LEIA-ME, com tudo pronto para copiar e colar.
 | Permissão | Para que o Direct Lucrativo usa |
 |---|---|
 | `instagram_basic` | Ler o nome de usuário e o ID da própria conta e listar os posts no painel, para escolher em qual post a automação vale |
-| `instagram_manage_comments` | Receber o aviso de novo comentário nos próprios posts e responder o comentário em público |
+| `instagram_manage_comments` | Receber o aviso de novo comentário nos próprios posts e Lives, responder o comentário em público e responder em público quando alguém marca a conta num post ou comentário |
 | `instagram_manage_messages` | Mandar no direct o link pedido (resposta privada ao comentário) e responder mensagens com palavra-chave |
 | `pages_show_list` | **Só se** a página do Facebook estiver na configuração. A Meta recomenda incluir a página para os avisos de mensagens chegarem |
 
@@ -40,9 +40,9 @@ A Meta lê em inglês. Mande a versão em inglês; a tradução em português es
 *Português: O Direct Lucrativo é uma ferramenta interna, usada só pela empresa dona do app, na própria conta profissional (@head_rodri). Usamos instagram_basic para ler o ID e o nome de usuário da conta conectada, mostrar no painel qual conta está ligada e listar os próprios posts, para o dono escolher em qual post a automação vale. Não acessamos contas nem conteúdos de outras pessoas.*
 
 ### `instagram_manage_comments`
-> We use instagram_manage_comments to receive webhook notifications when someone comments on the business's own posts and reels. When the comment contains a keyword chosen by the owner (for example "QUERO"), we post a short public reply to that comment so the person knows the requested link was sent to their DMs. We only act on comments on the business's own media and never on other accounts.
+> We use instagram_manage_comments to receive webhook notifications when someone comments on the business's own posts and reels. When the comment contains a keyword chosen by the owner (for example "QUERO"), we post a short public reply to that comment so the person knows the requested link was sent to their DMs. The same applies to comments during the account's own Instagram Lives. We also receive mentions webhooks: when another user @mentions the account in a post caption or comment, we post a short public reply thanking them, using the mentions endpoint. We never send DMs in response to mentions.
 
-*Português: Usamos instagram_manage_comments para receber o aviso quando alguém comenta nos posts e reels da própria empresa. Se o comentário tiver a palavra escolhida pelo dono (por exemplo, "QUERO"), publicamos uma resposta curta no comentário, para a pessoa saber que o link foi enviado no direct. Só agimos em comentários nos posts da própria empresa, nunca em outras contas.*
+*Português: Usamos instagram_manage_comments para receber o aviso quando alguém comenta nos posts e reels da própria empresa. Se o comentário tiver a palavra escolhida pelo dono (por exemplo, "QUERO"), publicamos uma resposta curta no comentário, para a pessoa saber que o link foi enviado no direct. O mesmo vale para comentários nas Lives da própria conta. Também recebemos o aviso de menções: quando alguém marca a conta numa legenda ou comentário, publicamos uma resposta curta de agradecimento. Nunca mandamos direct em resposta a menções.*
 
 ### `instagram_manage_messages`
 > We use instagram_manage_messages to deliver what the person asked for. When someone comments a keyword, we send one private reply to that comment with the requested link (a message with a link button). When someone sends a keyword by direct message, replies to a story or mentions the account, we reply in that conversation. Messages are only sent to people who started the interaction, within the 24-hour messaging window. People can ask for their data to be deleted by sending "APAGAR MEUS DADOS", and the contact is removed automatically.

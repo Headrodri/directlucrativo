@@ -21,6 +21,9 @@ Automação do Instagram para a sua conta, sem mensalidade de ferramenta. Você 
 | **Disparo em massa** | Manda uma mensagem para quem falou com você nas últimas 24h, com filtro por etiqueta. |
 | **Boas-vindas** | Resposta automática na primeira mensagem de alguém. |
 | **Histórico e testador** | Mostra o que foi disparado e os erros, e testa se uma palavra-chave funciona antes de postar. |
+| **Lives** | Automações de comentário com "Todos os posts" também valem nos comentários das suas Lives (o direct só sai enquanto a Live está no ar). |
+| **Menções** | Quando alguém marca você num post ou comentário de outra pessoa, o sistema responde em público (a Meta não permite direct nesse caso). |
+| **Origem do contato** | Quem chega pelo link `ig.me/m/SUA_CONTA?ref=codigo` ganha a etiqueta com o código, e a planilha mostra a coluna "origem". |
 | **Exclusão de dados** | Quem manda "APAGAR MEUS DADOS" no direct tem o contato apagado na hora e recebe a confirmação. |
 | **Cópia de segurança** | Uma cópia dos dados por dia, guardando as últimas 7, na pasta `backups` do volume. |
 | **Conexão oficial da Meta** | Usa o login unificado da Meta (o modelo atual). O painel mostra quando a conexão vence e avisa se faltar permissão. |
@@ -71,7 +74,7 @@ Apps novos da Meta usam o **login unificado** ("API setup with Unified login"). 
 7. **3. Configurar webhooks:**
    - URL de callback: `https://SEU-ENDERECO.up.railway.app/webhook`
    - Token de verificação: o mesmo `VERIFY_TOKEN`
-   - Clique em **Verificar e salvar** e assine os campos **comments**, **messages** e **messaging_postbacks**.
+   - Clique em **Verificar e salvar** e assine os campos **comments**, **live_comments**, **mentions**, **messages**, **messaging_postbacks** e **messaging_referral**. Outros campos não atrapalham (o sistema ignora), mas não têm uso.
 8. Abra o painel → **Ajustes → Conectar com Facebook / Instagram**. Faça o login, escolha a conta do Instagram (e a página, se aparecer) e autorize. O topo deve mostrar **@head_rodri** em verde.
    - Outra opção: em **2. Gerar tokens de acesso**, clique em **Gerar token**, copie e cole no painel em **Ajustes → Ou cole um token**.
 

@@ -129,7 +129,7 @@ function upsertContato(id, extras = {}) {
   const agora = Date.now();
   let c = db.contatos[id];
   const novo = !c;
-  if (!c) c = db.contatos[id] = { id, username: '', nome: '', tags: [], email: '', whatsapp: '', primeiroContato: agora, ultimaMensagem: 0, ultimaInteracao: agora, estado: null };
+  if (!c) c = db.contatos[id] = { id, username: '', nome: '', tags: [], email: '', whatsapp: '', origem: '', primeiroContato: agora, ultimaMensagem: 0, ultimaInteracao: agora, estado: null };
   for (const [k, v] of Object.entries(extras)) if (v) c[k] = v;
   c.ultimaInteracao = agora;
   salvar();
@@ -251,6 +251,21 @@ async function aoReceberMensagem(ev) {
     return;
   }
 
+  // Chegou por um link ig.me com código (ex.: ig.me/m/conta?ref=bio): etiqueta com o código
+  const ref = ev.referral?.ref || ev.message?.referral?.ref || ev.postback?.referral?.ref;
+  if (ref) {
+    const { contato: c } = upsertContato(remetente);
+    const etiqueta = String(ref).toLowerCase().replace(/[^a-z0-9_=-]+/g, '-').slice(0, 40);
+    if (!c.origem) c.origem = etiqueta;
+    adicionarTag(c, etiqueta);
+    if (!c.username) await buscarPerfil(c);
+    registrar('origem', c.username, `Chegou pelo link ig.me com o código "${etiqueta}"`);
+    if (!ev.message && !ev.postback) return; // só abriu a conversa pelo link: nada a responder
+  }
+
+  // Avisos que não são uma mensagem nova (mensagem editada, troca de atendimento, etc.): ignora
+  if (!ev.message && !ev.postback) return;
+
   const { contato, novo } = upsertContato(remetente);
   contato.ultimaMensagem = Date.now();
   salvar();
@@ -306,6 +321,53 @@ async function aoReceberMensagem(ev) {
   registrar('direct', contato.username, texto, '— sem automação (responda você)');
 }
 
+// Alguém marcou a conta num post ou comentário de OUTRA pessoa: resposta pública (a Meta não permite direct aqui)
+async function aoMencionar(valor) {
+  const mediaId = valor.media_id;
+  const commentId = valor.comment_id;
+  if (!mediaId) return;
+  const chave = 'mencao:' + (commentId || mediaId);
+  if (db.comentariosProcessados.includes(chave)) return;
+  db.comentariosProcessados.unshift(chave);
+  db.comentariosProcessados.length = Math.min(db.comentariosProcessados.length, 2000);
+  salvar();
+
+  const autos = db.automacoes.filter((a) => a.ativa && a.gatilho === 'mencao');
+  if (!autos.length) return;
+
+  let texto = '';
+  let autor = '';
+  try {
+    if (commentId) {
+      const r = await graph('GET', `/${idConta()}`, null, { fields: `mentioned_comment.comment_id(${commentId}){text,media{username}}` });
+      texto = r.mentioned_comment?.text || '';
+      autor = r.mentioned_comment?.media?.username || ''; // dono do post (a Meta não informa quem comentou)
+    } else {
+      const r = await graph('GET', `/${idConta()}`, null, { fields: `mentioned_media.media_id(${mediaId}){caption,username}` });
+      texto = r.mentioned_media?.caption || '';
+      autor = r.mentioned_media?.username || '';
+    }
+  } catch (e) {
+    registrar('erro', '', 'Menção: não consegui ler o post ou comentário: ' + e.message);
+    return;
+  }
+  if (autor && autor === db.conta.username) return; // a própria conta
+
+  const auto = autos.find((a) => bateGatilho(a, texto));
+  if (!auto) return;
+  const respostas = (auto.respostasPublicas || []).filter(Boolean);
+  registrar('menção', autor, texto, auto.nome);
+  if (!respostas.length) return;
+  try {
+    const corpo = { media_id: mediaId, message: preencher(sortear(respostas), { username: autor }) };
+    if (commentId) corpo.comment_id = commentId;
+    await graph('POST', `/${idConta()}/mentions`, null, corpo);
+    auto.disparos = (auto.disparos || 0) + 1;
+    salvar();
+    registrar('enviado', autor, 'Resposta pública à menção', auto.nome);
+  } catch (e) { registrar('erro', autor, 'Resposta à menção: ' + e.message, auto.nome); }
+}
+
 async function buscarPerfil(contato) {
   try {
     const p = await graph('GET', `/${contato.id}`, null, { fields: 'name,username' });
@@ -351,7 +413,9 @@ async function verificarToken() {
   }
 }
 
-const CAMPOS_WEBHOOK = 'comments,messages,messaging_postbacks';
+// Avisos que a conta assina. "mentions" só existe no login unificado (no antigo vem junto com "comments").
+const CAMPOS_WEBHOOK = 'comments,live_comments,mentions,messages,messaging_postbacks,messaging_referral';
+const CAMPOS_WEBHOOK_IG = 'comments,live_comments,messages,messaging_postbacks,messaging_referral';
 
 async function conectarConta() {
   if (tokenDoInstagram()) {
@@ -360,7 +424,7 @@ async function conectarConta() {
     db.conta.id = eu.id;
     db.conta.userId = eu.user_id || eu.id;
     db.conta.username = eu.username;
-    await graph('POST', '/me/subscribed_apps', null, { subscribed_fields: CAMPOS_WEBHOOK });
+    await graph('POST', '/me/subscribed_apps', null, { subscribed_fields: CAMPOS_WEBHOOK_IG });
     if (!db.conta.tokenAtualizadoEm) db.conta.tokenAtualizadoEm = Date.now();
     salvar();
     return eu;
@@ -436,7 +500,7 @@ function limparAutomacao(a) {
     id: a.id || novoId(),
     nome: String(a.nome || 'Sem nome').slice(0, 80),
     ativa: a.ativa !== false,
-    gatilho: ['comentario', 'dm', 'story'].includes(a.gatilho) ? a.gatilho : 'comentario',
+    gatilho: ['comentario', 'dm', 'story', 'mencao'].includes(a.gatilho) ? a.gatilho : 'comentario',
     palavras: lista(a.palavras),
     qualquer: !!a.qualquer,
     exata: !!a.exata,
@@ -498,6 +562,7 @@ async function rotas(req, res) {
     for (const entrada of corpo.entry || []) {
       for (const mudanca of entrada.changes || []) {
         if (mudanca.field === 'comments' || mudanca.field === 'live_comments') await aoComentar(mudanca.value || {}).catch((e) => console.error(e));
+        if (mudanca.field === 'mentions') await aoMencionar(mudanca.value || {}).catch((e) => console.error(e));
       }
       for (const ev of entrada.messaging || []) await aoReceberMensagem(ev).catch((e) => console.error(e));
     }
@@ -658,9 +723,9 @@ async function rotas(req, res) {
     return json(res, 200, lista);
   }
   if (p === '/api/contatos.csv') {
-    const linhas = [['usuario', 'nome', 'email', 'whatsapp', 'tags', 'primeiro_contato', 'ultima_interacao'].join(',')];
+    const linhas = [['usuario', 'nome', 'email', 'whatsapp', 'tags', 'origem', 'primeiro_contato', 'ultima_interacao'].join(',')];
     for (const c of Object.values(db.contatos)) {
-      linhas.push([c.username, c.nome, c.email, c.whatsapp, c.tags.join(' | '), new Date(c.primeiroContato).toISOString(), new Date(c.ultimaInteracao).toISOString()].map(csv).join(','));
+      linhas.push([c.username, c.nome, c.email, c.whatsapp, c.tags.join(' | '), c.origem || '', new Date(c.primeiroContato).toISOString(), new Date(c.ultimaInteracao).toISOString()].map(csv).join(','));
     }
     res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="contatos.csv"' });
     return res.end('﻿' + linhas.join('\n'));
@@ -717,4 +782,4 @@ if (require.main === module) {
   setInterval(cuidarDoToken, 12 * 60 * 60 * 1000);
 }
 
-module.exports = { servidor, _interno: { aoComentar, aoReceberMensagem, bateGatilho, limparAutomacao, fazerBackup, get db() { return db; } } };
+module.exports = { servidor, _interno: { aoComentar, aoReceberMensagem, aoMencionar, bateGatilho, limparAutomacao, fazerBackup, get db() { return db; } } };
