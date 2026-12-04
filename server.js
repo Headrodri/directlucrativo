@@ -70,12 +70,28 @@ function lerDb() {
     return structuredClone(DB_PADRAO);
   }
 }
+function salvarAgora() {
+  clearTimeout(timerSalvar);
+  const tmp = ARQ_DB + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(db, null, 2));
+  fs.renameSync(tmp, ARQ_DB);
+}
+// Cópia de segurança: 1 por dia, guarda as últimas 7 em DATA_DIR/backups
+function fazerBackup() {
+  try {
+    const pasta = path.join(CFG.pastaDados, 'backups');
+    fs.mkdirSync(pasta, { recursive: true });
+    const nome = 'db-' + new Date().toISOString().slice(0, 10) + '.json';
+    if (!fs.existsSync(path.join(pasta, nome))) fs.writeFileSync(path.join(pasta, nome), JSON.stringify(db));
+    const antigos = fs.readdirSync(pasta).filter((f) => /^db-\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort().slice(0, -7);
+    for (const f of antigos) fs.unlinkSync(path.join(pasta, f));
+  } catch (e) { console.error('Backup falhou:', e.message); }
+}
 function salvar() {
   clearTimeout(timerSalvar);
   timerSalvar = setTimeout(() => {
-    const tmp = ARQ_DB + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(db, null, 2));
-    fs.renameSync(tmp, ARQ_DB);
+    try { salvarAgora(); }
+    catch (e) { console.error('Não consegui salvar os dados (vou tentar de novo na próxima mudança):', e.message); }
   }, 300);
 }
 function token() { return db.conta.token || CFG.tokenInicial; }
@@ -138,6 +154,7 @@ async function graph(metodo, caminho, corpo, params = {}) {
     const msg = json.error?.message || `HTTP ${res.status}`;
     const err = new Error(msg);
     err.detalhe = json.error;
+    if (json.error?.code === 190 && !params.input_token) { db.conta.tokenValido = false; salvar(); } // token vencido ou revogado
     throw err;
   }
   return json;
@@ -222,6 +239,17 @@ async function aoReceberMensagem(ev) {
   const remetente = ev.sender?.id;
   if (!remetente || ev.message?.is_echo || remetente === db.conta.userId || remetente === db.conta.id) return;
   if (ev.read || ev.reaction) return;
+
+  // Pedido de exclusão de dados (prometido na política de privacidade)
+  if (/^apagar (os )?meus dados[.!]*$/.test(normalizar(ev.message?.text || ''))) {
+    const antigo = db.contatos[remetente];
+    delete db.contatos[remetente];
+    if (antigo?.username) db.historico = db.historico.filter((h) => h.contato !== antigo.username);
+    registrar('exclusão', '', 'Um contato pediu e teve os dados apagados');
+    try { await enviar({ id: remetente }, { texto: 'Pronto! Apagamos os seus dados da nossa lista de contatos. 🗑️' }); }
+    catch (e) { registrar('erro', '', 'Confirmação de exclusão: ' + e.message); }
+    return;
+  }
 
   const { contato, novo } = upsertContato(remetente);
   contato.ultimaMensagem = Date.now();
@@ -541,9 +569,14 @@ async function rotas(req, res) {
   if (!p.startsWith('/api/')) { res.writeHead(404); return res.end('não encontrado'); }
 
   if (p === '/api/login' && req.method === 'POST') {
+    const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+    const agora = Date.now();
+    const tent = (tentativasLogin.get(ip) || []).filter((t) => agora - t < 15 * 60 * 1000);
+    if (tent.length >= 10) return json(res, 429, { erro: 'Muitas tentativas. Espere 15 minutos e tente de novo.' });
     const { senha } = JSON.parse((await lerCorpo(req)).toString() || '{}');
     if (!CFG.senhaPainel) return json(res, 500, { erro: 'Defina PAINEL_SENHA nas variáveis de ambiente.' });
-    if (senha !== CFG.senhaPainel) return json(res, 401, { erro: 'Senha incorreta' });
+    if (senha !== CFG.senhaPainel) { tent.push(agora); tentativasLogin.set(ip, tent); return json(res, 401, { erro: 'Senha incorreta' }); }
+    tentativasLogin.delete(ip);
     return json(res, 200, { ok: true }, { 'Set-Cookie': `sessao=${sessao()}; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000${req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''}` });
   }
   if (!logado(req)) return json(res, 401, { erro: 'Faça login' });
@@ -656,6 +689,8 @@ async function rotas(req, res) {
   json(res, 404, { erro: 'rota não encontrada' });
 }
 
+const tentativasLogin = new Map(); // ip -> horários das senhas erradas
+
 const servidor = http.createServer((req, res) => {
   rotas(req, res).catch((e) => {
     console.error(e);
@@ -672,9 +707,14 @@ if (require.main === module) {
     if (!token()) console.warn('⚠️  Falta o token da Meta (conecte pelo painel, em Ajustes)');
     if (!loginDisponivel()) console.warn('ℹ️  Botão "Conectar com Facebook / Instagram" desligado: faltam META_APP_ID, META_CONFIG_ID ou APP_SECRET');
   });
+  for (const sinal of ['SIGTERM', 'SIGINT']) {
+    process.on(sinal, () => { try { salvarAgora(); } catch (e) { console.error(e); } process.exit(0); });
+  }
+  fazerBackup();
+  setInterval(fazerBackup, 6 * 60 * 60 * 1000);
   const cuidarDoToken = () => { renovarTokenSeNecessario(); verificarToken(); };
   cuidarDoToken();
   setInterval(cuidarDoToken, 12 * 60 * 60 * 1000);
 }
 
-module.exports = { servidor, _interno: { aoComentar, aoReceberMensagem, bateGatilho, limparAutomacao, get db() { return db; } } };
+module.exports = { servidor, _interno: { aoComentar, aoReceberMensagem, bateGatilho, limparAutomacao, fazerBackup, get db() { return db; } } };

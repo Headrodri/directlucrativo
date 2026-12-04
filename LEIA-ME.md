@@ -21,6 +21,8 @@ Automação do Instagram para a sua conta, sem mensalidade de ferramenta. Você 
 | **Disparo em massa** | Manda uma mensagem para quem falou com você nas últimas 24h, com filtro por etiqueta. |
 | **Boas-vindas** | Resposta automática na primeira mensagem de alguém. |
 | **Histórico e testador** | Mostra o que foi disparado e os erros, e testa se uma palavra-chave funciona antes de postar. |
+| **Exclusão de dados** | Quem manda "APAGAR MEUS DADOS" no direct tem o contato apagado na hora e recebe a confirmação. |
+| **Cópia de segurança** | Uma cópia dos dados por dia, guardando as últimas 7, na pasta `backups` do volume. |
 | **Conexão oficial da Meta** | Usa o login unificado da Meta (o modelo atual). O painel mostra quando a conexão vence e avisa se faltar permissão. |
 
 ## ⚠️ A regra da Meta que você precisa saber antes
@@ -77,6 +79,8 @@ Apps novos da Meta usam o **login unificado** ("API setup with Unified login"). 
 
 ## Passo 3: Pedir a aprovação (App Review)
 
+> Roteiro completo, com os textos prontos para colar e o roteiro do vídeo: [`docs/aprovacao-da-meta.md`](docs/aprovacao-da-meta.md).
+
 1. Em **Configurações do app → Básico**, preencha:
    - URL da Política de Privacidade: `https://SEU-ENDERECO.up.railway.app/politica-de-privacidade`
    - Exclusão de dados: a mesma URL (a página explica como pedir a exclusão)
@@ -118,7 +122,8 @@ Use **Testar palavra-chave** para conferir. Depois, peça para alguém de outra 
 | Ninguém recebe nada | Veja a aba **Histórico**. Se estiver vazia, a Meta não está mandando os avisos: confira o webhook (Passo 2.7) e se o app está **Live** com acesso avançado. |
 | Aparece "erro" no histórico | Leia a mensagem. "token" = conecte de novo em **Ajustes**. "permission" = falta permissão na configuração ou aprovação. "assinatura não confere" = o `APP_SECRET` está errado. |
 | Verificação do webhook falha | O `VERIFY_TOKEN` da Railway precisa ser idêntico ao que você digitou na Meta. |
-| Contatos sumiram | Falta o volume `/data` (Passo 1.4). |
+| Contatos sumiram | Falta o volume `/data` (Passo 1.4). Se o volume existe, há cópias dos últimos 7 dias em `/data/backups`. |
+| Painel diz "muitas tentativas" | Alguém errou a senha 10 vezes. Espere 15 minutos. |
 
 ## Marca (identidade NDL)
 
@@ -143,5 +148,8 @@ O kit completo está no próprio servidor, em `https://SEU-ENDERECO.up.railway.a
 - `public/marca/`: logos, símbolo, ícones, foto de perfil e a página do kit de marca
 - `public/fontes/`: fontes Archivo e Inter (licença livre SIL OFL)
 - `modelos/pagina-de-vendas.html`: modelo de página de vendas com a identidade
+- `docs/aprovacao-da-meta.md`: roteiro da aprovação da Meta
+- `testes/teste.js`: testes automáticos com uma "Meta de mentira" (rode com `npm test`)
+- `railway.json`: a Railway só troca a versão no ar depois que a nova responde em `/saude`
 - `.env.example`: modelo das variáveis
 - `data/db.json`: criado sozinho; guarda automações, contatos e histórico

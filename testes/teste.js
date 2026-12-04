@@ -1,0 +1,142 @@
+// Testes do Direct Lucrativo com uma "Meta de mentira": nenhuma chamada real à internet.
+// Rode com:  npm test
+const crypto = require('crypto'), fs = require('fs'), path = require('path'), os = require('os');
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dl-'));
+Object.assign(process.env, { DATA_DIR: dir, VERIFY_TOKEN: 'frase', PAINEL_SENHA: 'senha', APP_SECRET: 'segredo-meta', META_APP_ID: '111', META_CONFIG_ID: '222', PUBLIC_URL: 'https://exemplo.up.railway.app', IG_TOKEN: '' });
+const chamadas = [];
+let tokenAtual = 'EAAunificado';
+global.fetch = async (url, op = {}) => {
+  const u = new URL(url); const corpo = op.body ? JSON.parse(op.body) : null;
+  chamadas.push({ m: op.method || 'GET', host: u.host, p: u.pathname, q: Object.fromEntries(u.searchParams), corpo });
+  const r = (d) => ({ ok: true, status: 200, json: async () => d });
+  if (u.pathname.endsWith('/me/assigned_instagram_accounts')) return r({ data: [{ id: '178414', username: 'head_rodri' }] });
+  if (u.pathname.endsWith('/subscribed_apps')) return r({ success: true });
+  if (u.pathname.endsWith('/debug_token')) return r({ data: { is_valid: true, expires_at: 0, scopes: ['instagram_basic', 'instagram_manage_comments', 'instagram_manage_messages', 'pages_show_list'] } });
+  if (u.pathname.endsWith('/oauth/access_token')) return r({ access_token: 'EAAdoLogin', token_type: 'bearer' });
+  if (u.pathname.endsWith('/messages')) return r({ recipient_id: '999', message_id: 'm1' });
+  if (u.pathname.endsWith('/replies')) return r({ id: 'c2' });
+  if (u.pathname.endsWith('/media')) return r({ data: [{ id: 'p1', caption: 'post' }] });
+  if (u.pathname.endsWith('/me') && u.host === 'graph.instagram.com') return r({ id: '178414', user_id: '178414', username: 'head_rodri' });
+  if (/\/\d+$/.test(u.pathname)) return r({ name: 'Ana Souza', username: 'ana.souza' });
+  return { ok: false, status: 404, json: async () => ({ error: { message: 'rota não simulada ' + u.pathname } }) };
+};
+const { servidor, _interno } = require(path.join(__dirname, '..', 'server.js'));
+const ok = (cond, msg) => { console.log((cond ? '✅ ' : '❌ ') + msg); if (!cond) process.exitCode = 1; };
+const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+servidor.listen(0, async () => {
+  const B = 'http://127.0.0.1:' + servidor.address().port;
+  const http = require('http');
+  const req = (metodo, caminho, corpo, headers = {}) => new Promise((res) => {
+    const d = corpo ? (typeof corpo === 'string' ? corpo : JSON.stringify(corpo)) : null;
+    const r = http.request(B + caminho, { method: metodo, headers: { 'Content-Type': 'application/json', ...headers } }, (x) => { let b = ''; x.on('data', (c) => (b += c)); x.on('end', () => res({ status: x.statusCode, headers: x.headers, body: b })); });
+    if (d) r.write(d); r.end();
+  });
+  const l = await req('POST', '/api/login', { senha: 'senha' }); const ck = l.headers['set-cookie'][0].split(';')[0];
+  const H = { cookie: ck };
+
+  console.log('\n— 1. Colar token do login unificado');
+  chamadas.length = 0;
+  let r = await req('POST', '/api/token', { token: 'EAAunificado' }, H);
+  ok(r.status === 200 && JSON.parse(r.body).username === 'head_rodri', 'conectou como @head_rodri');
+  ok(chamadas.every((c) => c.host === 'graph.facebook.com'), 'usou só graph.facebook.com');
+  ok(chamadas.some((c) => c.p === '/v27.0/me/assigned_instagram_accounts'), 'buscou a conta do Instagram ligada ao token');
+  const sub = chamadas.find((c) => c.p === '/v27.0/178414/subscribed_apps');
+  ok(sub && sub.m === 'POST' && sub.q.subscribed_fields === 'comments,messages,messaging_postbacks', 'assinou os avisos da conta 178414');
+  ok(chamadas.some((c) => c.p === '/v27.0/debug_token' && c.q.access_token === '111|segredo-meta'), 'conferiu a validade do token');
+  let est = JSON.parse((await req('GET', '/api/estado', null, H)).body);
+  ok(est.conta.tipoToken === 'unificado' && est.conta.expiraEm === 0 && est.conta.loginDisponivel, 'painel mostra: login unificado, não vence, botão de conectar ligado');
+
+  console.log('\n— 2. Criar automação de comentário e receber um comentário (formato novo, com comment_id)');
+  await req('POST', '/api/automacoes', { nome: 'QUERO', gatilho: 'comentario', palavras: 'quero', respostasPublicas: 'Te mandei no direct!', mensagem: 'Oi {nome}! Aqui está 👇', botaoTexto: 'Acessar', botaoLink: 'https://exemplo.com', tag: 'teste' }, H);
+  chamadas.length = 0;
+  const assinar = (b, chave = 'segredo-meta') => 'sha256=' + crypto.createHmac('sha256', chave).update(b).digest('hex');
+  const comentario = JSON.stringify({ object: 'instagram', entry: [{ id: '178414', time: 1, changes: [{ field: 'comments', value: { from: { id: '555', username: 'ana.souza' }, comment_id: 'C123', text: 'Eu QUERO!!', media: { id: 'M1' } } }] }] });
+  r = await req('POST', '/webhook', comentario, { 'x-hub-signature-256': assinar(comentario) });
+  await espera(300);
+  ok(r.status === 200, 'aviso aceito (assinatura com a chave do app da Meta)');
+  const resp = chamadas.find((c) => c.p === '/v27.0/C123/replies');
+  ok(resp && resp.corpo.message === 'Te mandei no direct!', 'respondeu o comentário em público');
+  const dm = chamadas.find((c) => c.p === '/v27.0/178414/messages');
+  ok(dm && dm.corpo.recipient.comment_id === 'C123' && dm.corpo.message.attachment.payload.buttons[0].url === 'https://exemplo.com', 'mandou o direct com botão para quem comentou');
+  ok(chamadas.every((c) => c.host === 'graph.facebook.com'), 'tudo via graph.facebook.com');
+
+  console.log('\n— 3. Mensagem no direct (formato novo)');
+  await req('POST', '/api/automacoes', { nome: 'EBOOK', gatilho: 'dm', palavras: 'ebook', mensagem: 'Aqui está o ebook' }, H);
+  chamadas.length = 0;
+  const msg = JSON.stringify({ object: 'instagram', entry: [{ id: '178414', time: 1, messaging: [{ sender: { id: '777' }, recipient: { id: '178414' }, timestamp: 1, message: { mid: 'x', text: 'quero o ebook' } }] }] });
+  await req('POST', '/webhook', msg, { 'x-hub-signature-256': assinar(msg) });
+  await espera(300);
+  const dm2 = chamadas.find((c) => c.p === '/v27.0/178414/messages' && c.corpo.recipient.id === '777');
+  ok(dm2 && dm2.corpo.message.text === 'Aqui está o ebook', 'respondeu a palavra-chave no direct');
+  ok(chamadas.some((c) => c.p === '/v27.0/777' && c.q.fields === 'name,username'), 'buscou o nome de quem mandou');
+
+  console.log('\n— 4. Eco da própria conta e assinatura errada');
+  chamadas.length = 0;
+  const eco = JSON.stringify({ object: 'instagram', entry: [{ id: '178414', changes: [{ field: 'comments', value: { from: { id: '178414', username: 'head_rodri' }, comment_id: 'C9', text: 'quero' } }] }] });
+  await req('POST', '/webhook', eco, { 'x-hub-signature-256': assinar(eco) }); await espera(200);
+  ok(!chamadas.some((c) => c.p.endsWith('/messages')), 'ignora comentário da própria conta');
+  r = await req('POST', '/webhook', msg, { 'x-hub-signature-256': assinar(msg, 'chave-errada') });
+  est = JSON.parse((await req('GET', '/api/estado', null, H)).body);
+  ok(r.status === 401 && est.historico.some((h) => h.tipo === 'erro' && /assinatura não confere/.test(h.texto)), 'assinatura errada é recusada e aparece no Histórico');
+
+  console.log('\n— 5. Botão "Conectar com Facebook / Instagram"');
+  r = await req('GET', '/conectar', null, {});
+  ok(r.status === 302 && r.headers.location === '/', 'sem login no painel, volta para a tela de senha');
+  r = await req('GET', '/conectar', null, H);
+  const ida = new URL(r.headers.location);
+  ok(ida.host === 'www.facebook.com' && ida.searchParams.get('config_id') === '222' && ida.searchParams.get('client_id') === '111' && ida.searchParams.get('redirect_uri') === 'https://exemplo.up.railway.app/conectar/retorno', 'leva para o login oficial da Meta com app, configuração e endereço de retorno certos');
+  r = await req('GET', '/conectar/retorno?code=abc&state=falso');
+  ok(r.status === 400, 'retorno com "state" falso é recusado');
+  chamadas.length = 0;
+  r = await req('GET', '/conectar/retorno?code=abc&state=' + ida.searchParams.get('state'));
+  const troca = chamadas.find((c) => c.p === '/v27.0/oauth/access_token');
+  ok(troca && troca.q.client_secret === 'segredo-meta' && troca.q.code === 'abc' && !('access_token' in troca.q), 'trocou o código pelo token (sem mandar token antigo junto)');
+  ok(r.status === 200 && /head_rodri/.test(r.body) && _interno.db.conta.token === 'EAAdoLogin', 'salvou o token novo e mostrou "Conta conectada"');
+  r = await req('GET', '/conectar/retorno?code=abc&state=' + ida.searchParams.get('state'));
+  ok(r.status === 400, 'o mesmo "state" não pode ser usado duas vezes');
+
+  console.log('\n— 6. Token antigo (IGAA...) continua funcionando');
+  chamadas.length = 0;
+  r = await req('POST', '/api/token', { token: 'IGAAantigo' }, H);
+  ok(r.status === 200 && chamadas.every((c) => c.host === 'graph.instagram.com'), 'conectou usando graph.instagram.com');
+  chamadas.length = 0;
+  await req('POST', '/webhook', comentario.replace('C123', 'C124'), { 'x-hub-signature-256': assinar(comentario.replace('C123', 'C124')) }); await espera(300);
+  ok(chamadas.some((c) => c.host === 'graph.instagram.com' && c.p === '/v27.0/178414/messages'), 'mandou o direct pelo endereço antigo');
+
+  console.log('\n— 7. "APAGAR MEUS DADOS" no direct');
+  await req('POST', '/api/token', { token: 'EAAunificado' }, H);
+  let contatosAntes = JSON.parse((await req('GET', '/api/contatos', null, H)).body);
+  ok(contatosAntes.some((c) => c.id === '777'), 'o contato 777 existe antes do pedido');
+  chamadas.length = 0;
+  const apagar = JSON.stringify({ object: 'instagram', entry: [{ id: '178414', messaging: [{ sender: { id: '777' }, recipient: { id: '178414' }, message: { mid: 'y', text: 'Apagar meus dados!' } }] }] });
+  await req('POST', '/webhook', apagar, { 'x-hub-signature-256': assinar(apagar) }); await espera(300);
+  const contatosDepois = JSON.parse((await req('GET', '/api/contatos', null, H)).body);
+  ok(!contatosDepois.some((c) => c.id === '777'), 'o contato foi apagado');
+  ok(chamadas.some((c) => c.p.endsWith('/messages') && c.corpo.recipient.id === '777' && /Apagamos/.test(c.corpo.message.text)), 'a pessoa recebeu a confirmação');
+  est = JSON.parse((await req('GET', '/api/estado', null, H)).body);
+  ok(est.historico[0].tipo === 'exclusão' && !est.historico.some((h) => h.contato === 'ana.souza' && h.tipo === 'direct'), 'o Histórico registra a exclusão sem guardar o nome');
+
+  console.log('\n— 8. Limite de tentativas de senha');
+  let ultimo;
+  for (let i = 0; i < 11; i++) ultimo = await req('POST', '/api/login', { senha: 'errada' + i }, { 'x-forwarded-for': '9.9.9.9' });
+  ok(ultimo.status === 429, 'depois de 10 senhas erradas, bloqueia por 15 minutos');
+  r = await req('POST', '/api/login', { senha: 'senha' }, { 'x-forwarded-for': '8.8.8.8' });
+  ok(r.status === 200, 'outra pessoa (outro endereço) continua entrando normalmente');
+
+  console.log('\n— 9. Token revogado na Meta');
+  const fetchOriginal = global.fetch;
+  global.fetch = async (url, op) => (url.toString().includes('/subscribed_apps') ? { ok: false, status: 400, json: async () => ({ error: { message: 'Error validating access token', code: 190 } }) } : fetchOriginal(url, op));
+  await req('POST', '/api/conectar', {}, H);
+  global.fetch = fetchOriginal;
+  est = JSON.parse((await req('GET', '/api/estado', null, H)).body);
+  ok(est.conta.tokenValido === false, 'o painel passa a avisar que a conexão não vale mais');
+
+  console.log('\n— 10. Backup');
+  _interno.fazerBackup();
+  const backups = fs.readdirSync(path.join(dir, 'backups'));
+  ok(backups.length === 1 && /^db-\d{4}-\d{2}-\d{2}\.json$/.test(backups[0]), 'cópia de segurança do dia criada');
+
+  await espera(500); // deixa o sistema terminar de salvar
+  servidor.close(); fs.rmSync(dir, { recursive: true, force: true });
+  console.log(process.exitCode ? '\nAlgum teste falhou.' : '\nTodos os testes passaram.');
+});
