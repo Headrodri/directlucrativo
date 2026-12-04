@@ -64,7 +64,7 @@ Ou seja: mesmo sendo só para a sua conta, há uma etapa de aprovação. Ela cos
    - URL de callback: `https://SEU-ENDERECO.up.railway.app/webhook`
    - Token de verificação: o mesmo `VERIFY_TOKEN`
    - Clique em **Verificar e salvar** e assine os campos **comments**, **messages** e **messaging_postbacks**.
-8. Abra seu painel → **Ajustes → Reativar conexão**. O topo deve mostrar **@orodrigocruz_** em verde.
+8. Abra seu painel → **Ajustes → Reativar conexão**. O topo deve mostrar **@head_rodri** em verde.
 
 ## Passo 3: Pedir a aprovação (App Review)
 
