@@ -1,5 +1,6 @@
 // ============================================================
-//  Meu ManyChat — automação de Instagram (comentários, direct e stories)
+//  Direct Lucrativo — automação de Instagram (comentários, direct e stories)
+//  Um produto NDL · Negócio Digital Lucrativo
 //  Sem dependências: só precisa de Node.js 18 ou mais novo.
 // ============================================================
 'use strict';
@@ -352,6 +353,20 @@ function limparAutomacao(a) {
   };
 }
 
+const TIPOS = { svg: 'image/svg+xml', png: 'image/png', ico: 'image/x-icon', woff2: 'font/woff2', html: 'text/html; charset=utf-8' };
+function arquivoPublico(res, relativo) {
+  const arquivo = path.join(__dirname, 'public', relativo);
+  if (!arquivo.startsWith(path.join(__dirname, 'public') + path.sep) || !fs.existsSync(arquivo)) { res.writeHead(404); return res.end('não encontrado'); }
+  const ext = relativo.split('.').pop();
+  res.writeHead(200, { 'Content-Type': TIPOS[ext] || 'application/octet-stream', 'Cache-Control': ext === 'html' ? 'no-cache' : 'public, max-age=604800' });
+  res.end(fs.readFileSync(arquivo));
+}
+const MANIFESTO = {
+  name: 'Direct Lucrativo', short_name: 'Direct Lucrativo', start_url: '/', display: 'standalone',
+  background_color: '#0E100D', theme_color: '#0E100D', lang: 'pt-BR',
+  icons: [{ src: '/marca/icone-192.png', sizes: '192x192', type: 'image/png' }, { src: '/marca/icone-512.png', sizes: '512x512', type: 'image/png' }],
+};
+
 const csv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 
 async function rotas(req, res) {
@@ -383,6 +398,13 @@ async function rotas(req, res) {
 
   if (p === '/saude') return json(res, 200, { ok: true });
 
+  // --- Arquivos da marca (logo, ícones e fontes) ---
+  if (p === '/favicon.ico') return arquivoPublico(res, 'marca/favicon.ico');
+  if (p === '/site.webmanifest') return json(res, 200, MANIFESTO, { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'public, max-age=86400' });
+  const estatico = p.match(/^\/(marca|fontes)\/([a-z0-9][a-z0-9.-]*\.(svg|png|ico|woff2))$/);
+  if (estatico) return arquivoPublico(res, `${estatico[1]}/${estatico[2]}`);
+  if (p === '/marca' || p === '/marca/') return arquivoPublico(res, 'marca/index.html');
+
   // --- Painel ---
   if (p === '/' || p === '/painel') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
@@ -390,7 +412,7 @@ async function rotas(req, res) {
   }
   if (p === '/politica-de-privacidade') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    return res.end(`<meta charset="utf-8"><title>Política de privacidade</title><div style="font-family:sans-serif;max-width:640px;margin:40px auto;line-height:1.6"><h1>Política de privacidade</h1><p>Esta automação responde comentários e mensagens enviadas à conta @${db.conta.username || ''} no Instagram. Guardamos apenas o nome de usuário, as mensagens trocadas com a conta e os dados que a pessoa decidir enviar (como e-mail ou WhatsApp), usados só para responder e entregar o que foi pedido. Nada é vendido ou repassado. Para pedir a exclusão dos seus dados, envie "APAGAR MEUS DADOS" no direct da conta.</p></div>`);
+    return res.end(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Política de privacidade · Direct Lucrativo</title><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" href="/marca/favicon.svg" type="image/svg+xml"><style>@font-face{font-family:Archivo;font-weight:800;src:url(/fontes/archivo-latin-800-normal.woff2) format('woff2')}@font-face{font-family:Inter;font-weight:400;src:url(/fontes/inter-latin-400-normal.woff2) format('woff2')}body{margin:0;background:#F2F5EE;color:#0E100D;font:400 17px/1.55 Inter,system-ui,sans-serif}main{max-width:680px;margin:0 auto;padding:40px 22px 60px}img{height:48px;display:block;margin-bottom:36px}h1{font:800 36px/1.1 Archivo,system-ui,sans-serif;letter-spacing:-.02em;margin:0 0 18px}p{max-width:65ch}footer{margin-top:40px;font-size:13px;color:#4A5245}</style></head><body><main><img src="/marca/logo-claro.svg" alt="Direct Lucrativo"><h1>Política de privacidade</h1><p>Esta automação responde comentários e mensagens enviadas à conta @${db.conta.username || ''} no Instagram. Guardamos apenas o nome de usuário, as mensagens trocadas com a conta e os dados que a pessoa decidir enviar (como e-mail ou WhatsApp), usados só para responder e entregar o que foi pedido. Nada é vendido ou repassado. Para pedir a exclusão dos seus dados, envie "APAGAR MEUS DADOS" no direct da conta.</p><footer>Direct Lucrativo · um produto NDL · Negócio Digital Lucrativo</footer></main></body></html>`);
   }
 
   if (!p.startsWith('/api/')) { res.writeHead(404); return res.end('não encontrado'); }
@@ -516,7 +538,7 @@ const servidor = http.createServer((req, res) => {
 
 if (require.main === module) {
   servidor.listen(CFG.porta, () => {
-    console.log(`Meu ManyChat rodando na porta ${CFG.porta}`);
+    console.log(`Direct Lucrativo rodando na porta ${CFG.porta}`);
     if (!CFG.verifyToken) console.warn('⚠️  Falta VERIFY_TOKEN');
     if (!CFG.senhaPainel) console.warn('⚠️  Falta PAINEL_SENHA');
     if (!CFG.appSecret) console.warn('⚠️  Falta APP_SECRET (webhooks não serão conferidos)');

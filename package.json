@@ -1,7 +1,7 @@
 {
-  "name": "meu-manychat",
+  "name": "direct-lucrativo",
   "version": "1.0.0",
-  "description": "Automação de Instagram: comentário vira direct, palavras-chave, stories, coleta de e-mail/WhatsApp e disparos.",
+  "description": "Direct Lucrativo (NDL) · automação de Instagram: comentário vira direct, palavras-chave, stories, coleta de e-mail/WhatsApp e disparos.",
   "main": "server.js",
   "scripts": { "start": "node server.js" },
   "engines": { "node": ">=18" },

@@ -1,4 +1,8 @@
-# Meu ManyChat: guia de instalação
+# Direct Lucrativo: guia de instalação
+
+![Direct Lucrativo](public/marca/logo-claro.png)
+
+Um produto **NDL · Negócio Digital Lucrativo**.
 
 Automação do Instagram para a sua conta, sem mensalidade de ferramenta. Você paga só a hospedagem (cerca de US$ 5 por mês).
 
@@ -30,14 +34,14 @@ Para receber avisos de **comentários e mensagens de pessoas comuns**, a Meta ex
 
 Ou seja: mesmo sendo só para a sua conta, há uma etapa de aprovação. Ela costuma levar **de 1 a 4 semanas**, e às vezes a Meta pede ajustes e você reenvia. O código já está pronto para isso: ele tem página de política de privacidade e instrução de exclusão de dados, que a Meta pede.
 
-**Sugestão prática:** enquanto o app não é aprovado, use o ManyChat (ou o plano grátis dele) para não parar as vendas. Quando a aprovação sair, você troca.
+**Sugestão prática:** enquanto o app não é aprovado, use uma ferramenta de automação pronta (ou o plano grátis de uma delas) para não parar as vendas. Quando a aprovação sair, você troca.
 
 ---
 
 ## Passo 1: Colocar o servidor no ar (Railway)
 
-1. Crie uma conta em **github.com** e um repositório **privado** chamado `meu-manychat`. Envie para ele os arquivos desta pasta (pode arrastar no navegador em "Add file → Upload files").
-2. Crie uma conta em **railway.com**, clique em **New Project → Deploy from GitHub repo** e escolha `meu-manychat`.
+1. Crie uma conta em **github.com** e um repositório **privado** chamado `directlucrativo`. Envie para ele os arquivos desta pasta (pode arrastar no navegador em "Add file → Upload files").
+2. Crie uma conta em **railway.com**, clique em **New Project → Deploy from GitHub repo** e escolha `directlucrativo`.
 3. No serviço criado, vá em **Variables** e cadastre:
    - `VERIFY_TOKEN`: uma frase que você inventa (ex: `rodrigo-automacao-2026`)
    - `PAINEL_SENHA`: a senha do seu painel
@@ -45,7 +49,7 @@ Ou seja: mesmo sendo só para a sua conta, há uma etapa de aprovação. Ela cos
    - `IG_TOKEN`: você pega no Passo 2 (ou cola depois pelo painel)
    - `DATA_DIR`: `/data`
 4. Clique com o botão direito no serviço → **Attach Volume** → caminho `/data`. **Não pule isso:** é onde ficam seus contatos e automações. Sem o volume, tudo some a cada atualização.
-5. Em **Settings → Networking → Generate Domain**. Você recebe um endereço tipo `meu-manychat.up.railway.app`.
+5. Em **Settings → Networking → Generate Domain**. Você recebe um endereço tipo `directlucrativo-production.up.railway.app`.
 6. Abra esse endereço no navegador. Se aparecer a tela de senha do painel, o servidor está no ar ✅
 
 ## Passo 2: Criar o app na Meta
@@ -95,7 +99,7 @@ Use **Testar palavra-chave** para conferir. Depois, peça para alguém de outra 
 - **Comentário → direct:** só **uma** mensagem por comentário, até a pessoa responder. Por isso, quando há coleta de e-mail, a pergunta vai primeiro e o link só depois da resposta.
 - **Janela de 24h:** depois que a pessoa te manda mensagem, você pode falar com ela por 24h. O disparo em massa só alcança essas pessoas.
 - **Contas privadas** não geram aviso de comentário.
-- Não dá para mandar direct para quem nunca interagiu com você (o ManyChat também não consegue).
+- Não dá para mandar direct para quem nunca interagiu com você (nenhuma ferramenta consegue).
 
 ## Se algo der errado
 
@@ -106,9 +110,28 @@ Use **Testar palavra-chave** para conferir. Depois, peça para alguém de outra 
 | Verificação do webhook falha | O `VERIFY_TOKEN` da Railway precisa ser idêntico ao que você digitou na Meta. |
 | Contatos sumiram | Falta o volume `/data` (Passo 1.4). |
 
+## Marca (identidade NDL)
+
+O kit completo está no próprio servidor, em `https://SEU-ENDERECO.up.railway.app/marca`: cores, fontes, regras e todos os arquivos para baixar.
+
+| Cor | Código | Uso |
+|---|---|---|
+| Grafite | `#0E100D` | fundo principal |
+| Verde Lucro | `#9DFF3A` | destaque no escuro |
+| Verde escuro | `#2F6B00` | texto no claro |
+| Papel | `#F2F5EE` | fundo claro |
+
+- **Fontes:** Archivo (títulos) e Inter (textos). O nome é sempre "Direct" em Archivo 500 + "Lucrativo" em Archivo 800.
+- **Sem brilho, sem degradê, sem sombra.** A força vem do contraste entre o grafite e o verde.
+- **Foto de perfil do Instagram:** `public/marca/perfil-instagram-1080.png`.
+- **Página de vendas:** um modelo pronto está em `modelos/pagina-de-vendas.html`. Troque o que está entre [colchetes].
+
 ## Arquivos
 
 - `server.js`: o robô (recebe avisos da Meta, aplica as automações e serve o painel)
 - `public/painel.html`: o painel
+- `public/marca/`: logos, símbolo, ícones, foto de perfil e a página do kit de marca
+- `public/fontes/`: fontes Archivo e Inter (licença livre SIL OFL)
+- `modelos/pagina-de-vendas.html`: modelo de página de vendas com a identidade
 - `.env.example`: modelo das variáveis
 - `data/db.json`: criado sozinho; guarda automações, contatos e histórico
