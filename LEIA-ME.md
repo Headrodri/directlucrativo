@@ -21,14 +21,14 @@ Automação do Instagram para a sua conta, sem mensalidade de ferramenta. Você 
 | **Disparo em massa** | Manda uma mensagem para quem falou com você nas últimas 24h, com filtro por etiqueta. |
 | **Boas-vindas** | Resposta automática na primeira mensagem de alguém. |
 | **Histórico e testador** | Mostra o que foi disparado e os erros, e testa se uma palavra-chave funciona antes de postar. |
-| **Token renovado sozinho** | O acesso ao Instagram vence em 60 dias. O sistema renova a cada 20 dias. |
+| **Conexão oficial da Meta** | Usa o login unificado da Meta (o modelo atual). O painel mostra quando a conexão vence e avisa se faltar permissão. |
 
 ## ⚠️ A regra da Meta que você precisa saber antes
 
 Para receber avisos de **comentários e mensagens de pessoas comuns**, a Meta exige:
 
 1. O app **publicado (Live)**.
-2. **Acesso Avançado** às permissões `instagram_business_manage_comments` e `instagram_business_manage_messages`, que só sai depois da **Análise do App** (App Review).
+2. **Acesso Avançado** às permissões `instagram_manage_comments` e `instagram_manage_messages`, que só sai depois da **Análise do App** (App Review).
 3. Normalmente também a **verificação da empresa** (Business Verification): CNPJ ou documento da empresa.
 4. A conta do Instagram **pública e profissional** (Criador ou Empresa).
 
@@ -45,26 +45,35 @@ Ou seja: mesmo sendo só para a sua conta, há uma etapa de aprovação. Ela cos
 3. No serviço criado, vá em **Variables** e cadastre:
    - `VERIFY_TOKEN`: uma frase que você inventa (ex: `rodrigo-automacao-2026`)
    - `PAINEL_SENHA`: a senha do seu painel
-   - `APP_SECRET`: você pega no Passo 2 (pode deixar para depois)
-   - `IG_TOKEN`: você pega no Passo 2 (ou cola depois pelo painel)
+   - `APP_SECRET`, `META_APP_ID` e `META_CONFIG_ID`: você pega no Passo 2 (pode deixar para depois)
    - `DATA_DIR`: `/data`
 4. Clique com o botão direito no serviço → **Attach Volume** → caminho `/data`. **Não pule isso:** é onde ficam seus contatos e automações. Sem o volume, tudo some a cada atualização.
 5. Em **Settings → Networking → Generate Domain**. Você recebe um endereço tipo `directlucrativo-production.up.railway.app`.
 6. Abra esse endereço no navegador. Se aparecer a tela de senha do painel, o servidor está no ar ✅
 
-## Passo 2: Criar o app na Meta
+## Passo 2: Criar o app na Meta (login unificado)
 
-1. Confirme que a conta do Instagram é **profissional** e **pública**. No app do Instagram: **Configurações → Mensagens e respostas aos stories → Controles de mensagens → Ferramentas conectadas → ative "Permitir acesso às mensagens"**.
-2. Entre em **developers.facebook.com → Meus apps → Criar app**.
-3. Caso de uso: **"Gerenciar mensagens e conteúdo no Instagram"**. Tipo: **Empresa**.
-4. No menu do app: **Instagram → Configuração da API com login do Instagram**.
-5. Em **"Gerar tokens de acesso"**, clique em **Adicionar conta**, entre com o seu Instagram e autorize. Clique em **Gerar token** e copie o código (começa com `IGAA`). Esse é o `IG_TOKEN`.
-6. Na mesma página, copie a **Chave secreta do app do Instagram**. Esse é o `APP_SECRET`. Cadastre os dois na Railway (Passo 1.3).
-7. Ainda na mesma página, em **Configurar webhooks**:
+Apps novos da Meta usam o **login unificado** ("API setup with Unified login"). É ele que o sistema usa.
+
+1. Confirme que a conta do Instagram é **profissional** e **pública**. Se o seu app do Instagram mostrar **Configurações → Mensagens e respostas a stories → Ferramentas conectadas**, ative **"Permitir acesso às mensagens"**.
+2. Entre em **developers.facebook.com → Meus apps → Criar app**. Caso de uso: **"Gerenciar mensagens e conteúdo no Instagram"**. O app precisa pertencer a um **portfólio empresarial**.
+3. No app, abra **Casos de uso → Gerenciar mensagens e conteúdo no Instagram → Personalizar → Configuração da API com login unificado**.
+4. **Chave secreta:** em **Configurações do app → Básico**, copie o **ID do app** e a **Chave secreta do app**. Cadastre na Railway como `META_APP_ID` e `APP_SECRET`.
+5. **Funções:** em **Funções do app → Funções → Adicionar pessoas → Testador do Instagram**, convide a sua conta. Aceite em **instagram.com → Configurações → Apps e sites → Convites para testador**.
+6. **1. Configure seu app:** clique em **Criar nova configuração**.
+   - Deixe as permissões `instagram_basic`, `instagram_manage_comments` e `instagram_manage_messages`. As de anúncios (`ads_*`) e publicação podem sair.
+   - Se o seu Instagram for ligado a uma **página do Facebook**, inclua a página e a permissão `pages_show_list`. A Meta recomenda isso para os avisos de mensagens chegarem.
+   - Escolha a validade do token (de preferência, **que não vence**).
+   - **URL de redirecionamento:** `https://SEU-ENDERECO.up.railway.app/conectar/retorno`
+   - Copie o **ID da configuração** e cadastre na Railway como `META_CONFIG_ID`.
+7. **3. Configurar webhooks:**
    - URL de callback: `https://SEU-ENDERECO.up.railway.app/webhook`
    - Token de verificação: o mesmo `VERIFY_TOKEN`
    - Clique em **Verificar e salvar** e assine os campos **comments**, **messages** e **messaging_postbacks**.
-8. Abra seu painel → **Ajustes → Reativar conexão**. O topo deve mostrar **@head_rodri** em verde.
+8. Abra o painel → **Ajustes → Conectar com Facebook / Instagram**. Faça o login, escolha a conta do Instagram (e a página, se aparecer) e autorize. O topo deve mostrar **@head_rodri** em verde.
+   - Outra opção: em **2. Gerar tokens de acesso**, clique em **Gerar token**, copie e cole no painel em **Ajustes → Ou cole um token**.
+
+> O sistema também aceita o token do modelo antigo ("login do Instagram", que começa com `IGAA`). Nesse caso, ele é renovado sozinho a cada 20 dias e a chave secreta é a "Chave secreta do app do Instagram" (cadastre como `IG_APP_SECRET`).
 
 ## Passo 3: Pedir a aprovação (App Review)
 
@@ -74,9 +83,10 @@ Ou seja: mesmo sendo só para a sua conta, há uma etapa de aprovação. Ela cos
    - Ícone, categoria e e-mail de contato
 2. Em **Configurações da empresa**, faça a **verificação da empresa** se a Meta pedir.
 3. Em **Análise do app → Permissões e recursos**, peça **Acesso Avançado** para:
-   - `instagram_business_basic`
-   - `instagram_business_manage_comments`
-   - `instagram_business_manage_messages`
+   - `instagram_basic`
+   - `instagram_manage_comments`
+   - `instagram_manage_messages`
+   - `pages_show_list` (se você incluiu a página do Facebook na configuração)
 4. Para cada permissão, a Meta pede:
    - **Explicação de uso.** Exemplo: *"Uso esta ferramenta apenas na minha própria conta profissional para responder automaticamente às pessoas que comentam uma palavra-chave nos meus posts ou me enviam mensagem, entregando o link do material que elas pediram."*
    - **Vídeo de demonstração (screencast).** Grave a tela mostrando: o painel criando a automação → alguém comentando a palavra → a resposta chegando no direct.
@@ -106,7 +116,7 @@ Use **Testar palavra-chave** para conferir. Depois, peça para alguém de outra 
 | Problema | O que fazer |
 |---|---|
 | Ninguém recebe nada | Veja a aba **Histórico**. Se estiver vazia, a Meta não está mandando os avisos: confira o webhook (Passo 2.7) e se o app está **Live** com acesso avançado. |
-| Aparece "erro" no histórico | Leia a mensagem. "token" = cole um token novo em **Ajustes**. "permission" = falta aprovação. |
+| Aparece "erro" no histórico | Leia a mensagem. "token" = conecte de novo em **Ajustes**. "permission" = falta permissão na configuração ou aprovação. "assinatura não confere" = o `APP_SECRET` está errado. |
 | Verificação do webhook falha | O `VERIFY_TOKEN` da Railway precisa ser idêntico ao que você digitou na Meta. |
 | Contatos sumiram | Falta o volume `/data` (Passo 1.4). |
 

@@ -20,9 +20,21 @@ const CFG = {
   tokenInicial: process.env.IG_TOKEN || '',
   senhaPainel: process.env.PAINEL_SENHA || '',
   pastaDados: process.env.DATA_DIR || path.join(__dirname, 'data'),
-  versaoGraph: process.env.GRAPH_VERSION || 'v26.0',
+  versaoGraph: process.env.GRAPH_VERSION || 'v27.0',
+  // Login unificado da Meta (botão "Conectar com Facebook / Instagram" no painel)
+  metaAppId: process.env.META_APP_ID || '',
+  configId: process.env.META_CONFIG_ID || '',
+  appSecretInstagram: process.env.IG_APP_SECRET || '', // opcional: só para tokens antigos (IGAA...)
+  urlPublica: (process.env.PUBLIC_URL || (process.env.RAILWAY_PUBLIC_DOMAIN ? 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN : '')).replace(/\/$/, ''),
 };
-const GRAPH = `https://graph.instagram.com/${CFG.versaoGraph}`;
+// A Meta tem dois tipos de token que este sistema aceita:
+//  - Login unificado (recomendado): token de usuário do sistema, usado em graph.facebook.com
+//  - Login do Instagram (antigo): token que começa com "IG", usado em graph.instagram.com
+const tokenDoInstagram = () => /^IG/.test(token());
+const GRAPH_FB = `https://graph.facebook.com/${CFG.versaoGraph}`;
+const GRAPH_IG = `https://graph.instagram.com/${CFG.versaoGraph}`;
+const hostGraph = () => (tokenDoInstagram() ? GRAPH_IG : GRAPH_FB);
+const idConta = () => db.conta.id || 'me';
 const JANELA_24H = 24 * 60 * 60 * 1000;
 
 function carregarEnv(arquivo) {
@@ -36,7 +48,7 @@ function carregarEnv(arquivo) {
 // ---------- Banco de dados (arquivo JSON) ----------
 const ARQ_DB = path.join(CFG.pastaDados, 'db.json');
 const DB_PADRAO = {
-  conta: { token: '', tokenAtualizadoEm: 0, id: '', userId: '', username: '' },
+  conta: { token: '', tokenAtualizadoEm: 0, id: '', userId: '', username: '', expiraEm: null, permissoes: [], tokenValido: null },
   boasVindas: { ativa: false, mensagem: 'Oi {nome}! Recebi sua mensagem e já te respondo 😉' },
   automacoes: [],
   contatos: {},
@@ -113,9 +125,9 @@ function adicionarTag(c, tag) {
 
 // ---------- API do Instagram ----------
 async function graph(metodo, caminho, corpo, params = {}) {
-  const url = new URL(caminho.startsWith('http') ? caminho : GRAPH + caminho);
-  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
-  if (!url.searchParams.has('access_token')) url.searchParams.set('access_token', token());
+  const url = new URL(caminho.startsWith('http') ? caminho : hostGraph() + caminho);
+  for (const [k, v] of Object.entries(params)) if (v !== null && v !== undefined) url.searchParams.set(k, v);
+  if (!('access_token' in params)) url.searchParams.set('access_token', token()); // access_token: null = chamada sem token
   const res = await fetch(url, {
     method: metodo,
     headers: corpo ? { 'Content-Type': 'application/json' } : undefined,
@@ -136,7 +148,7 @@ async function enviar(destino, { texto, botaoTexto, botaoLink }) {
   const recipient = destino.commentId ? { comment_id: destino.commentId } : { id: destino.id };
   if (botaoLink) {
     try {
-      return await graph('POST', '/me/messages', {
+      return await graph('POST', `/${idConta()}/messages`, {
         recipient,
         message: {
           attachment: {
@@ -155,7 +167,7 @@ async function enviar(destino, { texto, botaoTexto, botaoLink }) {
       texto = `${texto || ''}\n\n👉 ${botaoLink}`.trim();
     }
   }
-  return graph('POST', '/me/messages', { recipient, message: { text: (texto || '').slice(0, 1000) } });
+  return graph('POST', `/${idConta()}/messages`, { recipient, message: { text: (texto || '').slice(0, 1000) } });
 }
 
 async function responderComentario(commentId, texto) {
@@ -182,7 +194,7 @@ async function dispararAutomacao(auto, contato, destino) {
 }
 
 async function aoComentar(valor) {
-  const commentId = valor.id;
+  const commentId = valor.comment_id || valor.id; // login unificado manda "comment_id"; o antigo manda "id"
   const autor = valor.from || {};
   if (!commentId || !autor.id) return;
   if (autor.id === db.conta.userId || autor.id === db.conta.id || (db.conta.username && autor.username === db.conta.username)) return; // ignora a própria conta
@@ -275,15 +287,17 @@ async function buscarPerfil(contato) {
   } catch { /* nem sempre a Meta libera o perfil; tudo bem */ }
 }
 
-// ---------- Token: renovação automática (dura 60 dias) ----------
+// ---------- Token ----------
+// Token antigo (IGAA...): vence em 60 dias e é renovado sozinho a cada 20 dias.
 async function renovarTokenSeNecessario(forcar = false) {
-  if (!token()) return;
+  if (!token() || !tokenDoInstagram()) return;
   const idade = Date.now() - (db.conta.tokenAtualizadoEm || 0);
   if (!forcar && db.conta.tokenAtualizadoEm && idade < 20 * 24 * 60 * 60 * 1000) return;
   try {
     const r = await graph('GET', 'https://graph.instagram.com/refresh_access_token', null, { grant_type: 'ig_refresh_token' });
     db.conta.token = r.access_token;
     db.conta.tokenAtualizadoEm = Date.now();
+    db.conta.expiraEm = Date.now() + (r.expires_in || 0) * 1000;
     salvar();
     console.log('Token renovado. Válido por mais', Math.round(r.expires_in / 86400), 'dias.');
   } catch (e) {
@@ -291,15 +305,71 @@ async function renovarTokenSeNecessario(forcar = false) {
   }
 }
 
+// Token do login unificado: a validade é a escolhida na configuração da Meta. Aqui só conferimos.
+async function verificarToken() {
+  if (!token() || tokenDoInstagram() || !CFG.metaAppId || !CFG.appSecret) return null;
+  try {
+    const r = await graph('GET', `${GRAPH_FB}/debug_token`, null, { input_token: token(), access_token: `${CFG.metaAppId}|${CFG.appSecret}` });
+    const d = r.data || {};
+    db.conta.tokenValido = !!d.is_valid;
+    db.conta.expiraEm = d.expires_at ? d.expires_at * 1000 : 0; // 0 = não vence
+    db.conta.permissoes = d.scopes || [];
+    salvar();
+    if (!d.is_valid) console.error('O token da Meta não é mais válido. Conecte de novo pelo painel.');
+    return d;
+  } catch (e) {
+    console.error('Não consegui conferir o token:', e.message);
+    return null;
+  }
+}
+
+const CAMPOS_WEBHOOK = 'comments,messages,messaging_postbacks';
+
 async function conectarConta() {
-  const eu = await graph('GET', '/me', null, { fields: 'user_id,username' });
-  db.conta.id = eu.id;
-  db.conta.userId = eu.user_id || eu.id;
-  db.conta.username = eu.username;
-  await graph('POST', '/me/subscribed_apps', null, { subscribed_fields: 'comments,messages,messaging_postbacks' });
-  if (!db.conta.tokenAtualizadoEm) db.conta.tokenAtualizadoEm = Date.now();
+  if (tokenDoInstagram()) {
+    // Login do Instagram (antigo)
+    const eu = await graph('GET', '/me', null, { fields: 'user_id,username' });
+    db.conta.id = eu.id;
+    db.conta.userId = eu.user_id || eu.id;
+    db.conta.username = eu.username;
+    await graph('POST', '/me/subscribed_apps', null, { subscribed_fields: CAMPOS_WEBHOOK });
+    if (!db.conta.tokenAtualizadoEm) db.conta.tokenAtualizadoEm = Date.now();
+    salvar();
+    return eu;
+  }
+  // Login unificado: /me é o "usuário do sistema"; as contas do Instagram vêm de /me/assigned_instagram_accounts
+  const r = await graph('GET', '/me/assigned_instagram_accounts', null, { fields: 'id,username' });
+  const contas = r.data || [];
+  if (!contas.length) throw new Error('Esse token não tem nenhuma conta do Instagram. Conecte de novo e marque a sua conta do Instagram.');
+  const desejada = (process.env.IG_USERNAME || '').replace(/^@/, '').toLowerCase();
+  const conta = (desejada && contas.find((c) => (c.username || '').toLowerCase() === desejada)) || contas[0];
+  db.conta.id = conta.id;
+  db.conta.userId = conta.id;
+  db.conta.username = conta.username;
+  await graph('POST', `/${conta.id}/subscribed_apps`, null, { subscribed_fields: CAMPOS_WEBHOOK });
+  db.conta.tokenAtualizadoEm = Date.now();
   salvar();
-  return eu;
+  await verificarToken();
+  return conta;
+}
+
+// ---------- Botão "Conectar com Facebook / Instagram" (login unificado) ----------
+const estadosLogin = new Map(); // estado -> validade (protege o retorno do login)
+function urlRetorno(req) {
+  const base = CFG.urlPublica || `${req.headers['x-forwarded-proto'] || 'http'}://${req.headers.host}`;
+  return `${base}/conectar/retorno`;
+}
+const loginDisponivel = () => !!(CFG.metaAppId && CFG.configId && CFG.appSecret);
+
+function paginaAviso(res, titulo, texto, ok) {
+  res.writeHead(ok ? 200 : 400, { 'Content-Type': 'text/html; charset=utf-8' });
+  const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  res.end(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(titulo)} · Direct Lucrativo</title><link rel="icon" href="/favicon.ico" sizes="any">`
+    + `<style>@font-face{font-family:Archivo;font-weight:800;src:url(/fontes/archivo-latin-800-normal.woff2) format('woff2')}@font-face{font-family:Inter;font-weight:400;src:url(/fontes/inter-latin-400-normal.woff2) format('woff2')}`
+    + `body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0E100D;color:#F2F5EE;font:400 16px/1.55 Inter,system-ui,sans-serif;padding:24px}`
+    + `main{max-width:440px;background:#161915;border:1px solid #272B24;border-radius:16px;padding:28px}img{height:40px;margin-bottom:22px}h1{font:800 24px Archivo,sans-serif;margin:0 0 8px;color:${ok ? '#9DFF3A' : '#FF6B6B'}}`
+    + `a{display:inline-flex;margin-top:18px;height:48px;align-items:center;padding:0 20px;border-radius:12px;background:#9DFF3A;color:#0E100D;font:800 15px Archivo,sans-serif;text-decoration:none}</style></head>`
+    + `<body><main><img src="/marca/logo-escuro.svg" alt="Direct Lucrativo"><h1>${esc(titulo)}</h1><p>${esc(texto)}</p><a href="/">Voltar ao painel</a></main></body></html>`);
 }
 
 // ---------- Servidor HTTP ----------
@@ -322,11 +392,15 @@ function lerCorpo(req) {
   });
 }
 function assinaturaValida(req, bruto) {
-  if (!CFG.appSecret) return true; // sem APP_SECRET não dá para conferir (configure para mais segurança)
+  const chaves = [CFG.appSecret, CFG.appSecretInstagram].filter(Boolean);
+  if (!chaves.length) return true; // sem APP_SECRET não dá para conferir (configure para mais segurança)
   const recebida = req.headers['x-hub-signature-256'] || '';
-  const esperada = 'sha256=' + crypto.createHmac('sha256', CFG.appSecret).update(bruto).digest('hex');
-  return recebida.length === esperada.length && crypto.timingSafeEqual(Buffer.from(recebida), Buffer.from(esperada));
+  return chaves.some((chave) => {
+    const esperada = 'sha256=' + crypto.createHmac('sha256', chave).update(bruto).digest('hex');
+    return recebida.length === esperada.length && crypto.timingSafeEqual(Buffer.from(recebida), Buffer.from(esperada));
+  });
 }
+let ultimoAvisoAssinatura = 0;
 
 function limparAutomacao(a) {
   const lista = (v) => (Array.isArray(v) ? v : String(v || '').split(/[\n,]/)).map((s) => s.trim()).filter(Boolean);
@@ -383,7 +457,13 @@ async function rotas(req, res) {
   }
   if (p === '/webhook' && req.method === 'POST') {
     const bruto = await lerCorpo(req);
-    if (!assinaturaValida(req, bruto)) { res.writeHead(401); return res.end('assinatura inválida'); }
+    if (!assinaturaValida(req, bruto)) {
+      if (Date.now() - ultimoAvisoAssinatura > 60000) { // no máximo 1 registro por minuto
+        ultimoAvisoAssinatura = Date.now();
+        registrar('erro', '', 'Aviso da Meta recusado: a assinatura não confere. Confira se o APP_SECRET na Railway é a "Chave secreta do app" (Configurações do app → Básico).');
+      }
+      res.writeHead(401); return res.end('assinatura inválida');
+    }
     res.writeHead(200); res.end('EVENT_RECEIVED'); // responde rápido; processa depois
     let corpo;
     try { corpo = JSON.parse(bruto.toString('utf8')); } catch { return; }
@@ -397,6 +477,47 @@ async function rotas(req, res) {
   }
 
   if (p === '/saude') return json(res, 200, { ok: true });
+
+  // --- Login unificado: ida para a Meta (só para quem está logado no painel) ---
+  if (p === '/conectar' && req.method === 'GET') {
+    if (!logado(req)) { res.writeHead(302, { Location: '/' }); return res.end(); }
+    if (!loginDisponivel()) return paginaAviso(res, 'Falta configurar', 'Cadastre META_APP_ID, META_CONFIG_ID e APP_SECRET na Railway para usar este botão.', false);
+    const estado = crypto.randomBytes(16).toString('hex');
+    for (const [k, v] of estadosLogin) if (v < Date.now()) estadosLogin.delete(k);
+    estadosLogin.set(estado, Date.now() + 15 * 60 * 1000);
+    const destino = new URL('https://www.facebook.com/' + CFG.versaoGraph + '/dialog/oauth');
+    destino.searchParams.set('client_id', CFG.metaAppId);
+    destino.searchParams.set('config_id', CFG.configId);
+    destino.searchParams.set('redirect_uri', urlRetorno(req));
+    destino.searchParams.set('response_type', 'code');
+    destino.searchParams.set('state', estado);
+    res.writeHead(302, { Location: destino.toString() });
+    return res.end();
+  }
+  // --- Login unificado: volta da Meta com o código, que vira o token ---
+  if (p === '/conectar/retorno' && req.method === 'GET') {
+    const estado = url.searchParams.get('state') || '';
+    const validade = estadosLogin.get(estado);
+    estadosLogin.delete(estado);
+    if (!validade || validade < Date.now()) return paginaAviso(res, 'Conexão expirada', 'Volte ao painel e clique em "Conectar com Facebook / Instagram" de novo.', false);
+    if (url.searchParams.get('error')) return paginaAviso(res, 'Conexão cancelada', url.searchParams.get('error_description') || 'A conexão não foi concluída. Tente de novo pelo painel.', false);
+    const codigo = url.searchParams.get('code');
+    if (!codigo) return paginaAviso(res, 'Conexão não concluída', 'A Meta não devolveu o código de acesso. Tente de novo pelo painel.', false);
+    try {
+      const r = await graph('GET', `${GRAPH_FB}/oauth/access_token`, null, {
+        client_id: CFG.metaAppId, client_secret: CFG.appSecret, redirect_uri: urlRetorno(req), code: codigo, access_token: null,
+      });
+      db.conta.token = r.access_token;
+      db.conta.tokenAtualizadoEm = Date.now();
+      salvar();
+      const conta = await conectarConta();
+      registrar('conexão', conta.username, 'Conta conectada pelo login unificado da Meta');
+      return paginaAviso(res, 'Conta conectada', `Tudo certo: @${conta.username} está ligada ao Direct Lucrativo.`, true);
+    } catch (e) {
+      registrar('erro', '', 'Conexão pelo login unificado: ' + e.message);
+      return paginaAviso(res, 'Não deu certo', e.message, false);
+    }
+  }
 
   // --- Arquivos da marca (logo, ícones e fontes) ---
   if (p === '/favicon.ico') return arquivoPublico(res, 'marca/favicon.ico');
@@ -433,7 +554,11 @@ async function rotas(req, res) {
     const contatos = Object.values(db.contatos);
     const agora = Date.now();
     return json(res, 200, {
-      conta: { username: db.conta.username, conectada: !!db.conta.userId, temToken: !!token(), tokenAtualizadoEm: db.conta.tokenAtualizadoEm, assinaturaAtiva: !!CFG.appSecret },
+      conta: {
+        username: db.conta.username, conectada: !!db.conta.userId, temToken: !!token(), tokenAtualizadoEm: db.conta.tokenAtualizadoEm, assinaturaAtiva: !!CFG.appSecret,
+        tipoToken: !token() ? '' : tokenDoInstagram() ? 'instagram' : 'unificado', expiraEm: db.conta.expiraEm, permissoes: db.conta.permissoes || [], tokenValido: db.conta.tokenValido,
+        loginDisponivel: loginDisponivel(), urlRetorno: urlRetorno(req),
+      },
       boasVindas: db.boasVindas,
       automacoes: db.automacoes,
       numeros: {
@@ -455,14 +580,14 @@ async function rotas(req, res) {
 
   if (p === '/api/token' && req.method === 'POST') {
     if (!corpo.token) return json(res, 400, { erro: 'Cole o token' });
-    db.conta.token = corpo.token.trim(); db.conta.tokenAtualizadoEm = Date.now(); salvar();
+    db.conta.token = corpo.token.trim(); db.conta.tokenAtualizadoEm = Date.now(); db.conta.expiraEm = null; db.conta.permissoes = []; db.conta.tokenValido = null; salvar();
     try { const eu = await conectarConta(); return json(res, 200, { ok: true, username: eu.username }); }
     catch (e) { return json(res, 400, { erro: e.message }); }
   }
 
   if (p === '/api/posts') {
     try {
-      const r = await graph('GET', '/me/media', null, { fields: 'id,caption,media_type,media_product_type,thumbnail_url,media_url,permalink,timestamp', limit: '30' });
+      const r = await graph('GET', `/${idConta()}/media`, null, { fields: 'id,caption,media_type,media_product_type,thumbnail_url,media_url,permalink,timestamp', limit: '30' });
       return json(res, 200, r.data || []);
     } catch (e) { return json(res, 400, { erro: e.message }); }
   }
@@ -542,10 +667,12 @@ if (require.main === module) {
     if (!CFG.verifyToken) console.warn('⚠️  Falta VERIFY_TOKEN');
     if (!CFG.senhaPainel) console.warn('⚠️  Falta PAINEL_SENHA');
     if (!CFG.appSecret) console.warn('⚠️  Falta APP_SECRET (webhooks não serão conferidos)');
-    if (!token()) console.warn('⚠️  Falta IG_TOKEN (pode colar depois pelo painel)');
+    if (!token()) console.warn('⚠️  Falta o token da Meta (conecte pelo painel, em Ajustes)');
+    if (!loginDisponivel()) console.warn('ℹ️  Botão "Conectar com Facebook / Instagram" desligado: faltam META_APP_ID, META_CONFIG_ID ou APP_SECRET');
   });
-  renovarTokenSeNecessario();
-  setInterval(() => renovarTokenSeNecessario(), 12 * 60 * 60 * 1000);
+  const cuidarDoToken = () => { renovarTokenSeNecessario(); verificarToken(); };
+  cuidarDoToken();
+  setInterval(cuidarDoToken, 12 * 60 * 60 * 1000);
 }
 
 module.exports = { servidor, _interno: { aoComentar, aoReceberMensagem, bateGatilho, limparAutomacao, get db() { return db; } } };

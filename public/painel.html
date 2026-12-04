@@ -187,13 +187,18 @@
       <div class="card">
         <h2>Conta do Instagram</h2>
         <div id="statusConta" class="dica"></div>
-        <label>Token de acesso (cole aqui se for trocar)</label>
-        <input id="novoToken" placeholder="IGAA...">
+        <div id="infoToken" class="dica"></div>
+        <div id="blocoLoginMeta" class="oculto" style="margin-top:14px">
+          <a class="btn" href="/conectar">Conectar com Facebook / Instagram</a>
+          <div class="dica">Abre o login oficial da Meta. Escolha a sua conta do Instagram e, se aparecer, a página do Facebook ligada a ela.</div>
+        </div>
+        <label>Ou cole um token gerado na Meta</label>
+        <input id="novoToken" placeholder="Cole aqui o token de acesso" autocomplete="off">
         <div class="linha" style="margin-top:12px">
-          <button class="btn" onclick="salvarToken()">Salvar token e conectar</button>
+          <button class="btn sec" onclick="salvarToken()">Salvar token e conectar</button>
           <button class="btn sec" onclick="conectar()">Reativar conexão</button>
         </div>
-        <div class="dica">O token é renovado sozinho a cada 20 dias. Você só mexe aqui se trocar de conta ou se algo der erro.</div>
+        <div class="dica">Você só mexe aqui para conectar a primeira vez, trocar de conta ou se algo der erro.</div>
       </div>
       <div class="card">
         <h2>Mensagem de boas-vindas</h2>
@@ -318,7 +323,12 @@ async function carregar() {
   $('contaTopo').className = 'pill' + (E.conta.conectada ? '' : ' off');
 
   const avisos = [];
-  if (!E.conta.temToken) avisos.push('Falta o token do Instagram. Vá em <b>Ajustes</b> e cole o token.');
+  const dia = 864e5;
+  if (!E.conta.temToken) avisos.push('Falta conectar o Instagram. Vá em <b>Ajustes</b>.');
+  else if (E.conta.tokenValido === false) avisos.push('A conexão com a Meta não vale mais. Vá em <b>Ajustes</b> e conecte de novo.');
+  else if (E.conta.expiraEm && E.conta.expiraEm - Date.now() < 7 * dia) avisos.push('A conexão com a Meta vence em ' + Math.max(0, Math.ceil((E.conta.expiraEm - Date.now()) / dia)) + ' dia(s). Vá em <b>Ajustes</b> e conecte de novo.');
+  const faltam = E.conta.tipoToken === 'unificado' && E.conta.permissoes.length ? ['instagram_basic', 'instagram_manage_comments', 'instagram_manage_messages'].filter((x) => !E.conta.permissoes.includes(x)) : [];
+  if (faltam.length) avisos.push('O token não tem estas permissões: <b>' + faltam.join(', ') + '</b>. Inclua na configuração da Meta e conecte de novo.');
   else if (!E.conta.conectada) avisos.push('Token salvo, mas a conta ainda não foi conectada. Vá em <b>Ajustes</b> → Reativar conexão.');
   if (!E.conta.assinaturaAtiva) avisos.push('APP_SECRET não configurado: o servidor aceita avisos sem conferir se vieram da Meta. Configure para ficar seguro.');
   $('avisos').innerHTML = avisos.map((a) => `<div class="aviso">${a}</div>`).join('');
@@ -338,7 +348,11 @@ async function carregar() {
 
   $('tabHist').innerHTML = E.historico.length ? E.historico.map((h) => `<tr><td>${quando(h.em)}</td><td><span class="pill ${h.tipo === 'erro' ? 'off' : 'cinza'}">${esc(h.tipo)}</span></td><td>${h.contato ? '@' + esc(h.contato) : ''}</td><td>${esc(h.texto)}</td><td>${esc(h.automacao)}</td></tr>`).join('') : '<tr><td colspan="5" class="vazio">Nada ainda.</td></tr>';
 
-  $('statusConta').innerHTML = E.conta.conectada ? `Conectado como <b>@${esc(E.conta.username)}</b>. Token renovado em ${E.conta.tokenAtualizadoEm ? new Date(E.conta.tokenAtualizadoEm).toLocaleDateString('pt-BR') : '—'}.` : 'Nenhuma conta conectada.';
+  $('statusConta').innerHTML = E.conta.conectada ? `Conectado como <b>@${esc(E.conta.username)}</b> desde ${E.conta.tokenAtualizadoEm ? new Date(E.conta.tokenAtualizadoEm).toLocaleDateString('pt-BR') : '—'}.` : 'Nenhuma conta conectada.';
+  const tipos = { unificado: 'login unificado da Meta', instagram: 'login do Instagram (renovado sozinho a cada 20 dias)' };
+  const validade = E.conta.expiraEm === 0 ? 'não vence' : E.conta.expiraEm ? 'vence em ' + new Date(E.conta.expiraEm).toLocaleDateString('pt-BR') : '';
+  $('infoToken').innerHTML = E.conta.temToken ? `Tipo de conexão: ${tipos[E.conta.tipoToken] || '—'}${validade ? ' · ' + validade : ''}.` : '';
+  $('blocoLoginMeta').classList.toggle('oculto', !E.conta.loginDisponivel);
   $('bvAtiva').checked = E.boasVindas.ativa; $('bvMsg').value = E.boasVindas.mensagem;
   $('dTag').innerHTML = '<option value="">Todos com conversa aberta</option>' + E.tags.map((t) => `<option value="${esc(t)}">Etiqueta: ${esc(t)}</option>`).join('');
 }
