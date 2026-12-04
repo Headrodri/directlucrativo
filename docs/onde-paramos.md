@@ -1,0 +1,50 @@
+# Onde paramos (atualizado em 04/12/2026)
+
+## Links
+
+| O quê | Link |
+|---|---|
+| Painel do Direct Lucrativo | https://directlucrativo-production.up.railway.app |
+| Kit de marca | https://directlucrativo-production.up.railway.app/marca |
+| Política de privacidade | https://directlucrativo-production.up.railway.app/politica-de-privacidade |
+| Ícone 1024 px (para a Meta) | https://directlucrativo-production.up.railway.app/marca/icone-1024.png |
+| Variáveis na Railway | https://railway.com/project/a3d7db8a-c7b5-4017-ac9d-3992854f4da9/service/c5225e46-5f22-4d98-acad-30568e8aca8c/variables?environmentId=824097f1-0c78-454a-b5a5-26e50dcedde4 |
+| App na Meta (painel) | https://developers.facebook.com/apps/29753606554324376/ |
+| App na Meta: Configurações → Básico | https://developers.facebook.com/apps/29753606554324376/settings/basic/ |
+| App na Meta: Funções (testadores) | https://developers.facebook.com/apps/29753606554324376/roles/roles/ |
+| Aceitar convite de testador (no computador) | https://www.instagram.com/accounts/manage_access/ (Configurações → Apps e sites → Convites para testador) |
+| Repositório no GitHub | https://github.com/Headrodri/directlucrativo |
+
+## Endereços que a Meta pede
+
+- **URL de callback do webhook:** `https://directlucrativo-production.up.railway.app/webhook`
+- **Token de verificação:** a frase do `VERIFY_TOKEN` (copie da Railway, nunca cole no chat)
+- **URL de redirecionamento do login:** `https://directlucrativo-production.up.railway.app/conectar/retorno`
+
+## Já feito
+
+- Servidor no ar na Railway, com volume `/data` e identidade visual NDL.
+- App **Direct Lucrativo** criado na Meta, no modelo **login unificado** (ID do app 29753606554324376, configuração 1702400627943112).
+- Variáveis na Railway: `VERIFY_TOKEN`, `PAINEL_SENHA`, `DATA_DIR`, `APP_SECRET`, `META_APP_ID`, `META_CONFIG_ID`.
+- Webhook verificado na etapa "3. Configurar webhooks" do login unificado.
+- Conta **@head_rodri** conectada pelo painel (Ajustes → Conectar com Facebook / Instagram). Token válido, não vence.
+
+## Próximos passos
+
+1. Conferir se os campos **comments**, **messages** e **messaging_postbacks** estão assinados no webhook (etapa 3 do login unificado).
+2. Preencher **Configurações do app → Básico**:
+   - Domínios do aplicativo: `directlucrativo-production.up.railway.app`
+   - URL da Política de Privacidade: `https://directlucrativo-production.up.railway.app/politica-de-privacidade`
+   - Exclusão de dados: **URL de instruções**, com o mesmo endereço
+   - Categoria: Empresas e páginas (ou a mais parecida)
+   - Ícone: o arquivo de 1024 px do link acima
+   - Clicar em **Salvar alterações**
+3. **Publicar o app** (no topo do painel da Meta: Desenvolvimento → Publicado). Sem aprovação, só funciona para quem tem função no app.
+4. Cadastrar uma **segunda conta do Instagram** como **Testador do Instagram** e aceitar o convite.
+5. Testar: criar no painel uma automação de **direct** com a palavra `teste` e mandar "teste" da segunda conta para a @head_rodri.
+6. **Passo 3 (aprovação da Meta):** seguir [`aprovacao-da-meta.md`](aprovacao-da-meta.md). Antes, tirar da configuração as permissões que não usamos (`ads_management`, `ads_read`, `instagram_content_publish`).
+
+## Pendências fora da Meta
+
+- Revogar o token do GitHub colado no chat no início: https://github.com/settings/personal-access-tokens
+- Página de vendas (`modelos/pagina-de-vendas.html`): falta preencher preços, nomes dos planos, reembolso e links de pagamento. Não está publicada.
