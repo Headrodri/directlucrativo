@@ -1,4 +1,4 @@
-# Onde paramos (atualizado em 04/12/2026)
+# Onde paramos (atualizado em 04/12/2026, fim da tarde)
 
 ## Links
 
@@ -28,6 +28,17 @@
 - Variáveis na Railway: `VERIFY_TOKEN`, `PAINEL_SENHA`, `DATA_DIR`, `APP_SECRET`, `META_APP_ID`, `META_CONFIG_ID`.
 - Webhook verificado na etapa "3. Configurar webhooks" do login unificado.
 - Conta **@head_rodri** conectada pelo painel (Ajustes → Conectar com Facebook / Instagram). Token válido, não vence.
+
+## Agora (em andamento)
+
+- **Configurações do app → Básico:** preenchido (categoria Mensagens, política de privacidade, exclusão de dados, ícone).
+- **Publicar o app:** a página https://developers.facebook.com/apps/29753606554324376/go_live/ mostra "Verificação da empresa: Não verificado" e dois casos de uso de anúncios que o sistema não usa. Botão Publicar ainda cinza.
+- **Verificação da empresa** (portfólio rodri_headmkt, "Qualificada para verificação"):
+  1. Rodrigo vai conferir a **situação cadastral** do CNPJ antigo da agência na Receita (precisa estar ATIVA): https://solucoes.receita.fazenda.gov.br/servicos/cnpjreva/cnpjreva_solicitacao.asp
+  2. Confirmar o domínio comprado (headrodri.com.br?). Ele pode servir para site e e-mail da verificação e, depois, para o endereço do painel.
+  3. Só então iniciar a verificação em https://business.facebook.com/latest/settings/security_center
+- **Ideia aprovada para depois de publicar:** opção "só entregar para quem me segue" (seguidor como condição).
+- **Novidades já no ar:** Lives, resposta a menções e origem por link ig.me.
 
 ## Próximos passos
 
