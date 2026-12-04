@@ -21,6 +21,18 @@
 - **Token de verificação:** a frase do `VERIFY_TOKEN` (copie da Railway, nunca cole no chat)
 - **URL de redirecionamento do login:** `https://directlucrativo-production.up.railway.app/conectar/retorno`
 
+## Entradas para colar no Registro.br (depois que a transição terminar)
+
+Registro.br → headrodri.com.br → Configurar zona DNS → Nova entrada (uma de cada vez) → Salvar alterações.
+
+| Tipo | Nome | Dados | Para quê |
+|---|---|---|---|
+| TXT | (vazio) | `facebook-domain-verification=...` | Verificação do domínio na Meta (já salvo) |
+| CNAME | `direct` | `kyyoyp2w.up.railway.app` | Painel em direct.headrodri.com.br |
+| TXT | `_railway-verify.direct` | `railway-verify=a2bcdec1cb2ef888906b1bc6d0620084e7b3bc3cd7ad83ebfd110f0ea40ac068` | Prova para a Railway de que o domínio é seu |
+
+O endereço da Railway (directlucrativo-production.up.railway.app) continua funcionando. Webhook e login da Meta só mudam de endereço depois, com calma.
+
 ## Já feito
 
 - Servidor no ar na Railway, com volume `/data` e identidade visual NDL.
