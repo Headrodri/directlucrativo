@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meu ManyChat</title>
+<style>
+  :root { --bg:#0b0b0c; --card:#151517; --linha:#26262a; --texto:#f2f2f2; --suave:#9a9aa2; --verde:#39ff88; --verde2:#1fd16a; --vermelho:#ff5c6c; --amarelo:#ffd166; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--texto); font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  header { display:flex; align-items:center; justify-content:space-between; padding:16px 20px; border-bottom:1px solid var(--linha); position:sticky; top:0; background:var(--bg); z-index:5; }
+  header b { font-size:18px; letter-spacing:-.2px; } header b span { color:var(--verde); }
+  nav { display:flex; gap:4px; padding:12px 20px 0; overflow-x:auto; }
+  nav button { background:none; border:0; color:var(--suave); padding:10px 14px; border-radius:10px 10px 0 0; cursor:pointer; font:inherit; white-space:nowrap; }
+  nav button.ativo { color:var(--texto); background:var(--card); box-shadow:inset 0 -2px 0 var(--verde); }
+  main { max-width:980px; margin:0 auto; padding:20px; }
+  .card { background:var(--card); border:1px solid var(--linha); border-radius:14px; padding:18px; margin-bottom:14px; }
+  .grade { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:14px; }
+  .num { background:var(--card); border:1px solid var(--linha); border-radius:14px; padding:14px; }
+  .num small { color:var(--suave); display:block; } .num strong { font-size:26px; }
+  h2 { margin:0 0 12px; font-size:17px; } h3 { margin:18px 0 8px; font-size:14px; color:var(--suave); font-weight:600; text-transform:uppercase; letter-spacing:.5px; }
+  label { display:block; font-size:13px; color:var(--suave); margin:12px 0 5px; }
+  input, textarea, select { width:100%; background:#0f0f11; color:var(--texto); border:1px solid var(--linha); border-radius:10px; padding:10px 12px; font:inherit; }
+  textarea { min-height:84px; resize:vertical; }
+  input:focus, textarea:focus, select:focus { outline:none; border-color:var(--verde2); }
+  .check { display:flex; gap:8px; align-items:center; color:var(--texto); font-size:14px; margin:10px 0 0; }
+  .check input { width:auto; accent-color:var(--verde); }
+  .btn { background:var(--verde); color:#04150b; border:0; border-radius:10px; padding:10px 16px; font:600 14px system-ui,sans-serif; cursor:pointer; }
+  .btn.sec { background:#232327; color:var(--texto); } .btn.perigo { background:none; color:var(--vermelho); border:1px solid #3a2328; }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .linha { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .entre { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+  .auto { display:flex; justify-content:space-between; gap:12px; align-items:center; padding:14px 0; border-top:1px solid var(--linha); }
+  .auto:first-of-type { border-top:0; }
+  .auto .nome { font-weight:600; } .auto .info { color:var(--suave); font-size:13px; }
+  .pill { display:inline-block; padding:2px 9px; border-radius:99px; font-size:12px; background:#1f2a22; color:var(--verde); margin-right:4px; }
+  .pill.off { background:#2a2020; color:var(--vermelho); } .pill.cinza { background:#222226; color:var(--suave); }
+  .sw { position:relative; width:42px; height:24px; flex:none; } .sw input { opacity:0; width:0; height:0; }
+  .sw span { position:absolute; inset:0; background:#333; border-radius:99px; cursor:pointer; transition:.2s; }
+  .sw span:before { content:""; position:absolute; width:18px; height:18px; left:3px; top:3px; background:#fff; border-radius:50%; transition:.2s; }
+  .sw input:checked + span { background:var(--verde2); } .sw input:checked + span:before { transform:translateX(18px); }
+  table { width:100%; border-collapse:collapse; font-size:14px; } th, td { text-align:left; padding:9px 8px; border-bottom:1px solid var(--linha); vertical-align:top; } th { color:var(--suave); font-weight:500; font-size:12px; }
+  .vazio { color:var(--suave); text-align:center; padding:30px 10px; }
+  .dica { color:var(--suave); font-size:13px; margin-top:6px; }
+  .aviso { background:#2a2414; border:1px solid #4a3d18; color:var(--amarelo); border-radius:12px; padding:12px 14px; margin-bottom:14px; font-size:14px; }
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.7); display:none; align-items:flex-start; justify-content:center; padding:30px 14px; overflow:auto; z-index:10; }
+  .modal.aberto { display:flex; } .modal .card { width:100%; max-width:640px; }
+  .posts { display:grid; grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:8px; max-height:300px; overflow:auto; margin-top:6px; }
+  .post { border:2px solid transparent; border-radius:10px; overflow:hidden; cursor:pointer; background:#0f0f11; font-size:11px; color:var(--suave); }
+  .post img { width:100%; aspect-ratio:1; object-fit:cover; display:block; } .post div { padding:4px 6px; height:34px; overflow:hidden; }
+  .post.sel { border-color:var(--verde); }
+  .previa { background:#0f0f11; border:1px solid var(--linha); border-radius:16px; padding:14px; margin-top:6px; }
+  .bolha { background:#262629; border-radius:18px; padding:10px 14px; white-space:pre-wrap; max-width:85%; }
+  .bolha .bt { display:block; text-align:center; margin:10px -14px -10px; padding:9px; border-top:1px solid #3a3a3e; color:#6fb6ff; font-weight:600; }
+  #toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:#222; border:1px solid var(--linha); padding:10px 16px; border-radius:10px; display:none; z-index:20; }
+  #login { max-width:360px; margin:12vh auto; }
+  .oculto { display:none !important; }
+</style>
+</head>
+<body>
+
+<div id="login" class="card oculto">
+  <h2>Entrar no painel</h2>
+  <label>Senha do painel</label>
+  <input id="senha" type="password" onkeydown="if(event.key==='Enter')entrar()">
+  <div style="margin-top:14px"><button class="btn" onclick="entrar()">Entrar</button></div>
+</div>
+
+<div id="app" class="oculto">
+  <header>
+    <b>Meu <span>ManyChat</span></b>
+    <div class="linha"><span id="contaTopo" class="pill cinza">—</span><button class="btn sec" onclick="sair()">Sair</button></div>
+  </header>
+  <nav>
+    <button data-aba="automacoes" class="ativo">Automações</button>
+    <button data-aba="contatos">Contatos</button>
+    <button data-aba="disparo">Disparo</button>
+    <button data-aba="historico">Histórico</button>
+    <button data-aba="ajustes">Ajustes</button>
+  </nav>
+  <main>
+    <div id="avisos"></div>
+
+    <!-- AUTOMAÇÕES -->
+    <section data-sec="automacoes">
+      <div class="grade" id="numeros"></div>
+      <div class="card">
+        <div class="entre"><h2 style="margin:0">Suas automações</h2><button class="btn" onclick="abrirEditor()">+ Nova automação</button></div>
+        <div id="listaAuto" style="margin-top:8px"></div>
+      </div>
+      <div class="card">
+        <h2>Testar palavra-chave</h2>
+        <div class="linha">
+          <select id="simTipo" style="width:auto"><option value="comentario">Comentário</option><option value="dm">Direct</option><option value="story">Resposta ao story</option></select>
+          <input id="simTexto" placeholder="Digite como se fosse o seguidor, ex: eu quero" style="flex:1;min-width:180px">
+          <button class="btn sec" onclick="simular()">Testar</button>
+        </div>
+        <div id="simRes" class="dica"></div>
+      </div>
+    </section>
+
+    <!-- CONTATOS -->
+    <section data-sec="contatos" class="oculto">
+      <div class="card">
+        <div class="entre"><h2 style="margin:0">Contatos</h2>
+          <div class="linha"><input id="buscaContato" placeholder="Buscar @, e-mail, tag…" oninput="desenharContatos()" style="width:220px"><a class="btn sec" href="/api/contatos.csv" style="text-decoration:none">Baixar planilha (CSV)</a></div>
+        </div>
+        <div style="overflow-x:auto;margin-top:12px"><table><thead><tr><th>Usuário</th><th>E-mail</th><th>WhatsApp</th><th>Tags</th><th>Última interação</th><th></th></tr></thead><tbody id="tabContatos"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- DISPARO -->
+    <section data-sec="disparo" class="oculto">
+      <div class="card">
+        <h2>Enviar mensagem em massa</h2>
+        <div class="aviso">Regra do Instagram: só dá para enviar para quem <b>mandou mensagem no seu direct nas últimas 24h</b>. Quem só comentou não entra.</div>
+        <label>Para quem</label>
+        <select id="dTag" onchange="contarAlvo()"></select>
+        <div id="dAlvo" class="dica"></div>
+        <label>Mensagem (use {nome} para o primeiro nome)</label>
+        <textarea id="dMsg"></textarea>
+        <div class="linha" style="gap:10px">
+          <div style="flex:1;min-width:140px"><label>Texto do botão (opcional)</label><input id="dBt" maxlength="20" placeholder="Quero garantir"></div>
+          <div style="flex:2;min-width:200px"><label>Link do botão</label><input id="dLink" placeholder="https://..."></div>
+        </div>
+        <div style="margin-top:14px"><button class="btn" onclick="disparar()">Enviar agora</button></div>
+      </div>
+    </section>
+
+    <!-- HISTÓRICO -->
+    <section data-sec="historico" class="oculto">
+      <div class="card">
+        <div class="entre"><h2 style="margin:0">O que aconteceu</h2><button class="btn sec" onclick="carregar()">Atualizar</button></div>
+        <div style="overflow-x:auto;margin-top:10px"><table><thead><tr><th>Quando</th><th>Evento</th><th>Quem</th><th>Detalhe</th><th>Automação</th></tr></thead><tbody id="tabHist"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- AJUSTES -->
+    <section data-sec="ajustes" class="oculto">
+      <div class="card">
+        <h2>Conta do Instagram</h2>
+        <div id="statusConta" class="dica"></div>
+        <label>Token de acesso (cole aqui se for trocar)</label>
+        <input id="novoToken" placeholder="IGAA...">
+        <div class="linha" style="margin-top:12px">
+          <button class="btn" onclick="salvarToken()">Salvar token e conectar</button>
+          <button class="btn sec" onclick="conectar()">Reativar conexão</button>
+        </div>
+        <div class="dica">O token é renovado sozinho a cada 20 dias. Você só mexe aqui se trocar de conta ou se algo der erro.</div>
+      </div>
+      <div class="card">
+        <h2>Mensagem de boas-vindas</h2>
+        <div class="dica">Enviada só na primeira vez que alguém te chama no direct e a mensagem não bate com nenhuma automação.</div>
+        <label class="check"><input type="checkbox" id="bvAtiva"> Ativar boas-vindas</label>
+        <label>Mensagem</label>
+        <textarea id="bvMsg"></textarea>
+        <div style="margin-top:12px"><button class="btn" onclick="salvarBoasVindas()">Salvar</button></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- EDITOR DE AUTOMAÇÃO -->
+<div class="modal" id="modal">
+  <div class="card">
+    <div class="entre"><h2 style="margin:0" id="edTitulo">Nova automação</h2><button class="btn sec" onclick="fecharEditor()">Fechar</button></div>
+
+    <label>Nome (só para você)</label>
+    <input id="edNome" placeholder="Ex: Reels Produto Lucrativo — palavra QUERO">
+
+    <h3>1. Quando disparar</h3>
+    <select id="edGatilho" onchange="ajustarCampos()">
+      <option value="comentario">Alguém comentar em um post ou Reels</option>
+      <option value="dm">Alguém mandar mensagem no direct</option>
+      <option value="story">Alguém responder ou me mencionar no Story</option>
+    </select>
+
+    <div id="blocoPost">
+      <label>Em qual post?</label>
+      <div class="linha"><button class="btn sec" onclick="carregarPosts()">Escolher post</button><span id="postEscolhido" class="dica">Todos os posts</span><button class="btn sec" id="limparPost" onclick="escolherPost('','')" style="display:none">Usar em todos</button></div>
+      <div id="gradePosts" class="posts"></div>
+    </div>
+
+    <label>Palavras-chave (separe por vírgula)</label>
+    <input id="edPalavras" placeholder="quero, eu quero, link">
+    <div class="dica">Maiúscula, minúscula e acento não importam. "quero" também pega "Eu QUERO!!".</div>
+    <label class="check"><input type="checkbox" id="edQualquer" onchange="ajustarCampos()"> Responder qualquer texto (sem palavra-chave)</label>
+    <label class="check"><input type="checkbox" id="edExata"> Só se a mensagem for exatamente a palavra</label>
+    <label class="check" id="blocoMencao"><input type="checkbox" id="edMencao"> Disparar também quando me mencionarem no Story</label>
+
+    <div id="blocoPublica">
+      <h3>2. Resposta no comentário (pública)</h3>
+      <textarea id="edPublicas" placeholder="Te mandei no direct! 📩&#10;Corre no direct que já tá lá 🚀&#10;Enviado, {nome}! Confere seu direct"></textarea>
+      <div class="dica">Uma por linha. O sistema sorteia uma para não parecer robô. Deixe vazio para não responder em público.</div>
+    </div>
+
+    <h3 id="tituloDm">3. Mensagem no direct</h3>
+    <label class="check" style="margin-top:0">Pedir um dado antes de mandar o link?</label>
+    <select id="edColetar" onchange="ajustarCampos()">
+      <option value="">Não, mandar direto</option>
+      <option value="email">Sim, pedir e-mail</option>
+      <option value="whatsapp">Sim, pedir WhatsApp</option>
+    </select>
+    <div id="blocoPergunta">
+      <label>Pergunta</label>
+      <input id="edPergunta" placeholder="Me passa seu melhor e-mail que eu já te mando o link 👇">
+    </div>
+    <label id="rotuloMsg">Mensagem com o link</label>
+    <textarea id="edMsg" placeholder="Oi {nome}! Aqui está o acesso que você pediu 👇" oninput="previa()"></textarea>
+    <div class="linha" style="gap:10px">
+      <div style="flex:1;min-width:140px"><label>Texto do botão</label><input id="edBt" maxlength="20" placeholder="Acessar agora" oninput="previa()"></div>
+      <div style="flex:2;min-width:200px"><label>Link do botão</label><input id="edLink" placeholder="https://..." oninput="previa()"></div>
+    </div>
+    <label>Prévia</label>
+    <div class="previa"><div class="bolha" id="prev"></div></div>
+
+    <h3>4. Organização</h3>
+    <label>Etiqueta para quem passar por aqui (opcional)</label>
+    <input id="edTag" placeholder="produto-lucrativo">
+    <label class="check"><input type="checkbox" id="edAtiva" checked> Automação ligada</label>
+
+    <div class="entre" style="margin-top:18px">
+      <button class="btn perigo" id="edExcluir" onclick="excluirAuto()">Excluir</button>
+      <button class="btn" onclick="salvarAuto()">Salvar automação</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+let E = null, contatos = [], editando = null, postSel = { id: '', legenda: '' };
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const NOMES = { comentario: 'Comentário', dm: 'Direct', story: 'Story' };
+
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(t._t); t._t = setTimeout(() => (t.style.display = 'none'), 2800); }
+async function api(caminho, opcoes = {}) {
+  const r = await fetch(caminho, { ...opcoes, headers: { 'Content-Type': 'application/json' }, body: opcoes.body ? JSON.stringify(opcoes.body) : undefined });
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 401 && caminho !== '/api/login') { mostrarLogin(); throw new Error('login'); }
+  if (!r.ok) throw new Error(d.erro || 'Erro');
+  return d;
+}
+function quando(ms) {
+  if (!ms) return '—';
+  const s = (Date.now() - ms) / 1000;
+  if (s < 60) return 'agora'; if (s < 3600) return Math.floor(s / 60) + ' min'; if (s < 86400) return Math.floor(s / 3600) + ' h';
+  return new Date(ms).toLocaleDateString('pt-BR');
+}
+
+function mostrarLogin() { $('login').classList.remove('oculto'); $('app').classList.add('oculto'); }
+async function entrar() {
+  try { await api('/api/login', { method: 'POST', body: { senha: $('senha').value } }); $('login').classList.add('oculto'); $('app').classList.remove('oculto'); carregar(); }
+  catch (e) { toast(e.message); }
+}
+async function sair() { await api('/api/logout', { method: 'POST' }).catch(() => {}); mostrarLogin(); }
+
+document.querySelectorAll('nav button').forEach((b) => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('ativo', x === b));
+  document.querySelectorAll('[data-sec]').forEach((s) => s.classList.toggle('oculto', s.dataset.sec !== b.dataset.aba));
+  if (b.dataset.aba === 'contatos' || b.dataset.aba === 'disparo') carregarContatos();
+  if (b.dataset.aba === 'historico') carregar();
+});
+
+async function carregar() {
+  try { E = await api('/api/estado'); } catch { return; }
+  $('login').classList.add('oculto'); $('app').classList.remove('oculto');
+  $('contaTopo').textContent = E.conta.username ? '@' + E.conta.username : 'conta não conectada';
+  $('contaTopo').className = 'pill' + (E.conta.conectada ? '' : ' off');
+
+  const avisos = [];
+  if (!E.conta.temToken) avisos.push('Falta o token do Instagram. Vá em <b>Ajustes</b> e cole o token.');
+  else if (!E.conta.conectada) avisos.push('Token salvo, mas a conta ainda não foi conectada. Vá em <b>Ajustes</b> → Reativar conexão.');
+  if (!E.conta.assinaturaAtiva) avisos.push('APP_SECRET não configurado: o servidor aceita avisos sem conferir se vieram da Meta. Configure para ficar seguro.');
+  $('avisos').innerHTML = avisos.map((a) => `<div class="aviso">${a}</div>`).join('');
+
+  const n = E.numeros;
+  $('numeros').innerHTML = [['Contatos', n.contatos], ['Disparos', n.disparosTotais], ['E-mails', n.emails], ['WhatsApps', n.whatsapps], ['Conversa aberta (24h)', n.janelaAberta]]
+    .map(([t, v]) => `<div class="num"><small>${t}</small><strong>${v}</strong></div>`).join('');
+
+  $('listaAuto').innerHTML = E.automacoes.length ? E.automacoes.map((a) => `
+    <div class="auto">
+      <div style="cursor:pointer;flex:1" onclick="abrirEditor('${a.id}')">
+        <div class="nome">${esc(a.nome)}</div>
+        <div class="info"><span class="pill cinza">${NOMES[a.gatilho]}</span>${a.qualquer ? 'qualquer texto' : esc(a.palavras.join(', ') || '—')}${a.postLegenda ? ' · post: ' + esc(a.postLegenda.slice(0, 40)) : ''}${a.coletar ? ' · pede ' + a.coletar : ''} · <b>${a.disparos || 0}</b> disparos</div>
+      </div>
+      <label class="sw" title="Ligar/desligar"><input type="checkbox" ${a.ativa ? 'checked' : ''} onchange="alternar('${a.id}', this.checked)"><span></span></label>
+    </div>`).join('') : '<div class="vazio">Nenhuma automação ainda. Crie a primeira: alguém comenta “QUERO” e recebe o link no direct.</div>';
+
+  $('tabHist').innerHTML = E.historico.length ? E.historico.map((h) => `<tr><td>${quando(h.em)}</td><td><span class="pill ${h.tipo === 'erro' ? 'off' : 'cinza'}">${esc(h.tipo)}</span></td><td>${h.contato ? '@' + esc(h.contato) : ''}</td><td>${esc(h.texto)}</td><td>${esc(h.automacao)}</td></tr>`).join('') : '<tr><td colspan="5" class="vazio">Nada ainda.</td></tr>';
+
+  $('statusConta').innerHTML = E.conta.conectada ? `Conectado como <b>@${esc(E.conta.username)}</b>. Token renovado em ${E.conta.tokenAtualizadoEm ? new Date(E.conta.tokenAtualizadoEm).toLocaleDateString('pt-BR') : '—'}.` : 'Nenhuma conta conectada.';
+  $('bvAtiva').checked = E.boasVindas.ativa; $('bvMsg').value = E.boasVindas.mensagem;
+  $('dTag').innerHTML = '<option value="">Todos com conversa aberta</option>' + E.tags.map((t) => `<option value="${esc(t)}">Etiqueta: ${esc(t)}</option>`).join('');
+}
+
+async function alternar(id, ativa) {
+  const a = E.automacoes.find((x) => x.id === id);
+  await api('/api/automacoes', { method: 'POST', body: { ...a, ativa } }); toast(ativa ? 'Ligada' : 'Desligada'); carregar();
+}
+
+// ---- Editor ----
+function abrirEditor(id) {
+  const a = E.automacoes.find((x) => x.id === id) || { gatilho: 'comentario', ativa: true, palavras: [], respostasPublicas: ['Te mandei no direct! 📩', 'Corre no direct que já tá lá 🚀', 'Enviado! Confere seu direct 😉'] };
+  editando = id || null;
+  $('edTitulo').textContent = id ? 'Editar automação' : 'Nova automação';
+  $('edNome').value = a.nome || ''; $('edGatilho').value = a.gatilho; $('edPalavras').value = (a.palavras || []).join(', ');
+  $('edQualquer').checked = !!a.qualquer; $('edExata').checked = !!a.exata; $('edMencao').checked = !!a.mencao;
+  $('edPublicas').value = (a.respostasPublicas || []).join('\n'); $('edColetar').value = a.coletar || ''; $('edPergunta').value = a.perguntaColeta || '';
+  $('edMsg').value = a.mensagem || ''; $('edBt').value = a.botaoTexto || ''; $('edLink').value = a.botaoLink || ''; $('edTag').value = a.tag || ''; $('edAtiva').checked = a.ativa !== false;
+  $('edExcluir').style.display = id ? '' : 'none';
+  $('gradePosts').innerHTML = '';
+  escolherPost(a.postId || '', a.postLegenda || '');
+  ajustarCampos(); previa();
+  $('modal').classList.add('aberto');
+}
+function fecharEditor() { $('modal').classList.remove('aberto'); }
+function ajustarCampos() {
+  const g = $('edGatilho').value;
+  $('blocoPost').style.display = g === 'comentario' ? '' : 'none';
+  $('blocoPublica').style.display = g === 'comentario' ? '' : 'none';
+  $('blocoMencao').style.display = g === 'story' ? '' : 'none';
+  $('tituloDm').textContent = (g === 'comentario' ? '3' : '2') + '. Mensagem no direct';
+  $('edPalavras').disabled = $('edQualquer').checked;
+  const col = $('edColetar').value;
+  $('blocoPergunta').style.display = col ? '' : 'none';
+  $('rotuloMsg').textContent = col ? 'Mensagem com o link (enviada depois que a pessoa responder)' : 'Mensagem com o link';
+}
+function previa() {
+  const txt = ($('edMsg').value || 'Sua mensagem aparece aqui').replace(/\{nome\}/gi, 'Ana').replace(/\{usuario\}/gi, '@ana');
+  $('prev').innerHTML = esc(txt) + ($('edLink').value ? `<span class="bt">${esc($('edBt').value || 'Acessar')}</span>` : '');
+}
+async function carregarPosts() {
+  $('gradePosts').innerHTML = '<div class="dica">Carregando…</div>';
+  try {
+    const posts = await api('/api/posts');
+    $('gradePosts').innerHTML = posts.map((p) => `<div class="post ${p.id === postSel.id ? 'sel' : ''}" onclick='escolherPost(${JSON.stringify(p.id)}, ${JSON.stringify((p.caption || p.media_product_type || "").slice(0, 100))})'>
+      <img src="${esc(p.thumbnail_url || p.media_url || '')}" loading="lazy" alt=""><div>${esc((p.caption || '').slice(0, 60))}</div></div>`).join('') || '<div class="dica">Nenhum post encontrado.</div>';
+  } catch (e) { $('gradePosts').innerHTML = `<div class="dica">Não consegui puxar os posts: ${esc(e.message)}</div>`; }
+}
+function escolherPost(id, legenda) {
+  postSel = { id, legenda };
+  $('postEscolhido').textContent = id ? 'Post: ' + (legenda || id).slice(0, 50) : 'Todos os posts';
+  $('limparPost').style.display = id ? '' : 'none';
+  document.querySelectorAll('.post').forEach((el) => el.classList.toggle('sel', el.getAttribute('onclick').includes(JSON.stringify(id)) && !!id));
+}
+async function salvarAuto() {
+  const corpo = {
+    id: editando || undefined, nome: $('edNome').value.trim() || 'Automação', gatilho: $('edGatilho').value,
+    palavras: $('edPalavras').value, qualquer: $('edQualquer').checked, exata: $('edExata').checked, mencao: $('edMencao').checked,
+    postId: postSel.id, postLegenda: postSel.legenda, respostasPublicas: $('edPublicas').value,
+    coletar: $('edColetar').value, perguntaColeta: $('edPergunta').value, mensagem: $('edMsg').value,
+    botaoTexto: $('edBt').value, botaoLink: $('edLink').value.trim(), tag: $('edTag').value, ativa: $('edAtiva').checked,
+  };
+  if (!corpo.qualquer && !corpo.palavras.trim() && !(corpo.gatilho === 'story' && corpo.mencao)) return toast('Coloque pelo menos uma palavra-chave');
+  if (!corpo.mensagem.trim()) return toast('Escreva a mensagem do direct');
+  if (corpo.botaoLink && !/^https?:\/\//.test(corpo.botaoLink)) return toast('O link precisa começar com https://');
+  await api('/api/automacoes', { method: 'POST', body: corpo });
+  fecharEditor(); toast('Automação salva'); carregar();
+}
+async function excluirAuto() {
+  if (!editando || !confirm('Excluir esta automação?')) return;
+  await api('/api/automacoes/' + editando, { method: 'DELETE' }); fecharEditor(); toast('Excluída'); carregar();
+}
+async function simular() {
+  const r = await api('/api/simular', { method: 'POST', body: { gatilho: $('simTipo').value, texto: $('simTexto').value } });
+  $('simRes').innerHTML = r.automacao ? `✅ Dispara: <b>${esc(r.automacao)}</b>` : '❌ Nenhuma automação ligada responde a esse texto.';
+}
+
+// ---- Contatos / disparo ----
+async function carregarContatos() { contatos = await api('/api/contatos'); desenharContatos(); contarAlvo(); }
+function desenharContatos() {
+  const q = ($('buscaContato').value || '').toLowerCase();
+  const lista = contatos.filter((c) => !q || [c.username, c.nome, c.email, c.whatsapp, ...(c.tags || [])].join(' ').toLowerCase().includes(q));
+  $('tabContatos').innerHTML = lista.length ? lista.map((c) => `<tr><td>${c.username ? '@' + esc(c.username) : '<span class="dica">' + esc(c.id) + '</span>'}</td><td>${esc(c.email)}</td><td>${esc(c.whatsapp)}</td><td>${c.tags.map((t) => `<span class="pill">${esc(t)}</span>`).join('')}</td><td>${quando(c.ultimaInteracao)}</td><td><button class="btn perigo" style="padding:4px 10px" onclick="apagarContato('${c.id}')">Apagar</button></td></tr>`).join('') : '<tr><td colspan="6" class="vazio">Ninguém ainda.</td></tr>';
+}
+async function apagarContato(id) { if (!confirm('Apagar este contato e os dados dele?')) return; await api('/api/contatos/' + id, { method: 'DELETE' }); carregarContatos(); }
+function contarAlvo() {
+  const tag = $('dTag').value, agora = Date.now();
+  const n = contatos.filter((c) => agora - c.ultimaMensagem < 864e5 && (!tag || c.tags.includes(tag))).length;
+  $('dAlvo').textContent = n + ' pessoa(s) vão receber agora.';
+}
+async function disparar() {
+  if (!$('dMsg').value.trim()) return toast('Escreva a mensagem');
+  if (!confirm('Enviar agora?')) return;
+  const r = await api('/api/disparo', { method: 'POST', body: { tag: $('dTag').value, mensagem: $('dMsg').value, botaoTexto: $('dBt').value, botaoLink: $('dLink').value.trim() } });
+  toast(`Enviando para ${r.enviando} pessoa(s). Acompanhe no Histórico.`);
+}
+
+// ---- Ajustes ----
+async function salvarToken() {
+  try { const r = await api('/api/token', { method: 'POST', body: { token: $('novoToken').value } }); $('novoToken').value = ''; toast('Conectado: @' + r.username); carregar(); }
+  catch (e) { toast('Erro: ' + e.message); }
+}
+async function conectar() {
+  try { const r = await api('/api/conectar', { method: 'POST' }); toast('Conectado: @' + r.username); carregar(); }
+  catch (e) { toast('Erro: ' + e.message); }
+}
+async function salvarBoasVindas() { await api('/api/boas-vindas', { method: 'POST', body: { ativa: $('bvAtiva').checked, mensagem: $('bvMsg').value } }); toast('Salvo'); }
+
+carregar();
+setInterval(() => { if (!$('app').classList.contains('oculto') && !$('modal').classList.contains('aberto')) carregar(); }, 30000);
+</script>
+</body>
+</html>
