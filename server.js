@@ -491,6 +491,8 @@ async function rotas(req, res) {
     destino.searchParams.set('redirect_uri', urlRetorno(req));
     destino.searchParams.set('response_type', 'code');
     destino.searchParams.set('state', estado);
+    destino.searchParams.set('override_default_response_type', 'true'); // como no link gerado pela Meta
+    destino.searchParams.set('prompt', 'login'); // mostra as opções Instagram e Facebook
     res.writeHead(302, { Location: destino.toString() });
     return res.end();
   }
