@@ -150,6 +150,5 @@ O kit completo está no próprio servidor, em `https://SEU-ENDERECO.up.railway.a
 - `modelos/pagina-de-vendas.html`: modelo de página de vendas com a identidade
 - `docs/aprovacao-da-meta.md`: roteiro da aprovação da Meta
 - `testes/teste.js`: testes automáticos com uma "Meta de mentira" (rode com `npm test`)
-- `railway.json`: a Railway só troca a versão no ar depois que a nova responde em `/saude`
 - `.env.example`: modelo das variáveis
 - `data/db.json`: criado sozinho; guarda automações, contatos e histórico
