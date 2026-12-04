@@ -50,7 +50,8 @@ O endereço da Railway (directlucrativo-production.up.railway.app) continua func
   2. Confirmar o domínio comprado (headrodri.com.br?). Ele pode servir para site e e-mail da verificação e, depois, para o endereço do painel.
   3. Só então iniciar a verificação em https://business.facebook.com/latest/settings/security_center
 - **Feito:** opção "Só entregar para quem me segue" no editor de automação.
-- **Domínio headrodri.com.br:** TXT da Meta salvo no Registro.br (modo avançado). Aguardando a transição do DNS do Registro.br terminar para a Meta encontrar o código.
+- **Domínio headrodri.com.br:** ✅ verificado na Meta (04/12).
+- **Verificação da empresa** (Imind Agência de Marketing Ltda): ✅ enviada em 04/12. A Meta diz que leva cerca de 2 dias úteis. Depois de aprovada, voltar em https://developers.facebook.com/apps/29753606554324376/go_live/ para publicar o app.
 - **Próximos (aprovados):** site principal em headrodri.com.br (falta: nome no site, frase, contato, se pode mostrar razão social/CNPJ) e painel em direct.headrodri.com.br. Tudo continua hospedado na Railway.
 - **Novidades já no ar:** Lives, resposta a menções e origem por link ig.me.
 
