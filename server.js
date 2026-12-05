@@ -1028,6 +1028,8 @@ async function rotas(req, res) {
   if (p === '/vendas/vendas.js') return arquivoPublico(res, 'vendas/vendas.js', req);
   // Página de entrada (login dos clientes)
   if (p === '/entrar' || p === '/entrar/') return arquivoPublico(res, 'entrar/index.html', req);
+  // Página de criar conta (separada do login)
+  if (p === '/criar-conta' || p === '/criar-conta/') return arquivoPublico(res, 'criar-conta/index.html', req);
 
   // --- Painel ---
   if (p === '/' || p === '/painel') {

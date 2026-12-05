@@ -93,6 +93,10 @@ servidor.listen(0, async () => {
   console.log('\n— 5. Botão "Conectar com Facebook / Instagram"');
   r = await req('GET', '/conectar', null, {});
   ok(r.status === 302 && r.headers.location === '/entrar', 'sem login, leva para a página de entrada');
+  r = await req('GET', '/criar-conta', null, {});
+  ok(r.status === 200 && /Criar sua conta/.test(r.body) && !/abaEntrar/.test(r.body), 'página de criar conta separada do login');
+  r = await req('GET', '/entrar', null, {});
+  ok(r.status === 200 && /Entrar no painel/.test(r.body) && !/Criar conta grátis/.test(r.body), 'página de entrar só tem login e senha');
   r = await req('GET', '/conectar', null, H);
   const ida = new URL(r.headers.location);
   ok(ida.host === 'www.facebook.com' && ida.searchParams.get('config_id') === '222' && ida.searchParams.get('client_id') === '111' && ida.searchParams.get('redirect_uri') === 'https://exemplo.up.railway.app/conectar/retorno', 'leva para o login oficial da Meta com app, configuração e endereço de retorno certos');
