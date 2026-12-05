@@ -2,6 +2,59 @@
 (function () {
   'use strict';
   var parado = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Planos: abas (um plano por vez) e mensal/anual
+  var abas = document.querySelectorAll('.abas-planos button'), planos = document.querySelectorAll('[data-planos] .plano');
+  var indicador = document.querySelector('.abas-planos .indicador'), ordem = ['essencial', 'pro', 'business'], atualPlano = 'pro';
+  function escolherPlano(nome) {
+    var ib = ordem.indexOf(nome);
+    atualPlano = nome;
+    abas.forEach(function (b) { var on = b.getAttribute('data-plano') === nome; b.classList.toggle('ativo', on); b.setAttribute('aria-selected', on); });
+    if (indicador) indicador.style.transform = 'translateX(' + ib * 100 + '%)';
+    planos.forEach(function (pl) {
+      var on = pl.getAttribute('data-plano') === nome;
+      pl.classList.toggle('saindo-esq', !on && ordem.indexOf(pl.getAttribute('data-plano')) < ib);
+      pl.classList.toggle('ativo', on);
+    });
+  }
+  abas.forEach(function (b) { b.addEventListener('click', function () { escolherPlano(b.getAttribute('data-plano')); }); });
+  if (indicador) indicador.style.transform = 'translateX(100%)';
+  // Enquanto faltar o link de algum plano anual na Cakto, o "Mensal | Anual" fica escondido
+  var seletorPeriodo = document.querySelector('.periodo');
+  if (seletorPeriodo && document.querySelector('a[data-anual^="#"]')) seletorPeriodo.hidden = true;
+  document.querySelectorAll('[data-periodo]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var periodo = b.getAttribute('data-periodo');
+      document.querySelectorAll('[data-periodo]').forEach(function (x) { var on = x === b; x.classList.toggle('ativo', on); x.setAttribute('aria-pressed', on); });
+      document.querySelectorAll('[data-mensal]').forEach(function (el) {
+        var v = el.getAttribute('data-' + periodo);
+        if (el.tagName === 'A') el.setAttribute('href', v); else el.innerHTML = v;
+      });
+    });
+  });
+
+  // Cartões que inclinam em 3D seguindo o mouse (só no computador)
+  if (!parado && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    document.querySelectorAll('.item, .cartao, .passo, .plano').forEach(function (el) {
+      el.classList.add('tilt');
+      el.addEventListener('pointermove', function (e) {
+        var r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+        el.classList.add('mexendo');
+        el.style.setProperty('--mx', x * 100 + '%'); el.style.setProperty('--my', y * 100 + '%');
+        el.style.transform = 'perspective(900px) rotateX(' + (0.5 - y) * 8 + 'deg) rotateY(' + (x - 0.5) * 10 + 'deg) translateZ(6px)';
+      });
+      el.addEventListener('pointerleave', function () { el.classList.remove('mexendo'); el.style.transform = ''; });
+    });
+    // Celular do topo acompanha o mouse
+    var topo = document.querySelector('.topo'), cel = document.querySelector('.topo .cel');
+    if (topo && cel) {
+      topo.addEventListener('pointermove', function (e) {
+        var r = topo.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+        cel.style.transform = 'perspective(1100px) rotateY(' + (-16 + x * 14) + 'deg) rotateX(' + (7 - y * 10) + 'deg) rotateZ(1deg)';
+      });
+      topo.addEventListener('pointerleave', function () { cel.style.transform = ''; });
+    }
+  }
   if (!('IntersectionObserver' in window)) return;
 
   // Animações em loop (celular do topo): só rodam enquanto estão visíveis

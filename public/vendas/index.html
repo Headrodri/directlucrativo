@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" class="sem-js">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -17,6 +17,7 @@
 <link rel="apple-touch-icon" href="/marca/apple-touch-icon.png">
 <link rel="preload" href="/fontes/archivo-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fontes/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<script>document.documentElement.className='js'</script>
 <style>
 @font-face{font-family:"Archivo";font-weight:800;font-display:swap;src:url(/fontes/archivo-latin-800-normal.woff2) format("woff2")}
 @font-face{font-family:"Inter";font-weight:400;font-display:swap;src:url(/fontes/inter-latin-400-normal.woff2) format("woff2")}
@@ -106,6 +107,22 @@ p{margin:0}
 .loop .d1{animation-delay:0s}.loop .d2{animation-delay:.7s}.loop .d3{animation-delay:1.4s}.loop .d4{animation-delay:2.1s}.loop .d5{animation-delay:2.8s}.loop .d6{animation-delay:3.5s}
 @keyframes ciclo{0%{opacity:0;transform:translateY(10px)}6%,82%{opacity:1;transform:none}92%,100%{opacity:0;transform:none}}
 
+/* Efeito digital: grade em perspectiva e brilho no topo, celular em 3D, cartões que inclinam */
+.topo{position:relative;overflow:hidden;isolation:isolate}
+.topo::before{content:"";position:absolute;left:-50%;right:-50%;bottom:-10%;height:70%;z-index:-1;background-image:linear-gradient(rgba(157,255,58,.16) 1px,transparent 1px),linear-gradient(90deg,rgba(157,255,58,.16) 1px,transparent 1px);background-size:56px 56px;transform:perspective(600px) rotateX(62deg);transform-origin:bottom;-webkit-mask-image:linear-gradient(to top,#000 10%,transparent 75%);mask-image:linear-gradient(to top,#000 10%,transparent 75%);animation:grade 6s linear infinite}
+@keyframes grade{to{background-position:0 56px}}
+.topo::after{content:"";position:absolute;width:520px;height:520px;right:-120px;top:10%;z-index:-1;border-radius:50%;background:radial-gradient(circle,rgba(157,255,58,.28),transparent 65%);filter:blur(10px)}
+.topo .cel{transform:perspective(1100px) rotateY(-16deg) rotateX(7deg) rotateZ(1deg);transform-style:preserve-3d;box-shadow:30px 40px 80px -20px rgba(0,0,0,.7),0 0 0 1px rgba(157,255,58,.15),0 0 60px rgba(157,255,58,.12);transition:transform .5s cubic-bezier(.2,.8,.2,1);animation:flutua 7s ease-in-out infinite}
+.topo .cel .tela::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,rgba(255,255,255,.35) 0%,rgba(255,255,255,0) 32%);border-radius:inherit}
+@keyframes flutua{50%{translate:0 -12px}}
+.tilt{transform-style:preserve-3d;transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s;will-change:transform}
+.tilt.mexendo{transition:transform .08s linear,box-shadow .35s}
+.tilt::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(240px circle at var(--mx,50%) var(--my,50%),rgba(157,255,58,.22),transparent 60%)}
+.tilt.mexendo::after{opacity:1}
+.item,.cartao,.passo,.plano{position:relative}
+.bt-v{box-shadow:0 0 0 rgba(157,255,58,0);transition:box-shadow .3s,transform .15s}
+.bt-v:hover{box-shadow:0 10px 30px -8px rgba(157,255,58,.7)}
+
 /* 2. Bloco do celular */
 .verde{background:var(--v);color:var(--g)}
 .palco-fixo{padding-top:56px;padding-bottom:56px}
@@ -173,10 +190,22 @@ p{margin:0}
 .passo p{color:var(--suave)}
 .acoes-c{margin-top:28px}
 
-/* 7. Oferta (planos) */
+/* 7. Oferta (planos): abas, mensal/anual e um plano por vez */
+.periodo{display:flex;gap:4px;width:max-content;max-width:100%;margin:26px auto 14px;padding:4px;border-radius:99px;background:rgba(14,16,13,.08)}
+.periodo button{border:0;background:none;border-radius:99px;padding:10px 18px;font:800 15px var(--t);color:var(--g);cursor:pointer;display:flex;align-items:center;gap:8px}
+.periodo button.ativo{background:var(--g);color:var(--p)}
+.periodo .eco{font:600 11px var(--c);background:var(--v);color:var(--g);border-radius:99px;padding:2px 8px}
+.abas-planos{position:relative;display:grid;grid-template-columns:repeat(3,1fr);max-width:440px;margin:0 auto 22px;padding:5px;border-radius:18px;background:var(--g);box-shadow:0 18px 40px -18px rgba(14,16,13,.6)}
+.abas-planos button{position:relative;z-index:1;border:0;background:none;color:#C9D0C2;font:800 16px var(--t);padding:13px 6px;border-radius:13px;cursor:pointer;transition:color .25s}
+.abas-planos button.ativo{color:var(--g)}
+.abas-planos .indicador{position:absolute;top:5px;bottom:5px;left:5px;width:calc((100% - 10px)/3);border-radius:13px;background:var(--v);box-shadow:0 0 24px rgba(157,255,58,.55);transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+.js .planos{display:grid;grid-template-columns:1fr!important;perspective:1400px;max-width:500px;margin:0 auto}
+.js .plano{grid-area:1/1;opacity:0;visibility:hidden;transform:rotateY(-18deg) translateX(40px) scale(.96);transition:opacity .45s,transform .6s cubic-bezier(.2,.8,.2,1),visibility 0s .6s}
+.js .plano.saindo-esq{transform:rotateY(18deg) translateX(-40px) scale(.96)}
+.js .plano.ativo{opacity:1;visibility:visible;transform:none;transition:opacity .45s,transform .6s cubic-bezier(.2,.8,.2,1),visibility 0s}
 .centro{text-align:center;margin-left:auto;margin-right:auto}
 .planos{display:grid;gap:14px;max-width:1040px;margin:0 auto}
-.plano{background:var(--p);border:1.5px solid var(--g);border-radius:24px;padding:28px 24px;display:flex;flex-direction:column}
+.plano{background:var(--p);border:1.5px solid var(--g);border-radius:28px;padding:30px 26px;display:flex;flex-direction:column;box-shadow:0 30px 60px -30px rgba(14,16,13,.55)}
 .plano.destaque{background:var(--g);color:var(--p);border-color:var(--g)}
 .plano:not(.destaque) .selo-plano{background:var(--g);color:var(--v)}
 .selo-plano{align-self:flex-start;font:600 12px var(--c);text-transform:uppercase;letter-spacing:.12em;background:var(--v);color:var(--g);padding:5px 10px;border-radius:8px;margin-bottom:14px}
@@ -261,6 +290,8 @@ p{margin:0}
   .etapas{display:block}.etapa{opacity:1;visibility:visible;padding:40px 0!important}.etapa+.etapa{border-top:1.5px solid rgba(14,16,13,.18)!important}
 }
 @media (prefers-reduced-motion:reduce){
+  .topo::before,.topo .cel{animation:none}
+  .js .plano,.abas-planos .indicador,.tilt{transition:none}
   html{scroll-behavior:auto}
   .an,.loop .an,.frase span,.ad .depois{opacity:1!important;transform:none!important;animation:none!important;transition:none!important}
   .etapa,.progresso i::after{transition:none!important}
@@ -450,8 +481,18 @@ p{margin:0}
   <div class="wrap">
     <h2 class="titulo-sec centro">Comece a responder todo mundo hoje</h2>
     <p class="sub-sec centro">Comece grátis. Mude de plano quando o seu direct crescer.</p>
-    <div class="planos">
-      <div class="plano">
+    <div class="periodo" role="group" aria-label="Forma de pagamento">
+      <button type="button" data-periodo="mensal" class="ativo" aria-pressed="true">Mensal</button>
+      <button type="button" data-periodo="anual" aria-pressed="false">Anual <span class="eco">2 meses grátis</span></button>
+    </div>
+    <div class="abas-planos" role="tablist" aria-label="Planos">
+      <span class="indicador" aria-hidden="true"></span>
+      <button type="button" role="tab" data-plano="essencial" aria-selected="false">Essencial</button>
+      <button type="button" role="tab" data-plano="pro" aria-selected="true" class="ativo">Pro</button>
+      <button type="button" role="tab" data-plano="business" aria-selected="false">Business</button>
+    </div>
+    <div class="planos" data-planos>
+      <div class="plano" data-plano="essencial" role="tabpanel">
         <span class="selo-plano">Grátis</span>
         <h3>Essencial</h3>
         <p class="para">Para começar a responder todo mundo.</p>
@@ -460,21 +501,22 @@ p{margin:0}
         <a class="bt bt-cg" href="/criar-conta">Começar grátis</a>
         <ul><li>Comentário vira direct com link</li><li>Palavra-chave no direct</li><li>Resposta pública no comentário</li></ul>
       </div>
-      <div class="plano destaque">
+      <div class="plano destaque ativo" data-plano="pro" role="tabpanel">
         <span class="selo-plano">Recomendado</span>
         <h3>Pro</h3>
         <p class="para">Para vender todo dia pelo direct.</p>
-        <p class="preco">R$ 67<small>/mês</small></p>
-        <p class="cond">cobrado todo mês</p>
-        <a class="bt bt-v" href="https://pay.cakto.com.br/32bbefx">Assinar Pro</a>
+        <p class="preco" data-mensal="R$ 67&lt;small&gt;/mês&lt;/small&gt;" data-anual="R$ 670&lt;small&gt;/ano&lt;/small&gt;">R$ 67<small>/mês</small></p>
+        <p class="cond" data-mensal="cobrado todo mês" data-anual="equivale a R$ 55,83 por mês">cobrado todo mês</p>
+        <a class="bt bt-v" href="https://pay.cakto.com.br/32bbefx" data-mensal="https://pay.cakto.com.br/32bbefx" data-anual="#anual-pro-pendente">Assinar Pro</a>
         <ul><li>Até 2.500 contatos ativos por mês</li><li>Tudo do Essencial, mais:</li><li>Coleta de e-mail ou WhatsApp</li><li>Story, menções e Lives</li><li>Etiquetas e planilha</li><li>Métricas de clique</li></ul>
       </div>
-      <div class="plano">
+      <div class="plano" data-plano="business" role="tabpanel">
+        <span class="selo-plano">Completo</span>
         <h3>Business</h3>
         <p class="para">Para quem já tem muito movimento.</p>
-        <p class="preco">R$ 97<small>/mês</small></p>
-        <p class="cond">cobrado todo mês</p>
-        <a class="bt bt-g" href="https://pay.cakto.com.br/3f64t2v_1416570">Assinar Business</a>
+        <p class="preco" data-mensal="R$ 97&lt;small&gt;/mês&lt;/small&gt;" data-anual="R$ 970&lt;small&gt;/ano&lt;/small&gt;">R$ 97<small>/mês</small></p>
+        <p class="cond" data-mensal="cobrado todo mês" data-anual="equivale a R$ 80,83 por mês">cobrado todo mês</p>
+        <a class="bt bt-g" href="https://pay.cakto.com.br/3f64t2v_1416570" data-mensal="https://pay.cakto.com.br/3f64t2v_1416570" data-anual="#anual-business-pendente">Assinar Business</a>
         <ul><li>Mais contatos ativos</li><li>Tudo do Pro, mais:</li><li>WhatsApp</li><li>Mensagem em massa</li><li>Integrações (Make, Zapier, n8n)</li></ul>
       </div>
     </div>
