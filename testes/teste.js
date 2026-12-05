@@ -284,6 +284,22 @@ servidor.listen(0, async () => {
   const lanc = est.automacoes.find((a) => a.nome === 'Lançamento');
   ok(lanc.postId === 'NOVO1' && lanc.postLegenda === 'Reels novo do lançamento', 'a automação passa a valer só para esse post');
 
+  console.log('\n— 17b. Uma automação em até 3 posts');
+  r = await req('POST', '/api/automacoes', { nome: 'Três posts', gatilho: 'comentario', palavras: ['trio', 'tres'], postIds: ['M1', 'M2', 'M3', 'M4'], postLegendas: ['um', 'dois', 'tres', 'quatro'], respostasPublicas: ['Te mandei no direct', 'Dá uma olhada no direct', 'Te mandei, dá uma olhada'], mensagem: 'Oi 👇' }, H);
+  const trio = JSON.parse(r.body);
+  ok(trio.postIds.length === 3 && trio.postIds.join() === 'M1,M2,M3' && trio.postLegendas[2] === 'tres', 'guarda no máximo 3 posts');
+  ok(trio.palavras.join() === 'trio,tres' && trio.respostasPublicas.length === 3, 'guarda as palavras-chave e as 3 respostas');
+  const comTrio = (id, media) => JSON.stringify({ object: 'instagram', entry: [{ id: '178414', changes: [{ field: 'comments', value: { from: { id: '731', username: 'fb' }, comment_id: id, text: 'trio', media: { id: media } } }] }] });
+  chamadas.length = 0;
+  await envia(comTrio('T1', 'M2'));
+  ok(chamadas.some((c) => c.p.endsWith('/messages') && c.corpo?.recipient?.comment_id === 'T1'), 'comentário no 2º post escolhido dispara');
+  chamadas.length = 0;
+  await envia(comTrio('T2', 'M4'));
+  ok(!chamadas.some((c) => c.p.endsWith('/messages') && c.corpo?.recipient?.comment_id === 'T2'), 'comentário em post não escolhido não dispara');
+  r = await req('POST', '/api/automacoes', { ...trio, postIds: [], postLegendas: [], postId: '' }, H);
+  ok(JSON.parse(r.body).postIds.length === 0 && JSON.parse(r.body).postId === '', 'voltar para "todos os posts" limpa os posts escolhidos');
+  await req('DELETE', '/api/automacoes/' + trio.id, null, H);
+
   console.log('\n— 18. Perguntas de quebra-gelo e menu fixo');
   chamadas.length = 0;
   r = await req('POST', '/api/perfil-direct', { quebraGelos: [{ pergunta: 'Quero o material', automacaoId: aClique.id }, { pergunta: 'Sem automação', automacaoId: 'xxx' }], menu: [{ titulo: 'Site', tipo: 'link', url: 'https://headrodri.com.br' }] }, H);

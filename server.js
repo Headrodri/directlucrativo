@@ -442,6 +442,8 @@ async function automacaoDoProximoPost(mediaId, texto) {
   if (!auto) return null;
   auto.postId = mediaId;
   auto.postLegenda = (info.legenda || 'Post novo').slice(0, 120);
+  auto.postIds = [mediaId];
+  auto.postLegendas = [auto.postLegenda];
   salvar();
   registrar('próximo post', '', `A automação agora vale para o post "${auto.postLegenda.slice(0, 60)}"`, auto.nome);
   return auto;
@@ -457,7 +459,7 @@ async function aoComentar(valor) {
   db.comentariosProcessados.length = Math.min(db.comentariosProcessados.length, 2000);
 
   const mediaId = valor.media?.id || '';
-  let auto = db.automacoes.find((a) => a.ativa && a.gatilho === 'comentario' && a.postId !== POST_PROXIMO && (!a.postId || a.postId === mediaId) && bateGatilho(a, valor.text));
+  let auto = db.automacoes.find((a) => a.ativa && a.gatilho === 'comentario' && a.postId !== POST_PROXIMO && valeNoPost(a, mediaId) && bateGatilho(a, valor.text));
   if (!auto) auto = await automacaoDoProximoPost(mediaId, valor.text);
   if (!auto) return;
 
@@ -865,6 +867,21 @@ function donoDoAviso(corpo, entrada) {
   return Object.keys(usuarios.usuarios).length === 1 ? ADMIN : '';
 }
 
+// Em quais posts a automação vale: vazio = todos; "__proximo__" = próximo post; ou até 3 posts escolhidos
+const MAX_POSTS = 3;
+function postsDaAutomacao(a) {
+  if (a.postId === '__proximo__') return { postId: '__proximo__', postIds: [], postLegendas: [], postLegenda: String(a.postLegenda || '').slice(0, 120) };
+  let ids = Array.isArray(a.postIds) ? a.postIds : a.postId ? [a.postId] : [];
+  let legendas = Array.isArray(a.postLegendas) ? a.postLegendas : a.postId ? [a.postLegenda || ''] : [];
+  ids = ids.map((x) => String(x || '').trim()).filter(Boolean).slice(0, MAX_POSTS);
+  legendas = ids.map((_, i) => String(legendas[i] || '').slice(0, 120));
+  return { postId: ids[0] || '', postIds: ids, postLegendas: legendas, postLegenda: legendas[0] || '' };
+}
+const valeNoPost = (a, mediaId) => {
+  const ids = a.postIds?.length ? a.postIds : a.postId ? [a.postId] : [];
+  return !ids.length || ids.includes(mediaId);
+};
+
 function limparAutomacao(a) {
   const lista = (v) => (Array.isArray(v) ? v : String(v || '').split(/[\n,]/)).map((s) => s.trim()).filter(Boolean);
   return {
@@ -877,9 +894,8 @@ function limparAutomacao(a) {
     qualquer: !!a.qualquer,
     exata: !!a.exata,
     mencao: !!a.mencao,
-    postId: String(a.postId || ''),
+    ...postsDaAutomacao(a),
     proximoDesde: Number(a.proximoDesde || 0),
-    postLegenda: String(a.postLegenda || '').slice(0, 120),
     respostasPublicas: (Array.isArray(a.respostasPublicas) ? a.respostasPublicas : String(a.respostasPublicas || '').split('\n')).map((s) => s.trim()).filter(Boolean),
     mensagem: String(a.mensagem || ''),
     botaoTexto: String(a.botaoTexto || '').slice(0, 20),
