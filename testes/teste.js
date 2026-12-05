@@ -300,6 +300,58 @@ servidor.listen(0, async () => {
   ok(JSON.parse(r.body).postIds.length === 0 && JSON.parse(r.body).postId === '', 'voltar para "todos os posts" limpa os posts escolhidos');
   await req('DELETE', '/api/automacoes/' + trio.id, null, H);
 
+  console.log('\n— 17c. Fluxo em blocos (Pacote A)');
+  const fluxo = {
+    nome: 'Fluxo presente', gatilho: 'comentario', palavras: ['presente'], respostasPublicas: ['Te mandei no direct'],
+    blocos: [
+      { id: 'b1', nome: 'Abertura', texto: 'Oi {nome}! Toca pra receber', botoes: [{ titulo: 'Quero meu presente', tipo: 'bloco', bloco: 'b2' }] },
+      { id: 'b2', nome: 'Pergunta', texto: 'Você já vende?', botoes: [{ titulo: 'Já vendo', tipo: 'bloco', bloco: 'b3' }, { titulo: 'Começando', tipo: 'bloco', bloco: 'b4' }], lembrete: { horas: 2, texto: 'Ainda tá aí?' } },
+      { id: 'b3', nome: 'Já vende', texto: 'Seu presente', tag: 'ja-vende', botoes: [{ titulo: 'Pegar presente', tipo: 'link', url: 'https://presente.com', depois: 'b5' }] },
+      { id: 'b4', nome: 'Começando', texto: 'Me passa seu e-mail', coletar: 'email', seguir: 'b5', tag: 'iniciante' },
+      { id: 'b5', nome: 'VIP', texto: 'Entra no grupo VIP', botoes: [{ titulo: 'Entrar', tipo: 'link', url: 'https://grupo.com' }] },
+    ],
+  };
+  r = await req('POST', '/api/automacoes', fluxo, H);
+  const fx = JSON.parse(r.body);
+  ok(fx.blocos.length === 5 && fx.blocos[3].botoes.length === 0 && fx.mensagem === 'Oi {nome}! Toca pra receber', 'guarda os 5 blocos (bloco de pergunta sem botões)');
+  const comFluxo = JSON.stringify({ object: 'instagram', entry: [{ id: '178414', changes: [{ field: 'comments', value: { from: { id: '760', username: 'flu' }, comment_id: 'F1', text: 'presente' } }] }] });
+  chamadas.length = 0;
+  await envia(comFluxo);
+  const abre = chamadas.find((c) => c.p.endsWith('/messages') && c.corpo?.recipient?.comment_id === 'F1');
+  const bt1 = abre?.corpo.message.attachment?.payload.buttons[0];
+  ok(bt1?.type === 'postback' && bt1.payload === `DL_B:${fx.id}:b1:0` && bt1.title === 'Quero meu presente', 'comentário: manda o bloco 1 com o botão que continua a conversa');
+  ok(chamadas.filter((c) => c.p.endsWith('/messages')).length === 1, 'no comentário manda só UMA mensagem (regra da Meta)');
+  const toque = (payload, title) => JSON.stringify({ object: 'instagram', entry: [{ id: '178414', messaging: [{ sender: { id: '760' }, recipient: { id: '178414' }, postback: { mid: 'pb' + Math.random(), title, payload } }] }] });
+  chamadas.length = 0;
+  await envia(toque(`DL_B:${fx.id}:b1:0`, 'Quero meu presente'));
+  let m = msgsPara('760').at(-1);
+  ok(m?.corpo.message.attachment?.payload.text === 'Você já vende?' && m.corpo.message.attachment.payload.buttons.length === 2, 'tocar no botão leva ao bloco 2, com as 2 opções');
+  ok(_interno.db.lembretes.some((l) => l.c === '760' && l.b === 'b2'), 'agendou o lembrete do bloco 2');
+  _interno.db.lembretes.find((l) => l.c === '760').quando = Date.now() - 1;
+  chamadas.length = 0;
+  await _interno.cuidarDosLembretes();
+  m = msgsPara('760').at(-1);
+  ok(m?.corpo.message.attachment?.payload.text === 'Ainda tá aí?' && m.corpo.message.attachment.payload.buttons.length === 2, 'lembrete sai na hora certa, com os mesmos botões');
+  ok(!_interno.db.lembretes.some((l) => l.c === '760'), 'lembrete enviado sai da fila');
+  chamadas.length = 0;
+  await envia(toque(`DL_B:${fx.id}:b2:0`, 'Já vendo'));
+  m = msgsPara('760').at(-1);
+  const linkPresente = m?.corpo.message.attachment?.payload.buttons[0].url;
+  ok(destinoReal(linkPresente) === 'https://presente.com' && _interno.db.contatos['760'].tags.includes('ja-vende'), '"Já vendo" leva ao bloco 3 com o link e a etiqueta');
+  chamadas.length = 0;
+  r = await req('GET', new URL(linkPresente).pathname, null, {}); await espera(2000);
+  ok(r.status === 302 && msgsPara('760').some((c) => c.corpo.message.attachment?.payload.text === 'Entra no grupo VIP'), 'depois do clique no link, manda o bloco do grupo VIP');
+  // Caminho do "Começando": pergunta o e-mail e depois segue
+  const toque2 = (payload) => JSON.stringify({ object: 'instagram', entry: [{ id: '178414', messaging: [{ sender: { id: '761' }, recipient: { id: '178414' }, postback: { mid: 'pc' + Math.random(), title: 'x', payload } }] }] });
+  const texto761 = (text) => JSON.stringify({ object: 'instagram', entry: [{ id: '178414', messaging: [{ sender: { id: '761' }, recipient: { id: '178414' }, message: { mid: 'tx' + Math.random(), text } }] }] });
+  chamadas.length = 0;
+  await envia(toque2(`DL_B:${fx.id}:b2:1`));
+  ok(msgsPara('761').at(-1)?.corpo.message.text === 'Me passa seu e-mail' && _interno.db.contatos['761'].estado?.blocoId === 'b4', '"Começando" pergunta o e-mail');
+  chamadas.length = 0;
+  await envia(texto761('ana@teste.com')); await espera(1200);
+  ok(_interno.db.contatos['761'].email === 'ana@teste.com' && msgsPara('761').some((c) => c.corpo.message.attachment?.payload.text === 'Entra no grupo VIP'), 'guarda o e-mail e segue para o bloco do grupo VIP');
+  await req('DELETE', '/api/automacoes/' + fx.id, null, H);
+
   console.log('\n— 18. Perguntas de quebra-gelo e menu fixo');
   chamadas.length = 0;
   r = await req('POST', '/api/perfil-direct', { quebraGelos: [{ pergunta: 'Quero o material', automacaoId: aClique.id }, { pergunta: 'Sem automação', automacaoId: 'xxx' }], menu: [{ titulo: 'Site', tipo: 'link', url: 'https://headrodri.com.br' }] }, H);
@@ -473,6 +525,11 @@ servidor.listen(0, async () => {
   let todos = true;
   for (const [corpo, plano] of bloqueios) { const x = await req('POST', '/api/automacoes', corpo, HC); if (!(x.status === 403 && x.body.includes('plano ' + plano))) todos = false; }
   ok(todos, 'no Grátis: coleta, Story, menções, etiquetas, só seguidores e próximo post pedem o Pro; WhatsApp pede o Business');
+  const bl = (n, extra = {}) => Array.from({ length: n }, (_, i) => ({ id: 'g' + i, texto: 'oi ' + i, ...extra }));
+  ok((await req('POST', '/api/automacoes', { nome: 'G2', gatilho: 'dm', palavras: 'g', blocos: bl(2) }, HC)).status === 200, 'no Grátis: fluxo de 2 blocos pode');
+  const tres = await req('POST', '/api/automacoes', { nome: 'G3', gatilho: 'dm', palavras: 'g', blocos: bl(3) }, HC);
+  ok(tres.status === 403 && tres.body.includes('até 2 blocos'), 'no Grátis: fluxo de 3 blocos pede o Pro');
+  ok((await req('POST', '/api/automacoes', { nome: 'GL', gatilho: 'dm', palavras: 'g', blocos: bl(1, { botoes: [{ titulo: 'a', tipo: 'bloco', bloco: 'g0' }], lembrete: { horas: 1, texto: 'e aí?' } }) }, HC)).status === 403, 'no Grátis: lembrete pede o Pro');
   ok((await req('POST', '/api/disparo', { mensagem: 'oi' }, HC)).status === 403 && (await req('GET', '/api/contatos.csv', null, HC)).status === 403 && (await req('POST', '/api/integracao', { url: 'https://hook.exemplo/x' }, HC)).status === 403 && (await req('POST', '/api/perfil-direct', { quebraGelos: [] }, HC)).status === 403 && (await req('POST', '/api/whatsapp', { phoneNumberId: '1' }, HC)).status === 403, 'no Grátis: mensagem em massa, planilha, integrações, perguntas do direct e WhatsApp ficam travados');
   ok((await req('GET', '/api/admin/clientes', null, HC)).status === 403 && (await req('POST', '/api/admin/plano', { uid: 'u_admin', plano: 'gratis' }, HC)).status === 403, 'cliente não acessa a área do administrador');
   const clientes = JSON.parse((await req('GET', '/api/admin/clientes', null, H)).body);

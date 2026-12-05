@@ -63,7 +63,8 @@ const DB_PADRAO = {
   contatos: {},
   historico: [],
   comentariosProcessados: [],
-  links: {}, // código curto -> { a: automação, c: contato, u: endereço, em, cliques }
+  links: {}, // código curto -> { a: automação, c: contato, u: endereço, em, cliques, d: bloco depois do clique }
+  lembretes: [], // fluxos: { c: contato, a: automação, b: bloco, quando } -> lembra quem não respondeu
   integracao: { url: '', segredo: '' }, // envio de eventos para outros sistemas (webhook)
   perfilDirect: { quebraGelos: [], menu: [] }, // perguntas de quebra-gelo e menu fixo do direct
   // Canais além do Instagram (a conta do Instagram continua em "conta")
@@ -235,7 +236,9 @@ const RECURSOS = {
   coleta: 'pro', story: 'pro', mencao: 'pro', lives: 'pro', etiquetas: 'pro', planilha: 'pro', metricas: 'pro',
   seguidores: 'pro', proximoPost: 'pro', perfilDirect: 'pro', linksCodigo: 'pro',
   whatsapp: 'business', disparo: 'business', integracoes: 'business',
+  fluxoLongo: 'pro', lembretes: 'pro',
 };
+const BLOCOS_GRATIS = 2; // no plano Grátis, fluxos de até 2 blocos
 const pode = (recurso) => temPlano(RECURSOS[recurso] || 'gratis');
 const recursosLiberados = () => Object.fromEntries(Object.keys(RECURSOS).map((r) => [r, pode(r)]));
 const avisoPlano = (recurso) => `Disponível no plano ${NOME_PLANO[RECURSOS[recurso]]}. Veja os planos em /vendas#planos.`;
@@ -248,6 +251,11 @@ function bloqueioDaAutomacao(a) {
   if (a.tag && !pode('etiquetas')) return avisoPlano('etiquetas');
   if (a.soSeguidores && !pode('seguidores')) return avisoPlano('seguidores');
   if (a.postId === '__proximo__' && !pode('proximoPost')) return avisoPlano('proximoPost');
+  const blocos = a.blocos || [];
+  if (blocos.length > BLOCOS_GRATIS && !pode('fluxoLongo')) return `No plano Grátis, o fluxo pode ter até ${BLOCOS_GRATIS} blocos. ` + avisoPlano('fluxoLongo');
+  if (blocos.some((b) => b.lembrete?.horas) && !pode('lembretes')) return avisoPlano('lembretes');
+  if (blocos.some((b) => b.coletar) && !pode('coleta')) return avisoPlano('coleta');
+  if (blocos.some((b) => b.tag) && !pode('etiquetas')) return avisoPlano('etiquetas');
   return '';
 }
 
@@ -267,10 +275,10 @@ function adicionarTag(c, tag) {
 }
 
 // ---------- Métricas de clique: o link do botão passa pelo servidor ----------
-function linkRastreado(url, automacaoId, contatoId) {
-  if (!url || !CFG.urlPublica || !pode('metricas')) return url;
+function linkRastreado(url, automacaoId, contatoId, depois = '') {
+  if (!url || !CFG.urlPublica || (!pode('metricas') && !depois)) return url; // com "depois do clique" o link precisa passar pelo servidor
   const codigo = uidAtual().slice(2) + '.' + crypto.randomBytes(6).toString('base64url');
-  db.links[codigo] = { a: automacaoId || '', c: contatoId || '', u: url, em: Date.now(), cliques: 0 };
+  db.links[codigo] = { a: automacaoId || '', c: contatoId || '', u: url, em: Date.now(), cliques: 0, ...(depois ? { d: depois } : {}) };
   const codigos = Object.keys(db.links);
   if (codigos.length > 20000) for (const k of codigos.slice(0, codigos.length - 20000)) delete db.links[k];
   salvar();
@@ -411,7 +419,10 @@ async function iniciarAutomacao(auto, contato, destino) {
 
 async function dispararAutomacao(auto, contato, destino) {
   if (contato.estado?.seguir) contato.estado = null;
-  if (auto.coletar && COLETA[auto.coletar] && !contato[auto.coletar] && pode('coleta')) {
+  if (auto.blocos?.length) {
+    cancelarLembretes(contato.id, auto.id);
+    await enviarBloco(auto, auto.blocos[0], contato, destino);
+  } else if (auto.coletar && COLETA[auto.coletar] && !contato[auto.coletar] && pode('coleta')) {
     await enviar(destino, { texto: preencher(auto.perguntaColeta || (auto.coletar === 'email' ? 'Me passa seu melhor e-mail que eu já te mando 👇' : 'Me passa seu WhatsApp com DDD que eu já te mando 👇'), contato) });
     contato.estado = { coletar: auto.coletar, automacaoId: auto.id, tentativas: 0 };
   } else {
@@ -421,6 +432,116 @@ async function dispararAutomacao(auto, contato, destino) {
   auto.disparos = (auto.disparos || 0) + 1;
   salvar();
   emitirEvento('automacao.disparo', contato, { automacao: { id: auto.id, nome: auto.nome } });
+}
+
+// ---------- Fluxos: conversa em blocos ----------
+// Cada bloco: mensagem + até 3 botões (ir para outro bloco ou abrir link), ou uma pergunta (e-mail/WhatsApp).
+const PAYLOAD_BLOCO = 'DL_B:'; // DL_B:<automação>:<bloco>:<botão>
+const blocoPorId = (auto, id) => (auto?.blocos || []).find((b) => b.id === id);
+// No Grátis, só os primeiros blocos do fluxo funcionam
+const blocoLiberado = (auto, bloco) => !!bloco && (pode('fluxoLongo') || auto.blocos.indexOf(bloco) < BLOCOS_GRATIS);
+const PERGUNTA_PADRAO = { email: 'Me passa seu melhor e-mail que eu já te mando 👇', whatsapp: 'Me passa seu WhatsApp com DDD que eu já te mando 👇' };
+
+function cancelarLembretes(contatoId, automacaoId) {
+  const antes = db.lembretes.length;
+  db.lembretes = db.lembretes.filter((l) => !(l.c === contatoId && (!automacaoId || l.a === automacaoId)));
+  if (db.lembretes.length !== antes) salvar();
+}
+function agendarLembrete(auto, bloco, contato) {
+  const horas = Number(bloco.lembrete?.horas || 0);
+  if (!horas || !bloco.lembrete?.texto || !pode('lembretes')) return;
+  const quando = Date.now() + horas * 3600e3;
+  // A Meta só deixa mandar mensagem até 24h depois da última mensagem (ou toque) da pessoa
+  if (!contato.ultimaMensagem || quando > contato.ultimaMensagem + JANELA_24H) return;
+  cancelarLembretes(contato.id, auto.id);
+  db.lembretes.push({ c: contato.id, a: auto.id, b: bloco.id, quando });
+  salvar();
+}
+
+// Monta e envia a mensagem de um bloco (texto + botões) no Instagram ou no WhatsApp
+async function enviarMensagemBloco(auto, bloco, contato, destino, texto) {
+  const botoes = (bloco.botoes || []).slice(0, 3).map((b, i) => ({ ...b, payload: `${PAYLOAD_BLOCO}${auto.id}:${bloco.id}:${i}`, link: b.tipo === 'link' ? linkRastreado(b.url, auto.id, contato.id, b.depois) : '' }));
+  texto = preencher(texto || '', contato) || 'Aqui está 👇';
+  if (!botoes.length) return enviar(destino, { texto });
+  if (ehWhatsApp(destino.id)) {
+    const links = botoes.filter((b) => b.tipo === 'link'), respostas = botoes.filter((b) => b.tipo !== 'link');
+    if (!respostas.length && links.length === 1) return enviar(destino, { texto, botaoTexto: links[0].titulo, botaoLink: links[0].link });
+    const corpo = [texto, ...links.map((b) => `👉 ${b.titulo}: ${b.link}`)].join('\n\n');
+    if (!respostas.length) return enviarWhatsApp(destino.id, mensagemWhatsApp({ texto: corpo }));
+    return enviarWhatsApp(destino.id, { type: 'interactive', interactive: { type: 'button', body: { text: corpo.slice(0, 1024) }, action: { buttons: respostas.map((b) => ({ type: 'reply', reply: { id: b.payload.slice(0, 256), title: b.titulo.slice(0, 20) } })) } } });
+  }
+  const recipient = destino.commentId ? { comment_id: destino.commentId } : { id: destino.id };
+  try {
+    return await graph('POST', `/${idConta()}/messages`, {
+      recipient,
+      message: { attachment: { type: 'template', payload: { template_type: 'button', text: texto.slice(0, 640), buttons: botoes.map((b) => (b.tipo === 'link' ? { type: 'web_url', url: b.link, title: b.titulo.slice(0, 20) } : { type: 'postback', title: b.titulo.slice(0, 20), payload: b.payload })) } } },
+    });
+  } catch (e) {
+    console.warn('Botões não aceitos, enviando com respostas rápidas:', e.message);
+    const links = botoes.filter((b) => b.tipo === 'link').map((b) => `👉 ${b.titulo}: ${b.link}`);
+    const rapidas = botoes.filter((b) => b.tipo !== 'link').map((b) => ({ content_type: 'text', title: b.titulo.slice(0, 20), payload: b.payload }));
+    return graph('POST', `/${idConta()}/messages`, { recipient, message: { text: [texto, ...links].join('\n\n').slice(0, 1000), ...(rapidas.length ? { quick_replies: rapidas } : {}) } });
+  }
+}
+
+async function enviarBloco(auto, bloco, contato, destino, passos = 0) {
+  if (!bloco || passos > 5 || !blocoLiberado(auto, bloco)) return; // passos: evita voltas sem fim (bloco A -> B -> A)
+  if (pode('etiquetas')) adicionarTag(contato, bloco.tag);
+  if (bloco.coletar && COLETA[bloco.coletar] && pode('coleta')) {
+    if (contato[bloco.coletar]) return seguirDepois(auto, bloco.seguir, contato, destino, passos); // já temos esse dado: pula a pergunta
+    await enviar(destino, { texto: preencher(bloco.texto || PERGUNTA_PADRAO[bloco.coletar], contato) });
+    contato.estado = { coletar: bloco.coletar, automacaoId: auto.id, blocoId: bloco.id, tentativas: 0 };
+    salvar();
+    agendarLembrete(auto, bloco, contato);
+    return;
+  }
+  await enviarMensagemBloco(auto, bloco, contato, destino, bloco.texto);
+  if ((bloco.botoes || []).length) return agendarLembrete(auto, bloco, contato);
+  // Sem botões: manda o próximo bloco em seguida (no comentário a Meta só deixa UMA mensagem)
+  if (!destino.commentId) return seguirDepois(auto, bloco.seguir, contato, destino, passos);
+}
+async function seguirDepois(auto, blocoId, contato, destino, passos) {
+  const proximo = blocoPorId(auto, blocoId);
+  if (!proximo) return;
+  await esperar(passos ? 1500 : 800); // um respiro entre as mensagens, como numa conversa
+  return enviarBloco(auto, proximo, contato, destino, passos + 1);
+}
+
+// A pessoa tocou num botão de um fluxo
+async function aoTocarBotaoDoFluxo(payload, contato, destino, tituloTocado) {
+  const [autoId, blocoId, i] = payload.slice(PAYLOAD_BLOCO.length).split(':');
+  const auto = db.automacoes.find((a) => a.id === autoId);
+  const bloco = blocoPorId(auto, blocoId);
+  const botao = bloco?.botoes?.[Number(i)];
+  if (!auto || !botao) { registrar('botão', contato.username, tituloTocado || '', '— botão de um fluxo que mudou ou não existe mais'); return; }
+  cancelarLembretes(contato.id, auto.id);
+  registrar('botão', contato.username, botao.titulo, auto.nome);
+  emitirEvento('fluxo.botao', contato, { automacao: { id: auto.id, nome: auto.nome }, bloco: bloco.nome || bloco.id, botao: botao.titulo });
+  try { await enviarBloco(auto, blocoPorId(auto, botao.bloco), contato, destino); }
+  catch (e) { registrar('erro', contato.username, e.message, auto.nome); }
+}
+
+// De minuto em minuto: manda os lembretes que venceram, em todas as contas
+async function cuidarDosLembretes() {
+  const agora = Date.now();
+  for (const uid of Object.keys(usuarios.usuarios)) {
+    await comConta(uid, async () => {
+      const vencidos = db.lembretes.filter((l) => l.quando <= agora);
+      if (!vencidos.length) return;
+      db.lembretes = db.lembretes.filter((l) => l.quando > agora);
+      salvar();
+      for (const l of vencidos) {
+        const auto = db.automacoes.find((a) => a.id === l.a), bloco = blocoPorId(auto, l.b), contato = db.contatos[l.c];
+        if (!auto?.ativa || !bloco || !contato) continue;
+        if (agora > (contato.ultimaMensagem || 0) + JANELA_24H - 60e3) { registrar('lembrete', contato.username, 'Não enviado: passou das 24h da última mensagem', auto.nome); continue; }
+        try {
+          if (bloco.coletar) await enviar({ id: contato.id }, { texto: preencher(bloco.lembrete.texto, contato) });
+          else await enviarMensagemBloco(auto, bloco, contato, { id: contato.id }, bloco.lembrete.texto);
+          registrar('lembrete', contato.username, bloco.lembrete.texto.slice(0, 80), auto.nome);
+        } catch (e) { registrar('erro', contato.username, 'Lembrete: ' + e.message, auto.nome); }
+      }
+    });
+  }
 }
 
 // "Próximo post que eu publicar": a automação se prende ao primeiro post publicado depois de salva
@@ -522,6 +643,7 @@ async function aoReceberMensagem(ev) {
   // 0) Resposta ao pedido de "me segue"
   const payload = ev.postback?.payload || ev.message?.quick_reply?.payload || '';
   const digitouQueSegue = contato.estado?.seguir && /^(ja segui|segui|pronto|ja sigo|sigo|ok)[ !.✅]*$/.test(normalizar(texto));
+  if (payload.startsWith(PAYLOAD_BLOCO)) return aoTocarBotaoDoFluxo(payload, contato, destino, ev.postback?.title || texto);
   if (payload.startsWith(PAYLOAD_AUTOMACAO)) {
     const auto = db.automacoes.find((a) => a.id === payload.slice(PAYLOAD_AUTOMACAO.length));
     if (!auto) { registrar('direct', contato.username, ev.postback?.title || texto, '— botão de uma automação que não existe mais'); return; }
@@ -547,10 +669,20 @@ async function aoReceberMensagem(ev) {
     const regra = COLETA[contato.estado.coletar];
     const auto = db.automacoes.find((a) => a.id === contato.estado.automacaoId);
     if (regra && regra.valida(texto)) {
+      const estadoColeta = contato.estado;
       contato[contato.estado.coletar] = regra.limpa(texto);
       contato.estado = null;
-      registrar('coletado', contato.username, `${auto?.coletar}: ${texto}`, auto?.nome);
-      emitirEvento('contato.dado_coletado', contato, { campo: auto?.coletar, valor: contato[auto?.coletar], automacao: auto ? { id: auto.id, nome: auto.nome } : null });
+      const campo = Object.keys(COLETA).find((k) => contato[k] === regra.limpa(texto)) || auto?.coletar;
+      const blocoColeta = blocoPorId(auto, estadoColeta.blocoId);
+      registrar('coletado', contato.username, `${campo}: ${texto}`, auto?.nome);
+      emitirEvento('contato.dado_coletado', contato, { campo, valor: contato[campo], automacao: auto ? { id: auto.id, nome: auto.nome } : null });
+      if (auto && blocoColeta) {
+        cancelarLembretes(contato.id, auto.id);
+        salvar();
+        try { if (blocoPorId(auto, blocoColeta.seguir)) await seguirDepois(auto, blocoColeta.seguir, contato, destino, 1); else await enviar(destino, { texto: 'Recebido! ✅' }); }
+        catch (e) { registrar('erro', contato.username, e.message, auto.nome); }
+        return;
+      }
       if (auto) await enviar(destino, { texto: preencher(auto.mensagem, contato), botaoTexto: auto.botaoTexto, botaoLink: linkRastreado(auto.botaoLink, auto.id, contato.id) });
       salvar();
       return;
@@ -770,6 +902,14 @@ function abrirLink(res, codigo) {
   try { site = new URL(L.u).hostname; } catch { /* endereço estranho: só leva */ }
   registrar('clique', contato?.username || '', site, auto?.nome || (L.a === 'disparo' ? 'mensagem em massa' : ''));
   emitirEvento('link.clique', contato, { link: L.u, automacao: auto ? { id: auto.id, nome: auto.nome } : null });
+  if (primeiro && L.d && auto?.ativa && contato) {
+    cancelarLembretes(contato.id, auto.id);
+    const proximo = blocoPorId(auto, L.d);
+    if (proximo && Date.now() < (contato.ultimaMensagem || 0) + JANELA_24H) {
+      const uid = uidAtual();
+      setTimeout(() => comConta(uid, () => enviarBloco(auto, proximo, contato, { id: contato.id }).catch((e) => registrar('erro', contato.username, e.message, auto.nome))), 1500);
+    }
+  }
   res.writeHead(302, { Location: L.u, 'Cache-Control': 'no-store' });
   return res.end();
 }
@@ -882,6 +1022,31 @@ const valeNoPost = (a, mediaId) => {
   return !ids.length || ids.includes(mediaId);
 };
 
+// Fluxo: até 20 blocos, cada um com até 3 botões
+const textoCurto = (v, n) => String(v || '').trim().slice(0, n);
+const idSeguro = (v) => String(v || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24);
+function limparBlocos(blocos) {
+  if (!Array.isArray(blocos)) return [];
+  const lista = blocos.slice(0, 20).map((b) => ({
+    id: idSeguro(b.id) || novoId(),
+    nome: textoCurto(b.nome, 40),
+    texto: String(b.texto || '').slice(0, 640),
+    coletar: ['email', 'whatsapp'].includes(b.coletar) ? b.coletar : '',
+    botoes: (Array.isArray(b.botoes) ? b.botoes : []).slice(0, 3).map((x) => ({
+      titulo: textoCurto(x.titulo, 20) || 'Continuar',
+      tipo: x.tipo === 'link' ? 'link' : 'bloco',
+      bloco: idSeguro(x.bloco),
+      url: /^https?:\/\//.test(x.url || '') ? String(x.url).trim().slice(0, 1000) : '',
+      depois: idSeguro(x.depois),
+    })).filter((x) => (x.tipo === 'link' ? x.url : true)),
+    seguir: idSeguro(b.seguir),
+    tag: textoCurto(b.tag, 40),
+    lembrete: { horas: Math.min(23, Math.max(0, Number(b.lembrete?.horas) || 0)), texto: String(b.lembrete?.texto || '').slice(0, 640) },
+  }));
+  for (const b of lista) if (b.coletar) b.botoes = []; // bloco de pergunta: a pessoa responde digitando
+  return lista;
+}
+
 function limparAutomacao(a) {
   const lista = (v) => (Array.isArray(v) ? v : String(v || '').split(/[\n,]/)).map((s) => s.trim()).filter(Boolean);
   return {
@@ -906,6 +1071,7 @@ function limparAutomacao(a) {
     mensagemSeguir: String(a.mensagemSeguir || '').slice(0, 640),
     botaoSeguir: String(a.botaoSeguir || '').slice(0, 20),
     tag: String(a.tag || '').trim().slice(0, 40),
+    blocos: limparBlocos(a.blocos),
     disparos: Number(a.disparos || 0),
     criadaEm: a.criadaEm || Date.now(),
   };
@@ -1221,6 +1387,7 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
 
   if (p === '/api/automacoes' && req.method === 'POST') {
     const a = limparAutomacao(corpo);
+    if (a.blocos.length) { a.mensagem = a.blocos[0].texto; a.coletar = ''; a.botaoLink = ''; a.botaoTexto = ''; }
     const bloqueio = bloqueioDaAutomacao(a);
     if (bloqueio) return json(res, 403, { erro: bloqueio, plano: true });
     const i = db.automacoes.findIndex((x) => x.id === a.id);
@@ -1384,6 +1551,7 @@ if (require.main === module) {
   const cuidarDoToken = () => { for (const uid of Object.keys(usuarios.usuarios)) comConta(uid, () => { renovarTokenSeNecessario(); verificarToken(); }); };
   cuidarDoToken();
   setInterval(cuidarDoToken, 12 * 60 * 60 * 1000);
+  setInterval(() => cuidarDosLembretes().catch((e) => console.error('Lembretes:', e)), 60 * 1000);
 }
 
-module.exports = { servidor, _interno: { aoComentar, aoReceberMensagem, aoMencionar, bateGatilho, limparAutomacao, fazerBackup, comConta, get db() { return db; }, get usuarios() { return usuarios; } } };
+module.exports = { servidor, _interno: { cuidarDosLembretes, aoComentar, aoReceberMensagem, aoMencionar, bateGatilho, limparAutomacao, fazerBackup, comConta, get db() { return db; }, get usuarios() { return usuarios; } } };

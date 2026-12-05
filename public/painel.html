@@ -110,6 +110,38 @@
   .chip button { background:none; border:0; color:inherit; width:24px; height:24px; border-radius:50%; cursor:pointer; font-size:17px; line-height:1; flex:none; }
   .chip button:hover { background:rgba(157,255,58,.18); }
   .modal-topo { margin-bottom:6px; }
+  /* Fluxo em blocos */
+  .btn.mini { min-height:34px; padding:0 12px; font-size:13px; border-radius:99px; }
+  .fluxo-topo { margin-top:2px; }
+  .blk { border:1px solid var(--linha-forte); border-radius:16px; background:var(--campo); margin-top:12px; overflow:hidden; }
+  .blk.aberto { border-color:var(--verde); }
+  .blk-topo { display:flex; align-items:center; gap:10px; padding:12px 14px; cursor:pointer; }
+  .blk-topo .n { width:24px; height:24px; border-radius:50%; background:var(--verde); color:var(--grafite); display:grid; place-items:center; font:800 12px var(--titulo); flex:none; }
+  .blk-topo b { font:800 15px var(--titulo); flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .blk-topo .seta { color:var(--suave); font-size:20px; line-height:1; transition:transform .15s; }
+  .blk.aberto .blk-topo .seta { transform:rotate(90deg); }
+  .blk-resumo { padding:0 14px 12px 48px; font-size:13.5px; color:#D9DED3; }
+  .blk-resumo .txt { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; white-space:pre-wrap; }
+  .blk-resumo .vazio2 { color:var(--suave); font-style:italic; }
+  .mini-bt { display:flex; justify-content:space-between; gap:8px; border:1px solid var(--linha-forte); border-radius:10px; padding:6px 10px; margin-top:6px; font-size:13px; background:var(--card); }
+  .mini-bt span { color:var(--verde); font-weight:600; font-size:12px; white-space:nowrap; }
+  .blk-tags { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+  .blk-ed { border-top:1px solid var(--linha); padding:4px 14px 14px; background:var(--card); }
+  .bt-ed { border:1px solid var(--linha-forte); border-radius:12px; padding:10px; margin-top:8px; background:var(--campo); }
+  .bt-ed .linha { flex-wrap:nowrap; }
+  .bt-ed .seg { grid-template-columns:1fr 1fr; margin-top:8px; }
+  .bt-ed select, .bt-ed input { margin-top:8px; }
+  .bt-ed .linha input { margin-top:0; }
+  .x { background:none; border:1px solid var(--linha-forte); color:var(--suave); width:40px; min-width:40px; height:40px; border-radius:10px; cursor:pointer; font-size:18px; }
+  .x:hover { color:var(--vermelho); border-color:var(--vermelho); }
+  .seg.seg3 { grid-template-columns:repeat(3,1fr); margin-top:8px; }
+  .add-bloco { width:100%; margin-top:12px; min-height:46px; border:1.5px dashed var(--linha-forte); border-radius:14px; background:none; color:var(--suave); font:600 14px var(--corpo); cursor:pointer; }
+  .add-bloco:hover { color:var(--texto); border-color:var(--suave); }
+  .add-bloco:disabled { cursor:default; opacity:.7; }
+  .blk-acoes { display:flex; gap:8px; margin-top:14px; flex-wrap:wrap; }
+  .blk-acoes .btn { min-height:38px; padding:0 12px; font-size:13px; }
+  .lem-box { border:1px dashed #5d6b33; background:rgba(157,255,58,.04); border-radius:12px; padding:10px 12px; margin-top:14px; }
+  .lem-box .check { margin-top:0; }
   .modal-rodape { margin-top:22px; }
   /* prévia imita o direct do Instagram */
   .previa { background:#000; border:1px solid var(--linha); border-radius:16px; padding:14px; margin-top:6px; }
@@ -430,7 +462,7 @@
     </div>
 
     <div class="etapa" id="blocoDm">
-    <div class="et-topo"><span class="et-num"></span><h3 id="tituloDm">Mensagem no direct</h3></div>
+    <div class="et-topo"><span class="et-num"></span><h3 id="tituloDm">Conversa no direct</h3></div>
     <label class="check" style="margin-top:0"><input type="checkbox" id="edSeguidores" onchange="ajustarCampos()"> Só entregar para quem me segue</label>
     <div id="blocoSeguir">
       <label>Mensagem pedindo para seguir</label>
@@ -439,24 +471,11 @@
       <input id="edBtSeguir" maxlength="20" placeholder="Quero receber">
       <div class="dica">Quem já te segue recebe na hora. Quem não segue recebe esta mensagem com o botão e, ao tocar, o sistema confere de novo. No <b>comentário</b>, todo mundo recebe primeiro esta mensagem: a Meta só deixa conferir depois que a pessoa toca no botão.</div>
     </div>
-    <label class="check">Pedir um dado antes de mandar o link?</label>
-    <select id="edColetar" onchange="ajustarCampos()">
-      <option value="">Não, mandar direto</option>
-      <option value="email">Sim, pedir e-mail</option>
-      <option value="whatsapp">Sim, pedir WhatsApp</option>
-    </select>
-    <div id="blocoPergunta">
-      <label>Pergunta</label>
-      <input id="edPergunta" placeholder="Me passa seu melhor e-mail que eu já te mando o link 👇">
-    </div>
-    <label id="rotuloMsg">Mensagem com o link</label>
-    <textarea id="edMsg" placeholder="Oi {nome}! Aqui está o acesso que você pediu 👇" oninput="previa()"></textarea>
-    <div class="linha" style="gap:10px">
-      <div style="flex:1;min-width:140px"><label>Texto do botão</label><input id="edBt" maxlength="20" placeholder="Acessar agora" oninput="previa()"></div>
-      <div style="flex:2;min-width:200px"><label>Link do botão</label><input id="edLink" placeholder="https://..." oninput="previa()"></div>
-    </div>
-    <label>Prévia</label>
-    <div class="previa"><div class="bolha" id="prev"></div></div>
+    <div class="entre fluxo-topo"><span class="dica" id="fluxoResumo" style="margin:0"></span><button type="button" class="btn sec mini" onclick="usarModelo()">Usar modelo pronto</button></div>
+    <div class="dica" style="margin-top:4px">A conversa em blocos. Cada bloco tem uma mensagem e até 3 botões: o botão leva para outro bloco ou abre um link.</div>
+    <div id="avisoFluxo" class="aviso oculto" style="margin:12px 0 0"></div>
+    <div id="listaBlocos"></div>
+    <button type="button" class="add-bloco" id="btNovoBloco" onclick="novoBloco()">+ Adicionar bloco</button>
     </div>
 
     <div class="etapa" id="etOrg">
@@ -476,7 +495,7 @@
 <div id="toast"></div>
 
 <script>
-let E = null, contatos = [], editando = null, postModo = 'todos', postsSel = [], postsCache = null, palavrasSel = [];
+let E = null, contatos = [], editando = null, postModo = 'todos', postsSel = [], postsCache = null, palavrasSel = [], blocos = [], blocoAberto = 0;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const NOMES = { comentario: 'Comentário', dm: 'Direct', story: 'Story', mencao: 'Menção' };
@@ -538,7 +557,7 @@ async function carregar() {
     <div class="auto">
       <div style="cursor:pointer;flex:1" onclick="abrirEditor('${a.id}')">
         <div class="nome">${esc(a.nome)}</div>
-        <div class="info"><span class="pill cinza">${a.gatilho === 'dm' && a.canal === 'whatsapp' ? 'WhatsApp' : a.gatilho === 'dm' && a.canal === 'todos' ? 'Direct + WhatsApp' : NOMES[a.gatilho]}</span>${a.qualquer ? 'qualquer texto' : esc(a.palavras.join(', ') || '—')}${a.postId === '__proximo__' ? ' · <b>aguardando o próximo post</b>' : (a.postIds || []).length > 1 ? ` · ${a.postIds.length} posts` : a.postLegenda ? ' · post: ' + esc(a.postLegenda.slice(0, 40)) : ''}${a.coletar ? ' · pede ' + a.coletar : ''}${a.soSeguidores ? ' · só seguidores' : ''} · <b>${a.disparos || 0}</b> disparos${a.botaoLink && libera('metricas') ? ` · <b>${a.cliquesUnicos || 0}</b> cliques${a.disparos ? ' (' + Math.round(100 * (a.cliquesUnicos || 0) / a.disparos) + '%)' : ''}` : ''}</div>
+        <div class="info"><span class="pill cinza">${a.gatilho === 'dm' && a.canal === 'whatsapp' ? 'WhatsApp' : a.gatilho === 'dm' && a.canal === 'todos' ? 'Direct + WhatsApp' : NOMES[a.gatilho]}</span>${a.qualquer ? 'qualquer texto' : esc(a.palavras.join(', ') || '—')}${a.postId === '__proximo__' ? ' · <b>aguardando o próximo post</b>' : (a.postIds || []).length > 1 ? ` · ${a.postIds.length} posts` : a.postLegenda ? ' · post: ' + esc(a.postLegenda.slice(0, 40)) : ''}${(a.blocos || []).length > 1 ? ' · fluxo de ' + a.blocos.length + ' blocos' : ''}${a.coletar ? ' · pede ' + a.coletar : ''}${a.soSeguidores ? ' · só seguidores' : ''} · <b>${a.disparos || 0}</b> disparos${a.botaoLink && libera('metricas') ? ` · <b>${a.cliquesUnicos || 0}</b> cliques${a.disparos ? ' (' + Math.round(100 * (a.cliquesUnicos || 0) / a.disparos) + '%)' : ''}` : ''}</div>
       </div>
       <label class="sw" title="Ligar/desligar"><input type="checkbox" ${a.ativa ? 'checked' : ''} onchange="alternar('${a.id}', this.checked)"><span></span></label>
     </div>`).join('') : '<div class="vazio">Nenhuma automação ainda. Crie a primeira: alguém comenta “QUERO” e recebe o link no direct.</div>';
@@ -575,9 +594,10 @@ function abrirEditor(id) {
   $('edTitulo').textContent = id ? 'Editar automação' : 'Nova automação';
   $('edNome').value = a.nome || ''; $('edGatilho').value = a.gatilho; $('edPalavras').value = ''; palavrasSel = [...(a.palavras || [])]; desenharChips();
   $('edQualquer').checked = !!a.qualquer; $('edExata').checked = !!a.exata; $('edMencao').checked = !!a.mencao;
-  definirPublicas(a.respostasPublicas || []); $('edColetar').value = a.coletar || ''; $('edPergunta').value = a.perguntaColeta || '';
+  definirPublicas(a.respostasPublicas || []);
   $('edCanal').value = a.canal || 'instagram';
-  $('edMsg').value = a.mensagem || ''; $('edBt').value = a.botaoTexto || ''; $('edLink').value = a.botaoLink || ''; $('edTag').value = a.tag || ''; $('edAtiva').checked = a.ativa !== false;
+  blocos = blocosDaAutomacao(a); blocoAberto = id ? -1 : 0;
+  $('edTag').value = a.tag || ''; $('edAtiva').checked = a.ativa !== false;
   $('edSeguidores').checked = !!a.soSeguidores; $('edMsgSeguir').value = a.mensagemSeguir || ''; $('edBtSeguir').value = a.botaoSeguir || '';
   $('edExcluir').style.display = id ? '' : 'none';
   $('gradePosts').innerHTML = '';
@@ -586,7 +606,7 @@ function abrirEditor(id) {
   postsSel = ids.map((id, i) => ({ id, legenda: legendas[i] || '' }));
   postModo = a.postId === '__proximo__' ? 'proximo' : ids.length ? 'escolher' : 'todos';
   desenharPosts();
-  ajustarCampos(); previa();
+  ajustarCampos(); desenharBlocos();
   $('modal').classList.add('aberto');
 }
 function fecharEditor() { $('modal').classList.remove('aberto'); }
@@ -612,13 +632,11 @@ function ajustarCampos() {
   $('dicaMencao').style.display = g === 'mencao' ? '' : 'none';
   $('blocoPublica').querySelector('h3').textContent = g === 'mencao' ? 'Resposta pública na menção' : 'Resposta no comentário';
   $('blocoMencao').style.display = g === 'story' ? '' : 'none';
-  $('tituloDm').textContent = g === 'dm' && $('edCanal').value === 'whatsapp' ? 'Mensagem no WhatsApp' : 'Mensagem no direct';
+  $('tituloDm').textContent = g === 'dm' && $('edCanal').value === 'whatsapp' ? 'Conversa no WhatsApp' : 'Conversa no direct';
   $('edPalavras').disabled = $('edQualquer').checked;
   $('chips').classList.toggle('desligado', $('edQualquer').checked);
   $('blocoSeguir').style.display = $('edSeguidores').checked ? '' : 'none';
-  const col = $('edColetar').value;
-  $('blocoPergunta').style.display = col ? '' : 'none';
-  $('rotuloMsg').textContent = col ? 'Mensagem com o link (enviada depois que a pessoa responder)' : 'Mensagem com o link';
+  avisarFluxo();
   numerarEtapas();
 }
 // Etapas: número em cada uma e ✓ quando está preenchida
@@ -629,7 +647,7 @@ function numerarEtapas() {
     blocoPost: postModo !== 'escolher' || postsSel.length > 0,
     etPalavras: $('edQualquer').checked || palavrasSel.length > 0 || !!$('edPalavras').value.trim() || (g === 'story' && $('edMencao').checked),
     blocoPublica: lerPublicas().length > 0,
-    blocoDm: !!$('edMsg').value.trim(),
+    blocoDm: !!blocos[0] && (!!blocos[0].texto.trim() || !!blocos[0].coletar),
     etOrg: !!$('edTag').value.trim(),
   };
   let n = 0;
@@ -676,9 +694,141 @@ function desenharChips() {
   });
   campo.addEventListener('blur', () => { if (campo.value.trim()) { juntarPalavras(campo.value); campo.value = ''; } });
 })();
-function previa() {
-  const txt = ($('edMsg').value || 'Sua mensagem aparece aqui').replace(/\{nome\}/gi, 'Ana').replace(/\{usuario\}/gi, '@ana');
-  $('prev').innerHTML = esc(txt) + ($('edLink').value ? `<span class="bt">${esc($('edBt').value || 'Acessar')}</span>` : '');
+// ---- Fluxo: conversa em blocos ----
+const novoIdBloco = () => 'b' + Math.random().toString(36).slice(2, 8);
+const blocoVazio = (nome = '') => ({ id: novoIdBloco(), nome, texto: '', coletar: '', botoes: [], seguir: '', tag: '', lembrete: { horas: 0, texto: '' } });
+const HORAS = [[0.25, '15 minutos'], [0.5, '30 minutos'], [1, '1 hora'], [2, '2 horas'], [4, '4 horas'], [8, '8 horas'], [12, '12 horas'], [23, '23 horas']];
+// Automações antigas viram um fluxo equivalente (pergunta + mensagem com link)
+function blocosDaAutomacao(a) {
+  if (a.blocos?.length) return JSON.parse(JSON.stringify(a.blocos)).map((b) => ({ ...blocoVazio(), ...b, lembrete: { horas: 0, texto: '', ...(b.lembrete || {}) } }));
+  const msg = { ...blocoVazio(a.mensagem ? 'Mensagem' : 'Abertura'), texto: a.mensagem || '', botoes: a.botaoLink ? [{ titulo: a.botaoTexto || 'Acessar', tipo: 'link', url: a.botaoLink, bloco: '', depois: '' }] : [] };
+  if (!a.coletar) return [msg];
+  return [{ ...blocoVazio(a.coletar === 'email' ? 'Pedir e-mail' : 'Pedir WhatsApp'), coletar: a.coletar, texto: a.perguntaColeta || '', seguir: msg.id }, msg];
+}
+const nomeDoBloco = (b, i) => b.nome || (b.coletar === 'email' ? 'Pedir e-mail' : b.coletar === 'whatsapp' ? 'Pedir WhatsApp' : 'Bloco ' + (i + 1));
+const numeroDoBloco = (id) => blocos.findIndex((b) => b.id === id) + 1;
+function opcoesDeBloco(sel, exceto, vazio = '— escolha o bloco —') {
+  return `<option value="">${vazio}</option>` + blocos.map((b, i) => b.id === exceto ? '' : `<option value="${b.id}" ${b.id === sel ? 'selected' : ''}>Bloco ${i + 1} · ${esc(nomeDoBloco(b, i))}</option>`).join('');
+}
+function resumoDoBloco(b) {
+  const linhas = [];
+  linhas.push(b.texto.trim() ? `<div class="txt">${esc(b.texto)}</div>` : `<div class="txt vazio2">${b.coletar ? 'Pergunta padrão' : 'Escreva a mensagem'}</div>`);
+  b.botoes.forEach((x) => linhas.push(`<div class="mini-bt"><b>${esc(x.titulo || 'Botão')}</b><span>${x.tipo === 'link' ? 'link' + (x.depois && numeroDoBloco(x.depois) ? ' → bloco ' + numeroDoBloco(x.depois) : '') : numeroDoBloco(x.bloco) ? '→ bloco ' + numeroDoBloco(x.bloco) : '→ ?'}</span></div>`));
+  const tags = [];
+  if (b.coletar) tags.push(`<span class="pill">pede ${b.coletar === 'email' ? 'e-mail' : 'WhatsApp'}</span>`);
+  if ((b.coletar || !b.botoes.length) && numeroDoBloco(b.seguir)) tags.push(`<span class="pill cinza">depois → bloco ${numeroDoBloco(b.seguir)}</span>`);
+  if (b.tag) tags.push(`<span class="pill cinza">etiqueta: ${esc(b.tag)}</span>`);
+  if (b.lembrete?.horas) tags.push(`<span class="pill cinza">⏰ lembrete em ${(HORAS.find((h) => h[0] === b.lembrete.horas) || [0, b.lembrete.horas + 'h'])[1]}</span>`);
+  if (tags.length) linhas.push(`<div class="blk-tags">${tags.join('')}</div>`);
+  return linhas.join('');
+}
+function editorDoBloco(b, i) {
+  const coleta = !!b.coletar, podeColeta = libera('coleta'), podeLembrete = libera('lembretes'), podeTag = libera('etiquetas');
+  const tipos = [['', 'Mensagem'], ['email', 'Pedir e-mail'], ['whatsapp', 'Pedir WhatsApp']];
+  let h = `<label>Nome do bloco</label><input data-campo="nome" value="${esc(b.nome)}" maxlength="40" placeholder="Ex.: Pergunta">`;
+  h += `<div class="seg seg3">${tipos.map(([v, n]) => `<button type="button" class="${b.coletar === v ? 'ativo' : ''}" ${v && !podeColeta ? 'disabled' : ''} onclick="tipoDoBloco(${i}, '${v}')">${n}${v && !podeColeta ? ' 🔒' : ''}</button>`).join('')}</div>`;
+  h += `<label>${coleta ? 'Pergunta' : 'Mensagem'}</label><textarea data-campo="texto" maxlength="640" placeholder="${coleta ? (b.coletar === 'email' ? 'Me passa seu melhor e-mail que eu já te mando 👇' : 'Me passa seu WhatsApp com DDD que eu já te mando 👇') : 'Oi {nome}! ...'}">${esc(b.texto)}</textarea>`;
+  h += `<div class="dica">Use {nome} para o primeiro nome da pessoa.${coleta ? ' A pessoa responde digitando; se ela já passou esse dado antes, o bloco é pulado.' : ''}</div>`;
+  if (!coleta) {
+    h += `<label>Botões (até 3)</label>`;
+    b.botoes.forEach((x, j) => {
+      h += `<div class="bt-ed"><div class="linha"><input data-bt="${j}" data-campo="titulo" value="${esc(x.titulo)}" maxlength="20" placeholder="Texto do botão"><button type="button" class="x" aria-label="Tirar botão" onclick="tirarBotao(${i}, ${j})">×</button></div>
+        <div class="seg"><button type="button" class="${x.tipo !== 'link' ? 'ativo' : ''}" onclick="tipoDoBotao(${i}, ${j}, 'bloco')">Ir para outro bloco</button><button type="button" class="${x.tipo === 'link' ? 'ativo' : ''}" onclick="tipoDoBotao(${i}, ${j}, 'link')">Abrir um link</button></div>
+        ${x.tipo === 'link'
+          ? `<input data-bt="${j}" data-campo="url" value="${esc(x.url)}" placeholder="https://..." inputmode="url" autocapitalize="off">
+             <select data-bt="${j}" data-campo="depois">${opcoesDeBloco(x.depois, b.id, 'Depois do clique: não mandar mais nada')}</select>`
+          : `<select data-bt="${j}" data-campo="bloco">${opcoesDeBloco(x.bloco, b.id)}</select>`}</div>`;
+    });
+    if (b.botoes.length < 3) h += `<button type="button" class="add-bloco" style="min-height:40px;margin-top:8px" onclick="novoBotao(${i})">+ Botão</button>`;
+  }
+  if (coleta || !b.botoes.length) h += `<label>${coleta ? 'Depois da resposta, mandar' : 'Em seguida, mandar'}</label><select data-campo="seguir">${opcoesDeBloco(b.seguir, b.id, coleta ? 'Só um "Recebido! ✅"' : 'Nada (fim da conversa)')}</select>`;
+  h += `<label>Etiqueta ao chegar aqui (opcional)</label><input data-campo="tag" value="${esc(b.tag)}" maxlength="40" ${podeTag ? '' : 'disabled'} placeholder="${podeTag ? 'ex.: interessado' : '🔒 Etiquetas: disponível no plano Pro'}">`;
+  if (coleta || b.botoes.length) {
+    const ligado = !!b.lembrete.horas;
+    h += `<div class="lem-box"><label class="check"><input type="checkbox" ${ligado ? 'checked' : ''} ${podeLembrete ? '' : 'disabled'} onchange="ligarLembrete(${i}, this.checked)"> ⏰ Lembrar se não ${coleta ? 'responder' : 'tocar em nenhum botão'}${podeLembrete ? '' : '  🔒 Pro'}</label>`;
+    if (ligado) h += `<select data-lem="horas">${HORAS.map(([v, n]) => `<option value="${v}" ${v === b.lembrete.horas ? 'selected' : ''}>Depois de ${n}</option>`).join('')}</select>
+      <textarea data-lem="texto" maxlength="640" style="margin-top:8px;min-height:70px" placeholder="Ainda tá aí? Toca numa opção que eu te mando 👇">${esc(b.lembrete.texto)}</textarea>
+      <div class="dica">O lembrete vai com os mesmos botões. A Meta só deixa mandar até 24h depois da última mensagem da pessoa.</div>`;
+    h += `</div>`;
+  }
+  h += `<div class="blk-acoes">${i > 0 ? `<button type="button" class="btn sec" onclick="moverBloco(${i}, -1)">↑ Subir</button>` : ''}${i < blocos.length - 1 ? `<button type="button" class="btn sec" onclick="moverBloco(${i}, 1)">↓ Descer</button>` : ''}${blocos.length > 1 ? `<button type="button" class="btn perigo" onclick="excluirBloco(${i})">Excluir bloco</button>` : ''}</div>`;
+  return h;
+}
+function desenharBlocos() {
+  $('listaBlocos').innerHTML = blocos.map((b, i) => `<div class="blk ${i === blocoAberto ? 'aberto' : ''}" data-i="${i}">
+    <div class="blk-topo" onclick="abrirBloco(${i})"><span class="n">${i + 1}</span><b>${esc(nomeDoBloco(b, i))}</b><span class="seta">›</span></div>
+    ${i === blocoAberto ? `<div class="blk-ed">${editorDoBloco(b, i)}</div>` : `<div class="blk-resumo">${resumoDoBloco(b)}</div>`}
+  </div>`).join('');
+  const travado = !libera('fluxoLongo') && blocos.length >= 2;
+  $('btNovoBloco').disabled = travado || blocos.length >= 20;
+  $('btNovoBloco').textContent = travado ? '🔒 Mais de 2 blocos no plano Pro' : '+ Adicionar bloco';
+  $('fluxoResumo').textContent = blocos.length + (blocos.length === 1 ? ' bloco' : ' blocos');
+  avisarFluxo(); numerarEtapas();
+}
+function abrirBloco(i) { blocoAberto = blocoAberto === i ? -1 : i; desenharBlocos(); }
+function novoBloco() { blocos.push(blocoVazio()); blocoAberto = blocos.length - 1; desenharBlocos(); $('listaBlocos').lastElementChild.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+function tipoDoBloco(i, tipo) { blocos[i].coletar = tipo; if (tipo) blocos[i].botoes = []; desenharBlocos(); }
+function novoBotao(i) { blocos[i].botoes.push({ titulo: '', tipo: 'bloco', bloco: '', url: '', depois: '' }); desenharBlocos(); }
+function tirarBotao(i, j) { blocos[i].botoes.splice(j, 1); desenharBlocos(); }
+function tipoDoBotao(i, j, tipo) { blocos[i].botoes[j].tipo = tipo; desenharBlocos(); }
+function ligarLembrete(i, ligado) { blocos[i].lembrete = ligado ? { horas: 2, texto: blocos[i].lembrete.texto || 'Ainda tá aí? Toca numa opção que eu te mando 👇' } : { horas: 0, texto: '' }; desenharBlocos(); }
+function moverBloco(i, d) { const [b] = blocos.splice(i, 1); blocos.splice(i + d, 0, b); blocoAberto = i + d; desenharBlocos(); }
+function excluirBloco(i) {
+  if (!confirm('Excluir o bloco ' + (i + 1) + '?')) return;
+  const id = blocos[i].id;
+  blocos.splice(i, 1);
+  blocos.forEach((b) => { if (b.seguir === id) b.seguir = ''; b.botoes.forEach((x) => { if (x.bloco === id) x.bloco = ''; if (x.depois === id) x.depois = ''; }); });
+  blocoAberto = -1; desenharBlocos();
+}
+// Digitação e escolhas dentro do bloco aberto
+$('listaBlocos').addEventListener('input', (ev) => {
+  const el = ev.target, card = el.closest('.blk'); if (!card) return;
+  const b = blocos[Number(card.dataset.i)];
+  if (el.dataset.bt !== undefined) b.botoes[Number(el.dataset.bt)][el.dataset.campo] = el.value;
+  else if (el.dataset.lem) b.lembrete[el.dataset.lem] = el.dataset.lem === 'horas' ? Number(el.value) : el.value;
+  else if (el.dataset.campo) b[el.dataset.campo] = el.value;
+  if (el.tagName === 'SELECT') desenharBlocos(); else { if (el.dataset.campo === 'nome') card.querySelector('.blk-topo b').textContent = nomeDoBloco(b, Number(card.dataset.i)); numerarEtapas(); }
+});
+// No comentário, a Meta só deixa UMA mensagem até a pessoa responder
+function avisarFluxo() {
+  const b1 = blocos[0], g = $('edGatilho').value;
+  const precisa = g === 'comentario' && blocos.length > 1 && b1 && !b1.coletar && !b1.botoes.some((x) => x.tipo !== 'link');
+  $('avisoFluxo').classList.toggle('oculto', !precisa);
+  $('avisoFluxo').innerHTML = 'No comentário, a Meta só deixa mandar <b>1 mensagem</b> até a pessoa responder. Coloque no bloco 1 um botão <b>"Ir para outro bloco"</b> (ex.: "Quero meu presente") para a conversa continuar.';
+}
+// Modelo pronto: presente → pergunta → grupo VIP
+function usarModelo() {
+  if (blocos.some((b) => b.texto.trim()) && !confirm('Trocar os blocos atuais pelo modelo "Presente → pergunta → grupo VIP"?')) return;
+  const [b1, b2, b3, b4, b5] = ['Abertura', 'Pergunta', 'Já vende', 'Começando', 'Grupo VIP'].map((n) => blocoVazio(n));
+  b1.texto = 'Oi {nome}! Separei seu presente 🎁 Toca no botão que eu te mando 👇';
+  b1.botoes = [{ titulo: 'Quero meu presente', tipo: 'bloco', bloco: b2.id, url: '', depois: '' }];
+  b2.texto = 'Antes, me conta rapidinho: você já vende no digital?';
+  b2.botoes = [{ titulo: 'Já vendo', tipo: 'bloco', bloco: b3.id, url: '', depois: '' }, { titulo: 'Estou começando', tipo: 'bloco', bloco: b4.id, url: '', depois: '' }];
+  b3.texto = 'Perfeito! Seu presente está aqui 👇';
+  b3.botoes = [{ titulo: 'Pegar presente', tipo: 'link', url: '', bloco: '', depois: b5.id }];
+  b4.texto = 'Massa! Separei um material para quem está começando 👇';
+  b4.botoes = [{ titulo: 'Pegar presente', tipo: 'link', url: '', bloco: '', depois: b5.id }];
+  b5.texto = 'Quer receber as próximas dicas antes de todo mundo? Entra no grupo VIP 💚';
+  b5.botoes = [{ titulo: 'Entrar no grupo', tipo: 'link', url: '', bloco: '', depois: '' }];
+  if (libera('etiquetas')) { b3.tag = 'ja-vende'; b4.tag = 'iniciante'; }
+  if (libera('lembretes')) [b3, b4].forEach((b) => (b.lembrete = { horas: 2, texto: 'Seu presente continua aqui 👇' }));
+  blocos = libera('fluxoLongo') ? [b1, b2, b3, b4, b5] : [b1, { ...b5, nome: 'Presente', texto: 'Aqui está o seu presente 👇', botoes: [{ titulo: 'Pegar presente', tipo: 'link', url: '', bloco: '', depois: '' }] }];
+  if (!libera('fluxoLongo')) b1.botoes[0].bloco = blocos[1].id;
+  blocoAberto = -1; desenharBlocos();
+  toast('Modelo aplicado: troque os textos e coloque os links');
+}
+function conferirFluxo() {
+  for (const [i, b] of blocos.entries()) {
+    const n = 'Bloco ' + (i + 1);
+    if (!b.coletar && !b.texto.trim()) return n + ': escreva a mensagem';
+    for (const x of b.botoes) {
+      if (!x.titulo.trim()) return n + ': coloque o texto de todos os botões';
+      if (x.tipo === 'link' && !/^https?:\/\//.test(x.url.trim())) return n + ': o link do botão "' + x.titulo + '" precisa começar com https://';
+      if (x.tipo !== 'link' && !numeroDoBloco(x.bloco)) return n + ': escolha para qual bloco o botão "' + x.titulo + '" leva';
+    }
+  }
+  if (!$('avisoFluxo').classList.contains('oculto')) return 'No comentário, o bloco 1 precisa de um botão "Ir para outro bloco"';
+  return '';
 }
 // ---- Posts: todos, até 3 escolhidos ou o próximo ----
 function modoPost(m) {
@@ -720,15 +870,14 @@ async function salvarAuto() {
     palavras: [...palavrasSel, ...$('edPalavras').value.split(',').map((x) => x.trim()).filter(Boolean)], qualquer: $('edQualquer').checked, exata: $('edExata').checked, mencao: $('edMencao').checked,
     postId: postModo === 'proximo' ? '__proximo__' : '', postIds: postModo === 'escolher' ? postsSel.map((x) => x.id) : [], postLegendas: postModo === 'escolher' ? postsSel.map((x) => x.legenda) : [],
     respostasPublicas: lerPublicas(),
-    coletar: $('edColetar').value, perguntaColeta: $('edPergunta').value, mensagem: $('edMsg').value,
+    blocos: $('edGatilho').value === 'mencao' ? [] : blocos.map((b) => ({ ...b, texto: b.texto.trim(), botoes: b.botoes.map((x) => ({ ...x, titulo: x.titulo.trim(), url: x.url.trim() })) })),
     soSeguidores: $('edSeguidores').checked, mensagemSeguir: $('edMsgSeguir').value, botaoSeguir: $('edBtSeguir').value,
-    botaoTexto: $('edBt').value, botaoLink: $('edLink').value.trim(), tag: $('edTag').value, ativa: $('edAtiva').checked, canal: $('edCanal').value,
+    tag: $('edTag').value, ativa: $('edAtiva').checked, canal: $('edCanal').value,
   };
   if (!corpo.qualquer && !corpo.palavras.length && !(corpo.gatilho === 'story' && corpo.mencao)) return toast('Coloque pelo menos uma palavra-chave');
   if (corpo.gatilho === 'comentario' && postModo === 'escolher' && !postsSel.length) return toast('Escolha pelo menos 1 post, ou use "Todos os posts"');
   if (corpo.gatilho === 'mencao') { if (!corpo.respostasPublicas.length) return toast('Escreva pelo menos uma resposta pública'); }
-  else if (!corpo.mensagem.trim()) return toast('Escreva a mensagem do direct');
-  if (corpo.botaoLink && !/^https?:\/\//.test(corpo.botaoLink)) return toast('O link precisa começar com https://');
+  else { const erro = conferirFluxo(); if (erro) { toast(erro); return; } }
   await api('/api/automacoes', { method: 'POST', body: corpo });
   fecharEditor(); toast('Automação salva'); carregar();
 }
@@ -833,7 +982,7 @@ async function testarIntegracao() {
 }
 
 // ---- Planos: cadeados ----
-const PLANO_DO_RECURSO = { coleta: 'Pro', story: 'Pro', mencao: 'Pro', lives: 'Pro', etiquetas: 'Pro', planilha: 'Pro', metricas: 'Pro', seguidores: 'Pro', proximoPost: 'Pro', perfilDirect: 'Pro', linksCodigo: 'Pro', whatsapp: 'Business', disparo: 'Business', integracoes: 'Business' };
+const PLANO_DO_RECURSO = { fluxoLongo: 'Pro', lembretes: 'Pro', coleta: 'Pro', story: 'Pro', mencao: 'Pro', lives: 'Pro', etiquetas: 'Pro', planilha: 'Pro', metricas: 'Pro', seguidores: 'Pro', proximoPost: 'Pro', perfilDirect: 'Pro', linksCodigo: 'Pro', whatsapp: 'Business', disparo: 'Business', integracoes: 'Business' };
 const NOME_PLANO = { gratis: 'Plano Grátis', pro: 'Plano Pro', business: 'Plano Business' };
 const libera = (r) => !E || !E.recursos || E.recursos[r] !== false;
 function travarOpcao(el, recurso, textoOriginal) {
@@ -863,8 +1012,6 @@ function aplicarPlano() {
   travarOpcao(document.querySelector('#edGatilho option[value="mencao"]'), 'mencao', 'Alguém me mencionar em post ou comentário de outra pessoa');
   travarOpcao(document.querySelector('#edCanal option[value="whatsapp"]'), 'whatsapp', 'WhatsApp');
   travarOpcao(document.querySelector('#edCanal option[value="todos"]'), 'whatsapp', 'Os dois');
-  travarOpcao(document.querySelector('#edColetar option[value="email"]'), 'coleta', 'Sim, pedir e-mail');
-  travarOpcao(document.querySelector('#edColetar option[value="whatsapp"]'), 'coleta', 'Sim, pedir WhatsApp');
   travarOpcao($('edSeguidores'), 'seguidores');
   $('edSeguidores').parentNode.lastChild.textContent = ' Só entregar para quem me segue' + (libera('seguidores') ? '' : '  🔒 Pro');
   travarOpcao($('edTag'), 'etiquetas');
