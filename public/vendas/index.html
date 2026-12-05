@@ -24,6 +24,7 @@
 :root{--g:#0E100D;--v:#9DFF3A;--ve:#2F6B00;--p:#F2F5EE;--b:#fff;--linha:#D8DED1;--suave:#4A5245;--suave-e:#A3AB9C;--t:"Archivo",system-ui,sans-serif;--c:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+[id]{scroll-margin-top:72px} /* o menu fixo não cobre o título ao clicar nos links */
 body{margin:0;background:var(--p);color:var(--g);font:400 17px/1.55 var(--c);-webkit-font-smoothing:antialiased}
 img,svg{display:block;max-width:100%}
 a{color:inherit}
@@ -177,6 +178,7 @@ p{margin:0}
 .planos{display:grid;gap:14px;max-width:1040px;margin:0 auto}
 .plano{background:var(--p);border:1.5px solid var(--g);border-radius:24px;padding:28px 24px;display:flex;flex-direction:column}
 .plano.destaque{background:var(--g);color:var(--p);border-color:var(--g)}
+.plano:not(.destaque) .selo-plano{background:var(--g);color:var(--v)}
 .selo-plano{align-self:flex-start;font:600 12px var(--c);text-transform:uppercase;letter-spacing:.12em;background:var(--v);color:var(--g);padding:5px 10px;border-radius:8px;margin-bottom:14px}
 .plano h3{font-size:28px}
 .plano .para{color:var(--suave);margin:6px 0 18px;font-size:15px}
@@ -271,8 +273,8 @@ p{margin:0}
 <header class="menu">
   <div class="wrap">
     <a class="marca" href="#" aria-label="Direct Lucrativo, um produto NDL"><img src="/marca/logo-linha-claro.svg" alt="Direct Lucrativo" width="152" height="28"><span class="selo">NDL</span></a>
-    <nav aria-label="Seções"><a href="#como-funciona">Como funciona</a><a href="#o-que-faz">O que faz</a><a href="#antes-e-depois">Antes e depois</a><a href="#perguntas">Perguntas</a></nav>
-    <a class="bt bt-g" href="#oferta">Quero acesso</a>
+    <nav aria-label="Seções"><a href="#como-funciona">Como funciona</a><a href="#o-que-faz">O que faz</a><a href="#antes-e-depois">Antes e depois</a><a href="#planos">Planos</a><a href="#perguntas">Perguntas</a></nav>
+    <a class="bt bt-g" href="#planos">Quero acesso</a>
   </div>
 </header>
 
@@ -444,33 +446,34 @@ p{margin:0}
 </section>
 
 <!-- 7. OFERTA -->
-<section class="verde oferta" id="oferta">
+<section class="verde oferta" id="planos"><span id="oferta"></span>
   <div class="wrap">
     <h2 class="titulo-sec centro">Comece a responder todo mundo hoje</h2>
-    <p class="sub-sec centro">Comece grátis. Mude de plano quando o seu direct crescer.</p>
+    <p class="sub-sec centro">Teste grátis por 30 dias. Mude de plano quando o seu direct crescer.</p>
     <div class="planos">
       <div class="plano">
-        <h3>Grátis</h3>
-        <p class="para">Para testar com uma palavra e um post.</p>
-        <p class="preco">R$ 0</p>
-        <p class="cond">para sempre</p>
+        <span class="selo-plano">30 dias grátis</span>
+        <h3>Essencial</h3>
+        <p class="para">Para começar a responder todo mundo.</p>
+        <p class="preco">R$ 37<small>/mês</small></p>
+        <p class="cond">depois dos 30 dias grátis</p>
         <a class="bt bt-cg" href="#">Começar grátis</a>
-        <ul><li>Até 25 contatos ativos por mês</li><li>Comentário vira direct com link</li><li>Palavra-chave no direct</li><li>Resposta pública no comentário</li></ul>
+        <ul><li>Comentário vira direct com link</li><li>Palavra-chave no direct</li><li>Resposta pública no comentário</li></ul>
       </div>
       <div class="plano destaque">
         <span class="selo-plano">Recomendado</span>
         <h3>Pro</h3>
         <p class="para">Para vender todo dia pelo direct.</p>
-        <p class="preco">R$ 39<small>/mês</small></p>
-        <p class="cond">ou R$ 29/mês no plano anual</p>
-        <a class="bt bt-v" href="#">Testar 14 dias grátis</a>
-        <ul><li>Até 2.500 contatos ativos por mês</li><li>Tudo do Grátis, mais:</li><li>Coleta de e-mail ou WhatsApp</li><li>Story, menções e Lives</li><li>Etiquetas e planilha</li><li>Métricas de clique</li></ul>
+        <p class="preco">R$ 67<small>/mês</small></p>
+        <p class="cond">cobrado todo mês</p>
+        <a class="bt bt-v" href="#">Assinar Pro</a>
+        <ul><li>Até 2.500 contatos ativos por mês</li><li>Tudo do Essencial, mais:</li><li>Coleta de e-mail ou WhatsApp</li><li>Story, menções e Lives</li><li>Etiquetas e planilha</li><li>Métricas de clique</li></ul>
       </div>
       <div class="plano">
         <h3>Business</h3>
         <p class="para">Para quem já tem muito movimento.</p>
-        <p class="preco">R$ 69<small>/mês</small></p>
-        <p class="cond">a partir de</p>
+        <p class="preco">R$ 97<small>/mês</small></p>
+        <p class="cond">cobrado todo mês</p>
         <a class="bt bt-g" href="#">Assinar Business</a>
         <ul><li>Mais contatos ativos</li><li>Tudo do Pro, mais:</li><li>WhatsApp</li><li>Mensagem em massa</li><li>Integrações (Make, Zapier, n8n)</li></ul>
       </div>
