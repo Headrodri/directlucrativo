@@ -21,6 +21,9 @@ Automação do Instagram para a sua conta, sem mensalidade de ferramenta. Você 
 | **Disparo em massa** | Manda uma mensagem para quem falou com você nas últimas 24h, com filtro por etiqueta. |
 | **Boas-vindas** | Resposta automática na primeira mensagem de alguém. |
 | **Histórico e testador** | Mostra o que foi disparado e os erros, e testa se uma palavra-chave funciona antes de postar. |
+| **Contas de clientes** | Cada pessoa cria a conta em `/entrar` (e-mail e senha) e tem os próprios dados, Instagram e WhatsApp, separados dos outros. Os avisos da Meta vão para o dono da conta. |
+| **Planos** | Grátis (Essencial): comentário → direct, palavra no direct, resposta pública, botão com link, boas-vindas. Pro: + coleta, Story, menções, Lives, etiquetas, planilha, métricas, só seguidores, próximo post, perguntas/menu do direct, links com código. Business: + WhatsApp, mensagem em massa, integrações. O que o plano não libera aparece com cadeado no painel e é recusado pelo servidor. |
+| **Administrador** | A conta que já existia vira a do administrador (tudo liberado). Em Ajustes → Clientes, ele vê os clientes e troca o plano de cada um. Em Ajustes → Minha conta, cria o próprio e-mail e senha (depois disso, a PAINEL_SENHA deixa de valer para entrar). |
 | **WhatsApp** | Segundo canal, pela Cloud API oficial da Meta. As automações de mensagem escolhem o canal (direct, WhatsApp ou os dois); contatos, etiquetas, cliques, mensagem em massa e integrações valem para os dois. Conecte em Ajustes → WhatsApp. |
 | **Métricas de clique** | O link do botão passa pelo servidor (`/l/código`) e o painel mostra, em cada automação, quantas pessoas clicaram e a taxa de clique. |
 | **Próximo post** | No editor de comentário, o botão "Próximo post" faz a automação valer só para o primeiro post publicado depois de salva. |
@@ -55,7 +58,7 @@ Ou seja: mesmo sendo só para a sua conta, há uma etapa de aprovação. Ela cos
 2. Crie uma conta em **railway.com**, clique em **New Project → Deploy from GitHub repo** e escolha `directlucrativo`.
 3. No serviço criado, vá em **Variables** e cadastre:
    - `VERIFY_TOKEN`: uma frase que você inventa (ex: `rodrigo-automacao-2026`)
-   - `PAINEL_SENHA`: a senha do seu painel
+   - `PAINEL_SENHA`: a senha do administrador até ele criar e-mail e senha próprios em Ajustes → Minha conta
    - `APP_SECRET`, `META_APP_ID` e `META_CONFIG_ID`: você pega no Passo 2 (pode deixar para depois)
    - `DATA_DIR`: `/data`
 4. Clique com o botão direito no serviço → **Attach Volume** → caminho `/data`. **Não pule isso:** é onde ficam seus contatos e automações. Sem o volume, tudo some a cada atualização.

@@ -10,6 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const zlib = require('zlib');
+const { AsyncLocalStorage } = require('async_hooks');
 
 // ---------- Configuração (variáveis de ambiente) ----------
 carregarEnv(path.join(__dirname, '.env'));
@@ -67,44 +68,105 @@ const DB_PADRAO = {
   // Canais além do Instagram (a conta do Instagram continua em "conta")
   canais: { whatsapp: { phoneNumberId: '', wabaId: '', token: '', numero: '', nomeVerificado: '', conectadoEm: 0 } },
 };
-let db = lerDb();
-let timerSalvar = null;
+// Cada cliente tem o próprio espaço de dados (DATA_DIR/contas/<id>.json).
+// "db" aponta sempre para o espaço do cliente que está sendo atendido agora (pedido do painel ou aviso da Meta).
+const ARQ_USUARIOS = path.join(CFG.pastaDados, 'usuarios.json');
+const PASTA_CONTAS = path.join(CFG.pastaDados, 'contas');
+const ADMIN = 'u_admin';
+const contexto = new AsyncLocalStorage();
+const espacos = new Map(); // id do cliente -> dados
+const timersSalvar = new Map();
+let timerUsuarios = null;
 
-function lerDb() {
-  fs.mkdirSync(CFG.pastaDados, { recursive: true });
-  if (!fs.existsSync(ARQ_DB)) return structuredClone(DB_PADRAO);
-  try {
-    const dados = JSON.parse(fs.readFileSync(ARQ_DB, 'utf8'));
-    return { ...structuredClone(DB_PADRAO), ...dados, conta: { ...DB_PADRAO.conta, ...dados.conta }, canais: { whatsapp: { ...DB_PADRAO.canais.whatsapp, ...dados.canais?.whatsapp } } };
-  } catch (e) {
-    console.error('db.json corrompido, guardando cópia e começando do zero:', e.message);
-    fs.copyFileSync(ARQ_DB, ARQ_DB + '.corrompido-' + Date.now());
-    return structuredClone(DB_PADRAO);
+function normalizarEspaco(dados) {
+  return { ...structuredClone(DB_PADRAO), ...dados, conta: { ...DB_PADRAO.conta, ...dados.conta }, canais: { whatsapp: { ...DB_PADRAO.canais.whatsapp, ...dados.canais?.whatsapp } } };
+}
+const arquivoConta = (uid) => path.join(PASTA_CONTAS, uid + '.json');
+function lerJson(arquivo, padrao) {
+  if (!fs.existsSync(arquivo)) return padrao;
+  try { return JSON.parse(fs.readFileSync(arquivo, 'utf8')); }
+  catch (e) {
+    console.error(arquivo, 'corrompido, guardando cópia e começando do zero:', e.message);
+    fs.copyFileSync(arquivo, arquivo + '.corrompido-' + Date.now());
+    return padrao;
   }
 }
-function salvarAgora() {
-  clearTimeout(timerSalvar);
-  const tmp = ARQ_DB + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(db, null, 2));
-  fs.renameSync(tmp, ARQ_DB);
+function espaco(uid) {
+  if (!espacos.has(uid)) espacos.set(uid, normalizarEspaco(lerJson(arquivoConta(uid), {})));
+  return espacos.get(uid);
 }
-// Cópia de segurança: 1 por dia, guarda as últimas 7 em DATA_DIR/backups
+const uidAtual = () => contexto.getStore() || ADMIN;
+const comConta = (uid, fn) => contexto.run(uid, fn);
+
+// Usuários, sessões e o índice que diz de quem é cada conta do Instagram / número do WhatsApp
+function carregarUsuarios() {
+  fs.mkdirSync(PASTA_CONTAS, { recursive: true });
+  let u = lerJson(ARQ_USUARIOS, null);
+  if (!u) {
+    // Primeira vez com contas: os dados de antes (uma conta só) viram a conta do administrador
+    u = { usuarios: {}, sessoes: {}, indice: { ig: {}, wa: {} } };
+    u.usuarios[ADMIN] = { id: ADMIN, nome: 'Administrador', email: (process.env.ADMIN_EMAIL || '').toLowerCase(), senha: '', plano: 'business', admin: true, criadoEm: Date.now() };
+    if (fs.existsSync(ARQ_DB) && !fs.existsSync(arquivoConta(ADMIN))) fs.copyFileSync(ARQ_DB, arquivoConta(ADMIN));
+    const antigo = normalizarEspaco(lerJson(arquivoConta(ADMIN), {}));
+    if (antigo.conta.id) u.indice.ig[antigo.conta.id] = ADMIN;
+    if (antigo.canais.whatsapp.phoneNumberId) u.indice.wa[antigo.canais.whatsapp.phoneNumberId] = ADMIN;
+    fs.writeFileSync(ARQ_USUARIOS, JSON.stringify(u, null, 2));
+  }
+  u.usuarios ||= {}; u.sessoes ||= {}; u.indice ||= { ig: {}, wa: {} };
+  return u;
+}
+let usuarios = carregarUsuarios();
+
+// "db" continua funcionando em todo o código, mas agora aponta para o espaço do cliente atual
+const db = new Proxy({}, {
+  get: (_, k) => espaco(uidAtual())[k],
+  set: (_, k, v) => { espaco(uidAtual())[k] = v; return true; },
+  has: (_, k) => k in espaco(uidAtual()),
+  ownKeys: () => Reflect.ownKeys(espaco(uidAtual())),
+  getOwnPropertyDescriptor: (_, k) => ({ ...Object.getOwnPropertyDescriptor(espaco(uidAtual()), k), configurable: true }),
+});
+
+function gravar(arquivo, dados) {
+  const tmp = arquivo + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(dados, null, 2));
+  fs.renameSync(tmp, arquivo);
+}
+function salvarConta(uid) {
+  clearTimeout(timersSalvar.get(uid));
+  timersSalvar.delete(uid);
+  if (espacos.has(uid)) gravar(arquivoConta(uid), espacos.get(uid));
+}
+function salvarUsuarios() {
+  clearTimeout(timerUsuarios);
+  timerUsuarios = setTimeout(() => { try { gravar(ARQ_USUARIOS, usuarios); } catch (e) { console.error('Não consegui salvar os usuários:', e.message); } }, 200);
+}
+function salvarAgora() {
+  for (const uid of espacos.keys()) salvarConta(uid);
+  clearTimeout(timerUsuarios);
+  gravar(ARQ_USUARIOS, usuarios);
+}
+// Cópia de segurança: 1 por dia (usuários + todas as contas), guarda as últimas 7 em DATA_DIR/backups
 function fazerBackup() {
   try {
     const pasta = path.join(CFG.pastaDados, 'backups');
-    fs.mkdirSync(pasta, { recursive: true });
-    const nome = 'db-' + new Date().toISOString().slice(0, 10) + '.json';
-    if (!fs.existsSync(path.join(pasta, nome))) fs.writeFileSync(path.join(pasta, nome), JSON.stringify(db));
-    const antigos = fs.readdirSync(pasta).filter((f) => /^db-\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort().slice(0, -7);
-    for (const f of antigos) fs.unlinkSync(path.join(pasta, f));
+    const dia = new Date().toISOString().slice(0, 10);
+    const destino = path.join(pasta, dia);
+    if (!fs.existsSync(destino)) {
+      fs.mkdirSync(path.join(destino, 'contas'), { recursive: true });
+      fs.writeFileSync(path.join(destino, 'usuarios.json'), JSON.stringify(usuarios));
+      for (const uid of Object.keys(usuarios.usuarios)) fs.writeFileSync(path.join(destino, 'contas', uid + '.json'), JSON.stringify(espaco(uid)));
+    }
+    const antigos = fs.readdirSync(pasta).filter((f) => /^(db-)?\d{4}-\d{2}-\d{2}(\.json)?$/.test(f)).sort((x, y) => x.replace('db-', '').localeCompare(y.replace('db-', ''))).slice(0, -7);
+    for (const f of antigos) fs.rmSync(path.join(pasta, f), { recursive: true, force: true });
   } catch (e) { console.error('Backup falhou:', e.message); }
 }
 function salvar() {
-  clearTimeout(timerSalvar);
-  timerSalvar = setTimeout(() => {
-    try { salvarAgora(); }
+  const uid = uidAtual();
+  clearTimeout(timersSalvar.get(uid));
+  timersSalvar.set(uid, setTimeout(() => {
+    try { salvarConta(uid); }
     catch (e) { console.error('Não consegui salvar os dados (vou tentar de novo na próxima mudança):', e.message); }
-  }, 300);
+  }, 300));
 }
 function token() { return db.conta.token || CFG.tokenInicial; }
 
@@ -144,7 +206,7 @@ function contatoPublico(c) {
 }
 function emitirEvento(evento, contato, extras = {}) {
   const destino = db.integracao?.url;
-  if (!destino) return;
+  if (!destino || !pode('integracoes')) return;
   const corpo = JSON.stringify({ evento, em: new Date().toISOString(), conta: db.conta.username, contato: contatoPublico(contato), ...extras });
   const headers = { 'Content-Type': 'application/json', 'User-Agent': 'DirectLucrativo/1.0' };
   if (db.integracao.segredo) headers['X-Direct-Lucrativo-Assinatura'] = 'sha256=' + crypto.createHmac('sha256', db.integracao.segredo).update(corpo).digest('hex');
@@ -157,6 +219,35 @@ function emitirEvento(evento, contato, extras = {}) {
       return false;
     })
     .finally(() => clearTimeout(tempo));
+}
+
+// ---------- Planos: Grátis (Essencial) < Pro < Business. O administrador tem tudo. ----------
+const ORDEM_PLANOS = { gratis: 0, pro: 1, business: 2 };
+const NOME_PLANO = { gratis: 'Grátis', pro: 'Pro', business: 'Business' };
+function planoAtual() {
+  const u = usuarios.usuarios[uidAtual()];
+  return !u ? 'gratis' : u.admin ? 'business' : ORDEM_PLANOS[u.plano] !== undefined ? u.plano : 'gratis';
+}
+const temPlano = (minimo) => ORDEM_PLANOS[planoAtual()] >= ORDEM_PLANOS[minimo];
+// O que cada função exige
+const RECURSOS = {
+  coleta: 'pro', story: 'pro', mencao: 'pro', lives: 'pro', etiquetas: 'pro', planilha: 'pro', metricas: 'pro',
+  seguidores: 'pro', proximoPost: 'pro', perfilDirect: 'pro', linksCodigo: 'pro',
+  whatsapp: 'business', disparo: 'business', integracoes: 'business',
+};
+const pode = (recurso) => temPlano(RECURSOS[recurso] || 'gratis');
+const recursosLiberados = () => Object.fromEntries(Object.keys(RECURSOS).map((r) => [r, pode(r)]));
+const avisoPlano = (recurso) => `Disponível no plano ${NOME_PLANO[RECURSOS[recurso]]}. Veja os planos em /vendas#planos.`;
+// O que a automação usa e o plano não libera (vazio = pode salvar)
+function bloqueioDaAutomacao(a) {
+  if (a.gatilho === 'story' && !pode('story')) return avisoPlano('story');
+  if (a.gatilho === 'mencao' && !pode('mencao')) return avisoPlano('mencao');
+  if (a.gatilho === 'dm' && a.canal !== 'instagram' && !pode('whatsapp')) return avisoPlano('whatsapp');
+  if (a.coletar && !pode('coleta')) return avisoPlano('coleta');
+  if (a.tag && !pode('etiquetas')) return avisoPlano('etiquetas');
+  if (a.soSeguidores && !pode('seguidores')) return avisoPlano('seguidores');
+  if (a.postId === '__proximo__' && !pode('proximoPost')) return avisoPlano('proximoPost');
+  return '';
 }
 
 function upsertContato(id, extras = {}) {
@@ -176,8 +267,8 @@ function adicionarTag(c, tag) {
 
 // ---------- Métricas de clique: o link do botão passa pelo servidor ----------
 function linkRastreado(url, automacaoId, contatoId) {
-  if (!url || !CFG.urlPublica) return url;
-  const codigo = crypto.randomBytes(6).toString('base64url');
+  if (!url || !CFG.urlPublica || !pode('metricas')) return url;
+  const codigo = uidAtual().slice(2) + '.' + crypto.randomBytes(6).toString('base64url');
   db.links[codigo] = { a: automacaoId || '', c: contatoId || '', u: url, em: Date.now(), cliques: 0 };
   const codigos = Object.keys(db.links);
   if (codigos.length > 20000) for (const k of codigos.slice(0, codigos.length - 20000)) delete db.links[k];
@@ -307,7 +398,7 @@ async function pedirParaSeguir(auto, contato, destino, primeiraVez) {
 
 // Começa uma automação: se ela é "só para seguidores", confere antes de entregar
 async function iniciarAutomacao(auto, contato, destino) {
-  if (!auto.soSeguidores) return dispararAutomacao(auto, contato, destino);
+  if (!auto.soSeguidores || !pode('seguidores')) return dispararAutomacao(auto, contato, destino);
   if (destino.commentId) return pedirParaSeguir(auto, contato, destino, true); // no comentário ainda não dá para conferir
   let segue;
   try { segue = await segueAConta(contato); }
@@ -319,13 +410,13 @@ async function iniciarAutomacao(auto, contato, destino) {
 
 async function dispararAutomacao(auto, contato, destino) {
   if (contato.estado?.seguir) contato.estado = null;
-  if (auto.coletar && COLETA[auto.coletar] && !contato[auto.coletar]) {
+  if (auto.coletar && COLETA[auto.coletar] && !contato[auto.coletar] && pode('coleta')) {
     await enviar(destino, { texto: preencher(auto.perguntaColeta || (auto.coletar === 'email' ? 'Me passa seu melhor e-mail que eu já te mando 👇' : 'Me passa seu WhatsApp com DDD que eu já te mando 👇'), contato) });
     contato.estado = { coletar: auto.coletar, automacaoId: auto.id, tentativas: 0 };
   } else {
     await enviar(destino, { texto: preencher(auto.mensagem, contato), botaoTexto: auto.botaoTexto, botaoLink: linkRastreado(auto.botaoLink, auto.id, contato.id) });
   }
-  adicionarTag(contato, auto.tag);
+  if (pode('etiquetas')) adicionarTag(contato, auto.tag);
   auto.disparos = (auto.disparos || 0) + 1;
   salvar();
   emitirEvento('automacao.disparo', contato, { automacao: { id: auto.id, nome: auto.nome } });
@@ -335,6 +426,7 @@ async function dispararAutomacao(auto, contato, destino) {
 const POST_PROXIMO = '__proximo__';
 const dataDoPost = new Map();
 async function automacaoDoProximoPost(mediaId, texto) {
+  if (!pode('proximoPost')) return null;
   const candidatas = db.automacoes.filter((a) => a.ativa && a.gatilho === 'comentario' && a.postId === POST_PROXIMO && bateGatilho(a, texto));
   if (!candidatas.length || !mediaId) return null;
   let info = dataDoPost.get(mediaId);
@@ -397,7 +489,7 @@ async function aoReceberMensagem(ev) {
   }
 
   // Chegou por um link ig.me com código (ex.: ig.me/m/conta?ref=bio): etiqueta com o código
-  const ref = ev.referral?.ref || ev.message?.referral?.ref || ev.postback?.referral?.ref;
+  const ref = pode('linksCodigo') && (ev.referral?.ref || ev.message?.referral?.ref || ev.postback?.referral?.ref);
   if (ref) {
     const { contato: c } = upsertContato(remetente);
     const etiqueta = String(ref).toLowerCase().replace(/[^a-z0-9_=-]+/g, '-').slice(0, 40);
@@ -471,7 +563,7 @@ async function aoReceberMensagem(ev) {
   const ehMencao = anexos.some((a) => a.type === 'story_mention');
   const ehRespostaStory = !!ev.message?.reply_to?.story;
   if (ehMencao || ehRespostaStory) {
-    const auto = db.automacoes.find((a) => a.ativa && a.gatilho === 'story' && (ehMencao ? a.qualquer || a.mencao : bateGatilho(a, texto)));
+    const auto = pode('story') && db.automacoes.find((a) => a.ativa && a.gatilho === 'story' && (ehMencao ? a.qualquer || a.mencao : bateGatilho(a, texto)));
     if (auto) {
       registrar(ehMencao ? 'menção no story' : 'resposta ao story', contato.username, texto, auto.nome);
       try { await iniciarAutomacao(auto, contato, destino); } catch (e) { registrar('erro', contato.username, e.message, auto.nome); }
@@ -527,7 +619,7 @@ async function aoMencionar(valor) {
   db.comentariosProcessados.length = Math.min(db.comentariosProcessados.length, 2000);
   salvar();
 
-  const autos = db.automacoes.filter((a) => a.ativa && a.gatilho === 'mencao');
+  const autos = pode('mencao') ? db.automacoes.filter((a) => a.ativa && a.gatilho === 'mencao') : [];
   if (!autos.length) return;
 
   let texto = '';
@@ -610,6 +702,14 @@ async function verificarToken() {
 }
 
 // Avisos que a conta assina. "mentions" só existe no login unificado (no antigo vem junto com "comments").
+// Guarda de quem é cada conta (para os avisos da Meta irem para o cliente certo)
+function registrarDono(tipo, id) {
+  if (!id) return;
+  const uid = uidAtual();
+  for (const [k, v] of Object.entries(usuarios.indice[tipo])) if (v === uid && tipo === 'wa') delete usuarios.indice[tipo][k];
+  usuarios.indice[tipo][String(id)] = uid;
+  salvarUsuarios();
+}
 const CAMPOS_WEBHOOK = 'comments,live_comments,mentions,messages,messaging_postbacks,messaging_referral';
 const CAMPOS_WEBHOOK_IG = 'comments,live_comments,messages,messaging_postbacks,messaging_referral';
 
@@ -620,6 +720,8 @@ async function conectarConta() {
     db.conta.id = eu.id;
     db.conta.userId = eu.user_id || eu.id;
     db.conta.username = eu.username;
+    registrarDono('ig', eu.id);
+    if (eu.user_id) registrarDono('ig', eu.user_id);
     await graph('POST', '/me/subscribed_apps', null, { subscribed_fields: CAMPOS_WEBHOOK_IG });
     if (!db.conta.tokenAtualizadoEm) db.conta.tokenAtualizadoEm = Date.now();
     salvar();
@@ -634,6 +736,7 @@ async function conectarConta() {
   db.conta.id = conta.id;
   db.conta.userId = conta.id;
   db.conta.username = conta.username;
+  registrarDono('ig', conta.id);
   await graph('POST', `/${conta.id}/subscribed_apps`, null, { subscribed_fields: CAMPOS_WEBHOOK });
   db.conta.tokenAtualizadoEm = Date.now();
   salvar();
@@ -649,6 +752,25 @@ function urlRetorno(req) {
 }
 const loginDisponivel = () => !!(CFG.metaAppId && CFG.configId && CFG.appSecret);
 
+// Clique num link rastreado (/l/código): conta e leva para o endereço de verdade
+function abrirLink(res, codigo) {
+  const L = db.links[codigo];
+  if (!L) return paginaAviso(res, 'Link não encontrado', 'Este link expirou ou não existe.', false);
+  const primeiro = !L.cliques;
+  L.cliques = (L.cliques || 0) + 1;
+  const auto = db.automacoes.find((a) => a.id === L.a);
+  const contato = db.contatos[L.c];
+  if (auto) { auto.cliques = (auto.cliques || 0) + 1; if (primeiro) auto.cliquesUnicos = (auto.cliquesUnicos || 0) + 1; }
+  if (contato) contato.ultimoClique = Date.now();
+  salvar();
+  let site = '';
+  try { site = new URL(L.u).hostname; } catch { /* endereço estranho: só leva */ }
+  registrar('clique', contato?.username || '', site, auto?.nome || (L.a === 'disparo' ? 'mensagem em massa' : ''));
+  emitirEvento('link.clique', contato, { link: L.u, automacao: auto ? { id: auto.id, nome: auto.nome } : null });
+  res.writeHead(302, { Location: L.u, 'Cache-Control': 'no-store' });
+  return res.end();
+}
+
 function paginaAviso(res, titulo, texto, ok) {
   res.writeHead(ok ? 200 : 400, { 'Content-Type': 'text/html; charset=utf-8' });
   const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -661,11 +783,54 @@ function paginaAviso(res, titulo, texto, ok) {
 }
 
 // ---------- Servidor HTTP ----------
-const sessao = () => crypto.createHmac('sha256', CFG.senhaPainel || 'sem-senha').update('painel').digest('hex');
-function logado(req) {
-  const cookie = (req.headers.cookie || '').split(';').map((s) => s.trim()).find((s) => s.startsWith('sessao='));
-  return CFG.senhaPainel && cookie && cookie.slice(7) === sessao();
+// Sessão antiga (uma senha só): continua valendo como administrador, para ninguém ser deslogado na troca
+const sessaoAntiga = () => crypto.createHmac('sha256', CFG.senhaPainel || 'sem-senha').update('painel').digest('hex');
+const DURACAO_SESSAO = 30 * 24 * 60 * 60 * 1000;
+function lerCookie(req, nome) {
+  const c = (req.headers.cookie || '').split(';').map((x) => x.trim()).find((x) => x.startsWith(nome + '='));
+  return c ? decodeURIComponent(c.slice(nome.length + 1)) : '';
 }
+// Devolve o id do cliente logado (ou vazio)
+function logado(req) {
+  const valor = lerCookie(req, 'sessao');
+  if (!valor) return '';
+  if (CFG.senhaPainel && valor === sessaoAntiga() && !usuarios.usuarios[ADMIN]?.senha) return ADMIN; // vale até o administrador criar a senha própria
+  const s = usuarios.sessoes[valor];
+  if (!s || s.ate < Date.now() || !usuarios.usuarios[s.uid]) return '';
+  return s.uid;
+}
+function abrirSessao(req, uid) {
+  const valor = crypto.randomBytes(32).toString('base64url');
+  const agora = Date.now();
+  for (const [k, v] of Object.entries(usuarios.sessoes)) if (v.ate < agora) delete usuarios.sessoes[k];
+  usuarios.sessoes[valor] = { uid, em: agora, ate: agora + DURACAO_SESSAO };
+  salvarUsuarios();
+  const seguro = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+  return `sessao=${valor}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${DURACAO_SESSAO / 1000}${seguro}`;
+}
+function fecharSessao(req) {
+  delete usuarios.sessoes[lerCookie(req, 'sessao')];
+  salvarUsuarios();
+}
+// Senhas guardadas só como "scrypt$sal$resumo" (nunca a senha em si)
+function resumoSenha(senha) {
+  const sal = crypto.randomBytes(16).toString('hex');
+  return `scrypt$${sal}$${crypto.scryptSync(senha, sal, 64).toString('hex')}`;
+}
+function senhaConfere(senha, guardada) {
+  const [tipo, sal, resumo] = String(guardada || '').split('$');
+  if (tipo !== 'scrypt' || !sal || !resumo) return false;
+  const tentativa = crypto.scryptSync(String(senha), sal, 64);
+  const certo = Buffer.from(resumo, 'hex');
+  return certo.length === tentativa.length && crypto.timingSafeEqual(certo, tentativa);
+}
+function iguais(a, b) {
+  const x = Buffer.from(String(a)), y = Buffer.from(String(b));
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+}
+const usuarioPorEmail = (email) => Object.values(usuarios.usuarios).find((u) => u.email && u.email === String(email || '').trim().toLowerCase());
+const usuarioPublico = (u) => (u ? { id: u.id, nome: u.nome, email: u.email, plano: u.plano, admin: !!u.admin, temSenha: !!u.senha } : null);
+const EMAIL_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 function json(res, status, dados, headers = {}) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', ...headers });
   res.end(JSON.stringify(dados));
@@ -689,6 +854,15 @@ function assinaturaValida(req, bruto) {
   });
 }
 let ultimoAvisoAssinatura = 0;
+// De quem é o aviso: pela conta do Instagram (entry.id) ou pelo número do WhatsApp
+function donoDoAviso(corpo, entrada) {
+  if (corpo.object === 'whatsapp_business_account') {
+    const numero = (entrada.changes || []).map((m) => m.value?.metadata?.phone_number_id).find(Boolean);
+    if (numero && usuarios.indice.wa[numero]) return usuarios.indice.wa[numero];
+  } else if (usuarios.indice.ig[String(entrada.id)]) return usuarios.indice.ig[String(entrada.id)];
+  // Enquanto só existe a conta do administrador, tudo vai para ela (como antes das contas de clientes)
+  return Object.keys(usuarios.usuarios).length === 1 ? ADMIN : '';
+}
 
 function limparAutomacao(a) {
   const lista = (v) => (Array.isArray(v) ? v : String(v || '').split(/[\n,]/)).map((s) => s.trim()).filter(Boolean);
@@ -771,14 +945,18 @@ async function rotas(req, res) {
     let corpo;
     try { corpo = JSON.parse(bruto.toString('utf8')); } catch { return; }
     for (const entrada of corpo.entry || []) {
-      for (const mudanca of entrada.changes || []) {
-        if (mudanca.field === 'comments' || mudanca.field === 'live_comments') await aoComentar(mudanca.value || {}).catch((e) => console.error(e));
-        if (mudanca.field === 'mentions') await aoMencionar(mudanca.value || {}).catch((e) => console.error(e));
-        if (mudanca.field === 'messages' && mudanca.value?.messaging_product === 'whatsapp') {
-          for (const ev of traduzirWhatsApp(mudanca.value)) await aoReceberMensagem(ev).catch((e) => console.error(e));
+      const uid = donoDoAviso(corpo, entrada);
+      if (!uid) { console.warn('Aviso de uma conta que não está no Direct Lucrativo:', entrada.id); continue; }
+      await comConta(uid, async () => {
+        for (const mudanca of entrada.changes || []) {
+          if (mudanca.field === 'comments' || (mudanca.field === 'live_comments' && pode('lives'))) await aoComentar(mudanca.value || {}).catch((e) => console.error(e));
+          if (mudanca.field === 'mentions') await aoMencionar(mudanca.value || {}).catch((e) => console.error(e));
+          if (mudanca.field === 'messages' && mudanca.value?.messaging_product === 'whatsapp' && pode('whatsapp')) {
+            for (const ev of traduzirWhatsApp(mudanca.value)) await aoReceberMensagem(ev).catch((e) => console.error(e));
+          }
         }
-      }
-      for (const ev of entrada.messaging || []) await aoReceberMensagem(ev).catch((e) => console.error(e));
+        for (const ev of entrada.messaging || []) await aoReceberMensagem(ev).catch((e) => console.error(e));
+      });
     }
     return;
   }
@@ -787,11 +965,12 @@ async function rotas(req, res) {
 
   // --- Login unificado: ida para a Meta (só para quem está logado no painel) ---
   if (p === '/conectar' && req.method === 'GET') {
-    if (!logado(req)) { res.writeHead(302, { Location: '/' }); return res.end(); }
+    const quem = logado(req);
+    if (!quem) { res.writeHead(302, { Location: '/entrar' }); return res.end(); }
     if (!loginDisponivel()) return paginaAviso(res, 'Falta configurar', 'Cadastre META_APP_ID, META_CONFIG_ID e APP_SECRET na Railway para usar este botão.', false);
     const estado = crypto.randomBytes(16).toString('hex');
-    for (const [k, v] of estadosLogin) if (v < Date.now()) estadosLogin.delete(k);
-    estadosLogin.set(estado, Date.now() + 15 * 60 * 1000);
+    for (const [k, v] of estadosLogin) if (v.ate < Date.now()) estadosLogin.delete(k);
+    estadosLogin.set(estado, { ate: Date.now() + 15 * 60 * 1000, uid: quem });
     const destino = new URL('https://www.facebook.com/' + CFG.versaoGraph + '/dialog/oauth');
     destino.searchParams.set('client_id', CFG.metaAppId);
     destino.searchParams.set('config_id', CFG.configId);
@@ -808,11 +987,11 @@ async function rotas(req, res) {
     const estado = url.searchParams.get('state') || '';
     const validade = estadosLogin.get(estado);
     estadosLogin.delete(estado);
-    if (!validade || validade < Date.now()) return paginaAviso(res, 'Conexão expirada', 'Volte ao painel e clique em "Conectar com Facebook / Instagram" de novo.', false);
+    if (!validade || validade.ate < Date.now()) return paginaAviso(res, 'Conexão expirada', 'Volte ao painel e clique em "Conectar com Facebook / Instagram" de novo.', false);
     if (url.searchParams.get('error')) return paginaAviso(res, 'Conexão cancelada', url.searchParams.get('error_description') || 'A conexão não foi concluída. Tente de novo pelo painel.', false);
     const codigo = url.searchParams.get('code');
     if (!codigo) return paginaAviso(res, 'Conexão não concluída', 'A Meta não devolveu o código de acesso. Tente de novo pelo painel.', false);
-    try {
+    return comConta(validade.uid, async () => { try {
       const r = await graph('GET', `${GRAPH_FB}/oauth/access_token`, null, {
         client_id: CFG.metaAppId, client_secret: CFG.appSecret, redirect_uri: urlRetorno(req), code: codigo, access_token: null,
       });
@@ -825,28 +1004,17 @@ async function rotas(req, res) {
     } catch (e) {
       registrar('erro', '', 'Conexão pelo login unificado: ' + e.message);
       return paginaAviso(res, 'Não deu certo', e.message, false);
-    }
+    } });
   }
 
   // --- Link rastreado: conta o clique e leva para o endereço de verdade ---
-  const curto = p.match(/^\/l\/([A-Za-z0-9_-]{6,16})$/);
+  const curto = p.match(/^\/l\/(?:([A-Za-z0-9_]{1,24})\.)?([A-Za-z0-9_-]{6,16})$/);
   if (curto) {
-    const L = db.links[curto[1]];
-    if (!L) return paginaAviso(res, 'Link não encontrado', 'Este link expirou ou não existe.', false);
-    const primeiro = !L.cliques;
-    L.cliques = (L.cliques || 0) + 1;
-    const auto = db.automacoes.find((a) => a.id === L.a);
-    const contato = db.contatos[L.c];
-    if (auto) { auto.cliques = (auto.cliques || 0) + 1; if (primeiro) auto.cliquesUnicos = (auto.cliquesUnicos || 0) + 1; }
-    if (contato) contato.ultimoClique = Date.now();
-    salvar();
-    let site = '';
-    try { site = new URL(L.u).hostname; } catch { /* endereço estranho: só leva */ }
-    registrar('clique', contato?.username || '', site, auto?.nome || (L.a === 'disparo' ? 'mensagem em massa' : ''));
-    emitirEvento('link.clique', contato, { link: L.u, automacao: auto ? { id: auto.id, nome: auto.nome } : null });
-    res.writeHead(302, { Location: L.u, 'Cache-Control': 'no-store' });
-    return res.end();
+    const dono = curto[1] ? 'u_' + curto[1] : ADMIN;
+    if (!usuarios.usuarios[dono]) return paginaAviso(res, 'Link não encontrado', 'Este link expirou ou não existe.', false);
+    return comConta(dono, () => abrirLink(res, (curto[1] ? curto[1] + '.' : '') + curto[2]));
   }
+
 
   // --- Arquivos da marca (logo, ícones e fontes) ---
   if (p === '/favicon.ico') return arquivoPublico(res, 'marca/favicon.ico');
@@ -857,6 +1025,8 @@ async function rotas(req, res) {
   // Página de apresentação e vendas
   if (p === '/vendas' || p === '/vendas/') return arquivoPublico(res, 'vendas/index.html', req);
   if (p === '/vendas/vendas.js') return arquivoPublico(res, 'vendas/vendas.js', req);
+  // Página de entrada (login dos clientes)
+  if (p === '/entrar' || p === '/entrar/') return arquivoPublico(res, 'entrar/index.html', req);
 
   // --- Painel ---
   if (p === '/' || p === '/painel') {
@@ -870,22 +1040,95 @@ async function rotas(req, res) {
 
   if (!p.startsWith('/api/')) { res.writeHead(404); return res.end('não encontrado'); }
 
-  if (p === '/api/login' && req.method === 'POST') {
+  if ((p === '/api/login' || p === '/api/cadastro') && req.method === 'POST') {
     const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
     const agora = Date.now();
     const tent = (tentativasLogin.get(ip) || []).filter((t) => agora - t < 15 * 60 * 1000);
     if (tent.length >= 10) return json(res, 429, { erro: 'Muitas tentativas. Espere 15 minutos e tente de novo.' });
-    const { senha } = JSON.parse((await lerCorpo(req)).toString() || '{}');
-    if (!CFG.senhaPainel) return json(res, 500, { erro: 'Defina PAINEL_SENHA nas variáveis de ambiente.' });
-    if (senha !== CFG.senhaPainel) { tent.push(agora); tentativasLogin.set(ip, tent); return json(res, 401, { erro: 'Senha incorreta' }); }
+    let dados = {};
+    try { dados = JSON.parse((await lerCorpo(req)).toString() || '{}'); } catch { return json(res, 400, { erro: 'Pedido inválido' }); }
+    const errou = (msg) => { tent.push(agora); tentativasLogin.set(ip, tent); return json(res, 401, { erro: msg }); };
+    const email = String(dados.email || '').trim().toLowerCase();
+    const senha = String(dados.senha || '');
+
+    if (p === '/api/cadastro') {
+      const nome = String(dados.nome || '').trim().slice(0, 80);
+      if (!nome) return json(res, 400, { erro: 'Digite o seu nome' });
+      if (!EMAIL_VALIDO.test(email)) return json(res, 400, { erro: 'Digite um e-mail válido' });
+      if (senha.length < 8) return json(res, 400, { erro: 'A senha precisa ter pelo menos 8 caracteres' });
+      if (usuarioPorEmail(email)) return json(res, 400, { erro: 'Já existe uma conta com esse e-mail. Use "Entrar".' });
+      const uid = 'u_' + crypto.randomBytes(6).toString('hex');
+      usuarios.usuarios[uid] = { id: uid, nome, email, senha: resumoSenha(senha), plano: 'gratis', admin: false, criadoEm: agora };
+      espacos.set(uid, normalizarEspaco({}));
+      salvarConta(uid);
+      salvarUsuarios();
+      tentativasLogin.delete(ip);
+      comConta(uid, () => registrar('conta', '', 'Conta criada'));
+      return json(res, 200, { ok: true, usuario: usuarioPublico(usuarios.usuarios[uid]) }, { 'Set-Cookie': abrirSessao(req, uid) });
+    }
+
+    // Entrar: e-mail e senha da conta, ou a senha antiga do painel (administrador, enquanto ele não criar uma senha própria)
+    const admin = usuarios.usuarios[ADMIN];
+    let uid = '';
+    const u = email ? usuarioPorEmail(email) : null;
+    if (u && u.senha && senhaConfere(senha, u.senha)) uid = u.id;
+    else if (CFG.senhaPainel && !admin.senha && iguais(senha, CFG.senhaPainel) && (!email || !admin.email || email === admin.email)) uid = ADMIN;
+    if (!uid) return errou('E-mail ou senha incorretos');
     tentativasLogin.delete(ip);
-    return json(res, 200, { ok: true }, { 'Set-Cookie': `sessao=${sessao()}; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000${req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''}` });
+    return json(res, 200, { ok: true, usuario: usuarioPublico(usuarios.usuarios[uid]) }, { 'Set-Cookie': abrirSessao(req, uid) });
   }
-  if (!logado(req)) return json(res, 401, { erro: 'Faça login' });
+  const uidLogado = logado(req);
+  if (!uidLogado) return json(res, 401, { erro: 'Faça login' });
+  return comConta(uidLogado, () => rotasDaConta(req, res, p, url, uidLogado));
+}
+
+// Tudo daqui para baixo roda dentro do espaço de dados do cliente logado
+async function rotasDaConta(req, res, p, url, uidLogado) {
 
   const corpo = ['POST', 'PUT'].includes(req.method) ? JSON.parse((await lerCorpo(req)).toString() || '{}') : {};
 
-  if (p === '/api/logout') return json(res, 200, { ok: true }, { 'Set-Cookie': 'sessao=; Path=/; Max-Age=0' });
+  if (p === '/api/logout') { fecharSessao(req); return json(res, 200, { ok: true }, { 'Set-Cookie': 'sessao=; Path=/; Max-Age=0' }); }
+
+  // Administrador: clientes e planos (enquanto a Cakto não libera sozinha)
+  if (p.startsWith('/api/admin/')) {
+    if (!usuarios.usuarios[uidLogado]?.admin) return json(res, 403, { erro: 'Só para o administrador' });
+    if (p === '/api/admin/clientes') {
+      const lista = Object.values(usuarios.usuarios).filter((u) => !u.admin).map((u) => {
+        const e = espaco(u.id);
+        return { ...usuarioPublico(u), criadoEm: u.criadoEm, instagram: e.conta.username || '', whatsapp: e.canais.whatsapp.numero || '', automacoes: e.automacoes.length, contatos: Object.keys(e.contatos).length };
+      }).sort((a, b) => b.criadoEm - a.criadoEm);
+      return json(res, 200, lista);
+    }
+    if (p === '/api/admin/plano' && req.method === 'POST') {
+      const u = usuarios.usuarios[corpo.uid];
+      if (!u || u.admin) return json(res, 400, { erro: 'Cliente não encontrado' });
+      if (ORDEM_PLANOS[corpo.plano] === undefined) return json(res, 400, { erro: 'Plano inválido' });
+      u.plano = corpo.plano;
+      u.planoAtualizadoEm = Date.now();
+      salvarUsuarios();
+      registrar('plano', '', `${u.nome} (${u.email}) agora está no plano ${NOME_PLANO[u.plano]}`);
+      return json(res, 200, usuarioPublico(u));
+    }
+    return json(res, 404, { erro: 'rota não encontrada' });
+  }
+
+  // Minha conta: nome, e-mail e senha
+  if (p === '/api/eu') return json(res, 200, usuarioPublico(usuarios.usuarios[uidLogado]));
+  if (p === '/api/minha-conta' && req.method === 'POST') {
+    const u = usuarios.usuarios[uidLogado];
+    if (u.senha && !senhaConfere(corpo.senhaAtual || '', u.senha)) return json(res, 400, { erro: 'A senha atual não confere' });
+    const email = String(corpo.email ?? u.email).trim().toLowerCase();
+    if (email && !EMAIL_VALIDO.test(email)) return json(res, 400, { erro: 'Digite um e-mail válido' });
+    if (email && usuarioPorEmail(email) && usuarioPorEmail(email).id !== u.id) return json(res, 400, { erro: 'Esse e-mail já é de outra conta' });
+    if (corpo.novaSenha && String(corpo.novaSenha).length < 8) return json(res, 400, { erro: 'A nova senha precisa ter pelo menos 8 caracteres' });
+    if (!u.senha && !corpo.novaSenha) return json(res, 400, { erro: 'Crie uma senha para a sua conta' });
+    if (!email) return json(res, 400, { erro: 'Digite o seu e-mail' });
+    u.nome = String(corpo.nome ?? u.nome).trim().slice(0, 80) || u.nome;
+    u.email = email;
+    if (corpo.novaSenha) u.senha = resumoSenha(String(corpo.novaSenha));
+    salvarUsuarios();
+    return json(res, 200, usuarioPublico(u));
+  }
 
   if (p === '/api/estado') {
     const contatos = Object.values(db.contatos);
@@ -906,6 +1149,9 @@ async function rotas(req, res) {
         disparosTotais: db.automacoes.reduce((s, a) => s + (a.disparos || 0), 0),
         cliquesTotais: Object.values(db.links).reduce((s, l) => s + (l.cliques ? 1 : 0), 0),
       },
+      usuario: usuarioPublico(usuarios.usuarios[uidLogado]),
+      plano: planoAtual(),
+      recursos: recursosLiberados(),
       perfilDirect: db.perfilDirect,
       whatsapp: { conectado: !!wa().phoneNumberId, numero: wa().numero, nome: wa().nomeVerificado, phoneNumberId: wa().phoneNumberId, wabaId: wa().wabaId, temTokenProprio: !!wa().token },
       integracao: db.integracao,
@@ -936,6 +1182,8 @@ async function rotas(req, res) {
 
   if (p === '/api/automacoes' && req.method === 'POST') {
     const a = limparAutomacao(corpo);
+    const bloqueio = bloqueioDaAutomacao(a);
+    if (bloqueio) return json(res, 403, { erro: bloqueio, plano: true });
     const i = db.automacoes.findIndex((x) => x.id === a.id);
     const antiga = i >= 0 ? db.automacoes[i] : null;
     if (a.postId === POST_PROXIMO) a.proximoDesde = antiga?.postId === POST_PROXIMO && antiga.proximoDesde ? antiga.proximoDesde : Date.now();
@@ -952,6 +1200,7 @@ async function rotas(req, res) {
 
   // Quebra-gelos (até 4 perguntas) e menu fixo do direct: cada item dispara uma automação ou abre um link
   if (p === '/api/perfil-direct' && req.method === 'POST') {
+    if (!pode('perfilDirect')) return json(res, 403, { erro: avisoPlano('perfilDirect'), plano: true });
     const quebraGelos = (Array.isArray(corpo.quebraGelos) ? corpo.quebraGelos : [])
       .map((q) => ({ pergunta: String(q.pergunta || '').trim().slice(0, 80), automacaoId: String(q.automacaoId || '') }))
       .filter((q) => q.pergunta && db.automacoes.some((a) => a.id === q.automacaoId)).slice(0, 4);
@@ -975,19 +1224,24 @@ async function rotas(req, res) {
 
   // WhatsApp: conectar o número (ID do número + token da Cloud API) e mandar um teste
   if (p === '/api/whatsapp' && req.method === 'POST') {
-    if (corpo.desconectar) { db.canais.whatsapp = structuredClone(DB_PADRAO.canais.whatsapp); salvar(); registrar('ajuste', '', 'WhatsApp desconectado'); return json(res, 200, { ok: true }); }
+    if (!corpo.desconectar && !pode('whatsapp')) return json(res, 403, { erro: avisoPlano('whatsapp'), plano: true });
+    if (corpo.desconectar) { delete usuarios.indice.wa[wa().phoneNumberId]; salvarUsuarios(); db.canais.whatsapp = structuredClone(DB_PADRAO.canais.whatsapp); salvar(); registrar('ajuste', '', 'WhatsApp desconectado'); return json(res, 200, { ok: true }); }
     const phoneNumberId = String(corpo.phoneNumberId || '').replace(/\D/g, '');
     const tokenNovo = String(corpo.token || '').trim() || wa().token;
     if (!phoneNumberId) return json(res, 400, { erro: 'Cole o "Identificação do número de telefone" (Phone number ID)' });
     try {
       const n = await graph('GET', `${GRAPH_FB}/${phoneNumberId}`, null, { fields: 'display_phone_number,verified_name', access_token: tokenNovo || token() });
+      const dono = usuarios.indice.wa[phoneNumberId];
+      if (dono && dono !== uidAtual()) return json(res, 400, { erro: 'Esse número de WhatsApp já está conectado em outra conta do Direct Lucrativo.' });
       db.canais.whatsapp = { phoneNumberId, wabaId: String(corpo.wabaId || wa().wabaId || '').replace(/\D/g, ''), token: tokenNovo, numero: n.display_phone_number || '', nomeVerificado: n.verified_name || '', conectadoEm: Date.now() };
+      registrarDono('wa', phoneNumberId);
       salvar();
       registrar('conexão', n.display_phone_number || '', 'WhatsApp conectado' + (n.verified_name ? ` (${n.verified_name})` : ''));
       return json(res, 200, { ok: true, numero: n.display_phone_number, nome: n.verified_name });
     } catch (e) { return json(res, 400, { erro: 'A Meta não aceitou: ' + e.message }); }
   }
   if (p === '/api/whatsapp/teste' && req.method === 'POST') {
+    if (!pode('whatsapp')) return json(res, 403, { erro: avisoPlano('whatsapp'), plano: true });
     const para = String(corpo.para || '').replace(/\D/g, '');
     if (para.length < 10) return json(res, 400, { erro: 'Digite o número com DDI e DDD, ex.: 5511912345678' });
     try {
@@ -999,6 +1253,7 @@ async function rotas(req, res) {
 
   // Integração com outros sistemas (webhook de saída)
   if (p === '/api/integracao' && req.method === 'POST') {
+    if (!pode('integracoes')) return json(res, 403, { erro: avisoPlano('integracoes'), plano: true });
     const url = String(corpo.url || '').trim();
     if (url && !/^https:\/\//.test(url)) return json(res, 400, { erro: 'O endereço precisa começar com https://' });
     db.integracao = { url, segredo: db.integracao?.segredo || crypto.randomBytes(16).toString('hex') };
@@ -1007,6 +1262,7 @@ async function rotas(req, res) {
     return json(res, 200, db.integracao);
   }
   if (p === '/api/integracao/teste' && req.method === 'POST') {
+    if (!pode('integracoes')) return json(res, 403, { erro: avisoPlano('integracoes'), plano: true });
     if (!db.integracao?.url) return json(res, 400, { erro: 'Cadastre o endereço primeiro' });
     const exemplo = { id: 'teste', username: 'contato.exemplo', nome: 'Contato', email: 'exemplo@email.com', whatsapp: '', tags: ['teste'], origem: 'bio' };
     const ok = await emitirEvento('teste', exemplo, { mensagem: 'Teste do Direct Lucrativo' });
@@ -1030,6 +1286,7 @@ async function rotas(req, res) {
     return json(res, 200, lista);
   }
   if (p === '/api/contatos.csv') {
+    if (!pode('planilha')) return json(res, 403, { erro: avisoPlano('planilha'), plano: true });
     const linhas = [['canal', 'usuario', 'nome', 'email', 'whatsapp', 'tags', 'origem', 'primeiro_contato', 'ultima_interacao'].join(',')];
     for (const c of Object.values(db.contatos)) {
       linhas.push([canalDoContato(c.id), c.username, c.nome, c.email, c.whatsapp, c.tags.join(' | '), c.origem || '', new Date(c.primeiroContato).toISOString(), new Date(c.ultimaInteracao).toISOString()].map(csv).join(','));
@@ -1044,6 +1301,7 @@ async function rotas(req, res) {
   }
 
   if (p === '/api/disparo' && req.method === 'POST') {
+    if (!pode('disparo')) return json(res, 403, { erro: avisoPlano('disparo'), plano: true });
     const agora = Date.now();
     const alvos = Object.values(db.contatos).filter((c) => agora - c.ultimaMensagem < JANELA_24H && (!corpo.tag || c.tags.includes(corpo.tag)) && (!corpo.canal || canalDoContato(c.id) === corpo.canal));
     if (!corpo.mensagem) return json(res, 400, { erro: 'Escreva a mensagem' });
@@ -1076,7 +1334,7 @@ if (require.main === module) {
     if (!CFG.verifyToken) console.warn('⚠️  Falta VERIFY_TOKEN');
     if (!CFG.senhaPainel) console.warn('⚠️  Falta PAINEL_SENHA');
     if (!CFG.appSecret) console.warn('⚠️  Falta APP_SECRET (webhooks não serão conferidos)');
-    if (!token()) console.warn('⚠️  Falta o token da Meta (conecte pelo painel, em Ajustes)');
+    console.log(`Contas no Direct Lucrativo: ${Object.keys(usuarios.usuarios).length}`);
     if (!loginDisponivel()) console.warn('ℹ️  Botão "Conectar com Facebook / Instagram" desligado: faltam META_APP_ID, META_CONFIG_ID ou APP_SECRET');
   });
   for (const sinal of ['SIGTERM', 'SIGINT']) {
@@ -1084,9 +1342,9 @@ if (require.main === module) {
   }
   fazerBackup();
   setInterval(fazerBackup, 6 * 60 * 60 * 1000);
-  const cuidarDoToken = () => { renovarTokenSeNecessario(); verificarToken(); };
+  const cuidarDoToken = () => { for (const uid of Object.keys(usuarios.usuarios)) comConta(uid, () => { renovarTokenSeNecessario(); verificarToken(); }); };
   cuidarDoToken();
   setInterval(cuidarDoToken, 12 * 60 * 60 * 1000);
 }
 
-module.exports = { servidor, _interno: { aoComentar, aoReceberMensagem, aoMencionar, bateGatilho, limparAutomacao, fazerBackup, get db() { return db; } } };
+module.exports = { servidor, _interno: { aoComentar, aoReceberMensagem, aoMencionar, bateGatilho, limparAutomacao, fazerBackup, comConta, get db() { return db; }, get usuarios() { return usuarios; } } };

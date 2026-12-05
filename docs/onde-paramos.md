@@ -66,6 +66,13 @@ O endereço da Railway (directlucrativo-production.up.railway.app) continua func
 6. **Pacote 3:** respostas com IA e caixa de entrada.
 7. **Status de parceiro:** Provedor de Tecnologia (Tech Provider) da Meta para WhatsApp e contas de clientes; depois, Meta Business Partner.
 
+## Contas de clientes e planos (publicado em 05/12)
+
+- Login em https://directlucrativo-production.up.railway.app/entrar (criar conta / entrar com e-mail e senha). Facebook, Google e "Esqueci a senha" aparecem como "em breve".
+- O Rodrigo é o administrador: entra com a PAINEL_SENHA até criar e-mail e senha em Ajustes → Minha conta.
+- Planos: Grátis (Essencial), Pro, Business. Troca manual em Ajustes → Clientes (administrador).
+- Faltam: Cakto liberando o plano sozinha (aviso de venda/cancelamento), entrar com Facebook e Google, recuperação de senha por e-mail, Termos de uso.
+
 ## Próximos passos
 
 1. Webhook: campos assinados (comments, live_comments, mentions, messages, messaging_postbacks, messaging_referral). Conferir se **live_comments** ficou "Assinado".

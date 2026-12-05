@@ -96,6 +96,13 @@
   .ndl b { font:800 12px var(--titulo); color:var(--texto); letter-spacing:.04em; }
   footer.ndl { padding:10px 20px 30px; }
   .oculto { display:none !important; }
+  /* Planos: o que o plano não libera aparece travado */
+  .travado > :not(h2):not(.trava) { opacity:.4; pointer-events:none; user-select:none; }
+  .trava { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; background:rgba(157,255,58,.08); border:1px solid rgba(157,255,58,.35); border-radius:12px; padding:12px 14px; margin:0 0 14px; font-size:14px; }
+  .trava b { color:var(--verde); }
+  .trava .btn { min-height:36px; padding:0 14px; font-size:14px; }
+  .pill.plano { background:var(--verde); color:var(--grafite); text-decoration:none; }
+  select option:disabled { color:#6B7366; }
   @media (max-width:560px) { header .marca img { height:24px; } .num strong { font-size:26px; } main { padding:18px 14px 50px; } .card { padding:16px; } }
 </style>
 </head>
@@ -116,7 +123,7 @@
 <div id="app" class="oculto">
   <header>
     <a class="marca" href="/" aria-label="Direct Lucrativo"><img src="/marca/logo-linha-escuro.svg" alt="Direct Lucrativo"></a>
-    <div class="linha"><span id="contaTopo" class="pill cinza">—</span><button class="btn sec" onclick="sair()">Sair</button></div>
+    <div class="linha"><span id="usuarioTopo" class="dica" style="margin:0"></span><a id="planoTopo" class="pill plano" href="/vendas#planos" target="_blank" rel="noopener"></a><span id="contaTopo" class="pill cinza">—</span><button class="btn sec" onclick="sair()">Sair</button></div>
   </header>
   <nav>
     <button data-aba="automacoes" class="ativo">Automações</button>
@@ -158,7 +165,7 @@
 
     <!-- DISPARO -->
     <section data-sec="disparo" class="oculto">
-      <div class="card">
+      <div class="card" data-recurso="disparo">
         <h2>Enviar mensagem em massa</h2>
         <div class="aviso">Regra da Meta: só dá para enviar para quem <b>mandou mensagem nas últimas 24h</b> (no direct ou no WhatsApp). Quem só comentou não entra.</div>
         <label>Canal</label>
@@ -187,6 +194,20 @@
     <!-- AJUSTES -->
     <section data-sec="ajustes" class="oculto">
       <div class="card">
+        <h2>Minha conta</h2>
+        <div id="avisoSenha" class="aviso oculto">Crie o seu e-mail e uma senha. Depois disso, a senha antiga do painel deixa de valer.</div>
+        <label>Nome</label><input id="mcNome" autocomplete="name">
+        <label>E-mail</label><input id="mcEmail" type="email" autocomplete="email">
+        <div id="blocoSenhaAtual"><label>Senha atual</label><input id="mcSenhaAtual" type="password" autocomplete="current-password"></div>
+        <label>Nova senha (mínimo 8 caracteres)</label><input id="mcNovaSenha" type="password" autocomplete="new-password" placeholder="Deixe em branco para não trocar">
+        <div style="margin-top:12px"><button class="btn" onclick="salvarMinhaConta()">Salvar</button></div>
+      </div>
+      <div class="card oculto" id="cardClientes">
+        <div class="entre"><h2 style="margin:0">Clientes</h2><button class="btn sec" onclick="carregarClientes()">Atualizar</button></div>
+        <div class="dica">Só você vê este quadro. Troque o plano de um cliente aqui (por exemplo, depois de confirmar o pagamento na Cakto).</div>
+        <div style="overflow-x:auto;margin-top:10px"><table><thead><tr><th>Cliente</th><th>Instagram</th><th>Automações</th><th>Contatos</th><th>Desde</th><th>Plano</th></tr></thead><tbody id="tabClientes"></tbody></table></div>
+      </div>
+      <div class="card">
         <h2>Conta do Instagram</h2>
         <div id="statusConta" class="dica"></div>
         <div id="infoToken" class="dica"></div>
@@ -202,7 +223,7 @@
         </div>
         <div class="dica">Você só mexe aqui para conectar a primeira vez, trocar de conta ou se algo der erro.</div>
       </div>
-      <div class="card">
+      <div class="card" data-recurso="whatsapp">
         <h2>WhatsApp</h2>
         <div id="statusWa" class="dica"></div>
         <div class="dica">Na Meta: app → <b>WhatsApp → Configuração da API</b>. Copie a <b>Identificação do número de telefone</b> (Phone number ID) e, se tiver, um <b>token permanente</b> de usuário do sistema. Sem token próprio, o sistema usa a conexão da Meta que já existe.</div>
@@ -225,7 +246,7 @@
         <textarea id="bvMsg"></textarea>
         <div style="margin-top:12px"><button class="btn" onclick="salvarBoasVindas()">Salvar</button></div>
       </div>
-      <div class="card">
+      <div class="card" data-recurso="perfilDirect">
         <h2>Perguntas e menu do direct</h2>
         <div class="dica">As <b>perguntas de quebra-gelo</b> aparecem para quem abre o seu direct pela primeira vez (até 4). O <b>menu fixo</b> fica sempre disponível na conversa (até 5 itens). Cada item dispara uma automação, que pode ser de qualquer tipo (o que vale é a mensagem dela).</div>
         <h3>Perguntas de quebra-gelo</h3>
@@ -234,14 +255,14 @@
         <div id="listaMenu"></div>
         <div style="margin-top:14px"><button class="btn" onclick="salvarPerfilDirect()">Salvar no Instagram</button></div>
       </div>
-      <div class="card">
+      <div class="card" data-recurso="linksCodigo">
         <h2>Links com código (ig.me)</h2>
         <div class="dica">Quem entrar no direct por um desses links ganha a etiqueta com o código, e a planilha mostra a coluna "origem". Use um código por lugar: bio, anuncio-black, stories, site.</div>
         <label>Código</label>
         <input id="refCodigo" placeholder="bio" oninput="gerarLinkRef()">
         <div class="linha" style="margin-top:10px"><input id="refLink" readonly style="flex:1;min-width:200px"><button class="btn sec" onclick="copiarLinkRef()">Copiar</button></div>
       </div>
-      <div class="card">
+      <div class="card" data-recurso="integracoes">
         <h2>Integrações (webhook)</h2>
         <div class="dica">Manda os eventos do Direct Lucrativo para outro sistema (Make, Zapier, n8n, planilhas do Google por meio deles, CRM). Eventos: <b>contato.novo</b>, <b>contato.dado_coletado</b>, <b>contato.etiqueta</b>, <b>automacao.disparo</b> e <b>link.clique</b>.</div>
         <label>Endereço que recebe os eventos</label>
@@ -362,18 +383,19 @@ function quando(ms) {
   return new Date(ms).toLocaleDateString('pt-BR');
 }
 
-function mostrarLogin() { $('login').classList.remove('oculto'); $('app').classList.add('oculto'); }
+function mostrarLogin() { location.href = '/entrar'; }
 async function entrar() {
   try { await api('/api/login', { method: 'POST', body: { senha: $('senha').value } }); $('login').classList.add('oculto'); $('app').classList.remove('oculto'); carregar(); }
   catch (e) { toast(e.message); }
 }
-async function sair() { await api('/api/logout', { method: 'POST' }).catch(() => {}); mostrarLogin(); }
+async function sair() { await api('/api/logout', { method: 'POST' }).catch(() => {}); location.href = '/entrar'; }
 
 document.querySelectorAll('nav button').forEach((b) => b.onclick = () => {
   document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('ativo', x === b));
   document.querySelectorAll('[data-sec]').forEach((s) => s.classList.toggle('oculto', s.dataset.sec !== b.dataset.aba));
   if (b.dataset.aba === 'contatos' || b.dataset.aba === 'disparo') carregarContatos();
   if (b.dataset.aba === 'historico') carregar();
+  if (b.dataset.aba === 'ajustes' && E?.usuario?.admin) carregarClientes();
 });
 
 async function carregar() {
@@ -401,18 +423,24 @@ async function carregar() {
     <div class="auto">
       <div style="cursor:pointer;flex:1" onclick="abrirEditor('${a.id}')">
         <div class="nome">${esc(a.nome)}</div>
-        <div class="info"><span class="pill cinza">${a.gatilho === 'dm' && a.canal === 'whatsapp' ? 'WhatsApp' : a.gatilho === 'dm' && a.canal === 'todos' ? 'Direct + WhatsApp' : NOMES[a.gatilho]}</span>${a.qualquer ? 'qualquer texto' : esc(a.palavras.join(', ') || '—')}${a.postId === '__proximo__' ? ' · <b>aguardando o próximo post</b>' : a.postLegenda ? ' · post: ' + esc(a.postLegenda.slice(0, 40)) : ''}${a.coletar ? ' · pede ' + a.coletar : ''}${a.soSeguidores ? ' · só seguidores' : ''} · <b>${a.disparos || 0}</b> disparos${a.botaoLink ? ` · <b>${a.cliquesUnicos || 0}</b> cliques${a.disparos ? ' (' + Math.round(100 * (a.cliquesUnicos || 0) / a.disparos) + '%)' : ''}` : ''}</div>
+        <div class="info"><span class="pill cinza">${a.gatilho === 'dm' && a.canal === 'whatsapp' ? 'WhatsApp' : a.gatilho === 'dm' && a.canal === 'todos' ? 'Direct + WhatsApp' : NOMES[a.gatilho]}</span>${a.qualquer ? 'qualquer texto' : esc(a.palavras.join(', ') || '—')}${a.postId === '__proximo__' ? ' · <b>aguardando o próximo post</b>' : a.postLegenda ? ' · post: ' + esc(a.postLegenda.slice(0, 40)) : ''}${a.coletar ? ' · pede ' + a.coletar : ''}${a.soSeguidores ? ' · só seguidores' : ''} · <b>${a.disparos || 0}</b> disparos${a.botaoLink && libera('metricas') ? ` · <b>${a.cliquesUnicos || 0}</b> cliques${a.disparos ? ' (' + Math.round(100 * (a.cliquesUnicos || 0) / a.disparos) + '%)' : ''}` : ''}</div>
       </div>
       <label class="sw" title="Ligar/desligar"><input type="checkbox" ${a.ativa ? 'checked' : ''} onchange="alternar('${a.id}', this.checked)"><span></span></label>
     </div>`).join('') : '<div class="vazio">Nenhuma automação ainda. Crie a primeira: alguém comenta “QUERO” e recebe o link no direct.</div>';
 
   $('tabHist').innerHTML = E.historico.length ? E.historico.map((h) => `<tr><td>${quando(h.em)}</td><td><span class="pill ${h.tipo === 'erro' ? 'off' : 'cinza'}">${esc(h.tipo)}</span></td><td>${h.contato ? (h.contato.startsWith('+') ? esc(h.contato) : '@' + esc(h.contato)) : ''}</td><td>${esc(h.texto)}</td><td>${esc(h.automacao)}</td></tr>`).join('') : '<tr><td colspan="5" class="vazio">Nada ainda.</td></tr>';
 
+  const u = E.usuario || {};
+  $('usuarioTopo').textContent = u.nome ? u.nome + (u.admin && u.nome !== 'Administrador' ? ' · administrador' : '') : '';
+  if (!document.activeElement || !document.activeElement.id.startsWith('mc')) { $('mcNome').value = u.nome || ''; $('mcEmail').value = u.email || ''; }
+  $('avisoSenha').classList.toggle('oculto', !!u.temSenha);
+  $('blocoSenhaAtual').style.display = u.temSenha ? '' : 'none';
   $('statusConta').innerHTML = E.conta.conectada ? `Conectado como <b>@${esc(E.conta.username)}</b> desde ${E.conta.tokenAtualizadoEm ? new Date(E.conta.tokenAtualizadoEm).toLocaleDateString('pt-BR') : '—'}.` : 'Nenhuma conta conectada.';
   const tipos = { unificado: 'login unificado da Meta', instagram: 'login do Instagram (renovado sozinho a cada 20 dias)' };
   const validade = E.conta.expiraEm === 0 ? 'não vence' : E.conta.expiraEm ? 'vence em ' + new Date(E.conta.expiraEm).toLocaleDateString('pt-BR') : '';
   $('infoToken').innerHTML = E.conta.temToken ? `Tipo de conexão: ${tipos[E.conta.tipoToken] || '—'}${validade ? ' · ' + validade : ''}.` : '';
   $('blocoLoginMeta').classList.toggle('oculto', !E.conta.loginDisponivel);
+  aplicarPlano();
   $('bvAtiva').checked = E.boasVindas.ativa; $('bvMsg').value = E.boasVindas.mensagem;
   if (!E.medeCliques) avisos.push('Métricas de clique desligadas: o endereço público do servidor não foi encontrado (PUBLIC_URL).');
   $('avisos').innerHTML = avisos.map((a) => `<div class="aviso">${a}</div>`).join('');
@@ -589,6 +617,73 @@ async function salvarIntegracao(novoSegredo) {
 }
 async function testarIntegracao() {
   try { await api('/api/integracao/teste', { method: 'POST' }); toast('Teste enviado com sucesso'); } catch (e) { toast(e.message); }
+}
+
+// ---- Planos: cadeados ----
+const PLANO_DO_RECURSO = { coleta: 'Pro', story: 'Pro', mencao: 'Pro', lives: 'Pro', etiquetas: 'Pro', planilha: 'Pro', metricas: 'Pro', seguidores: 'Pro', proximoPost: 'Pro', perfilDirect: 'Pro', linksCodigo: 'Pro', whatsapp: 'Business', disparo: 'Business', integracoes: 'Business' };
+const NOME_PLANO = { gratis: 'Plano Grátis', pro: 'Plano Pro', business: 'Plano Business' };
+const libera = (r) => !E || !E.recursos || E.recursos[r] !== false;
+function travarOpcao(el, recurso, textoOriginal) {
+  if (!el) return;
+  const livre = libera(recurso);
+  el.disabled = !livre;
+  if (textoOriginal !== undefined) el.textContent = textoOriginal + (livre ? '' : `  🔒 ${PLANO_DO_RECURSO[recurso]}`);
+}
+function aplicarPlano() {
+  $('planoTopo').textContent = (NOME_PLANO[E.plano] || '') + (E.plano === 'business' || E.usuario?.admin ? '' : ' · ver planos');
+  $('planoTopo').classList.toggle('oculto', !!E.usuario?.admin);
+  // Quadros inteiros
+  document.querySelectorAll('[data-recurso]').forEach((card) => {
+    const r = card.dataset.recurso, livre = libera(r);
+    card.classList.toggle('travado', !livre);
+    let aviso = card.querySelector(':scope > .trava');
+    if (!livre && !aviso) {
+      aviso = document.createElement('div');
+      aviso.className = 'trava';
+      aviso.innerHTML = `<span>🔒 Disponível no <b>plano ${PLANO_DO_RECURSO[r]}</b>.</span><a class="btn" href="/vendas#planos" target="_blank" rel="noopener">Ver planos</a>`;
+      card.querySelector('h2').after(aviso);
+    }
+    if (livre && aviso) aviso.remove();
+  });
+  // Editor de automação
+  travarOpcao(document.querySelector('#edGatilho option[value="story"]'), 'story', 'Alguém responder ou me mencionar no Story');
+  travarOpcao(document.querySelector('#edGatilho option[value="mencao"]'), 'mencao', 'Alguém me mencionar em post ou comentário de outra pessoa');
+  travarOpcao(document.querySelector('#edCanal option[value="whatsapp"]'), 'whatsapp', 'WhatsApp');
+  travarOpcao(document.querySelector('#edCanal option[value="todos"]'), 'whatsapp', 'Os dois');
+  travarOpcao(document.querySelector('#edColetar option[value="email"]'), 'coleta', 'Sim, pedir e-mail');
+  travarOpcao(document.querySelector('#edColetar option[value="whatsapp"]'), 'coleta', 'Sim, pedir WhatsApp');
+  travarOpcao($('edSeguidores'), 'seguidores');
+  $('edSeguidores').parentNode.lastChild.textContent = ' Só entregar para quem me segue' + (libera('seguidores') ? '' : '  🔒 Pro');
+  travarOpcao($('edTag'), 'etiquetas');
+  $('edTag').placeholder = libera('etiquetas') ? 'produto-lucrativo' : '🔒 Etiquetas: disponível no plano Pro';
+  const proximo = [...document.querySelectorAll('#blocoPost button')].find((b) => b.textContent.startsWith('Próximo post'));
+  if (proximo) { proximo.disabled = !libera('proximoPost'); proximo.textContent = 'Próximo post' + (libera('proximoPost') ? '' : ' 🔒 Pro'); }
+  // Planilha
+  const csv = document.querySelector('a[href="/api/contatos.csv"]');
+  if (csv) { csv.textContent = libera('planilha') ? 'Baixar planilha (CSV)' : 'Baixar planilha 🔒 Pro'; csv.onclick = libera('planilha') ? null : (ev) => { ev.preventDefault(); toast('A planilha está disponível no plano Pro'); }; }
+  // Administrador
+  $('cardClientes').classList.toggle('oculto', !E.usuario?.admin);
+}
+
+// ---- Clientes (administrador) ----
+async function carregarClientes() {
+  try {
+    const lista = await api('/api/admin/clientes');
+    $('tabClientes').innerHTML = lista.length ? lista.map((c) => `<tr><td><b>${esc(c.nome)}</b><div class="dica" style="margin:0">${esc(c.email)}</div></td><td>${c.instagram ? '@' + esc(c.instagram) : '—'}</td><td>${c.automacoes}</td><td>${c.contatos}</td><td>${new Date(c.criadoEm).toLocaleDateString('pt-BR')}</td>
+      <td><select onchange="trocarPlano('${c.id}', this.value)" style="width:auto">${['gratis', 'pro', 'business'].map((pl) => `<option value="${pl}" ${pl === c.plano ? 'selected' : ''}>${{ gratis: 'Grátis', pro: 'Pro', business: 'Business' }[pl]}</option>`).join('')}</select></td></tr>`).join('') : '<tr><td colspan="6" class="vazio">Nenhum cliente ainda.</td></tr>';
+  } catch (e) { toast(e.message); }
+}
+async function trocarPlano(uid, plano) {
+  try { await api('/api/admin/plano', { method: 'POST', body: { uid, plano } }); toast('Plano atualizado'); }
+  catch (e) { toast(e.message); carregarClientes(); }
+}
+
+// ---- Minha conta ----
+async function salvarMinhaConta() {
+  try {
+    await api('/api/minha-conta', { method: 'POST', body: { nome: $('mcNome').value, email: $('mcEmail').value, senhaAtual: $('mcSenhaAtual').value, novaSenha: $('mcNovaSenha').value } });
+    $('mcSenhaAtual').value = ''; $('mcNovaSenha').value = ''; toast('Conta atualizada'); carregar();
+  } catch (e) { toast(e.message); }
 }
 
 // ---- Ajustes ----
