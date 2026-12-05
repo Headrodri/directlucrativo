@@ -1,4 +1,41 @@
-# Onde paramos (atualizado em 04/12/2026, fim da tarde)
+# Onde paramos (atualizado em 05/12/2026, noite)
+
+## Resumo de 05/12/2026 (leia primeiro)
+
+**Contas no painel**
+- Administrador: `adm@headrodri.com.br`. Acesso de emergência: esse e-mail + a `PAINEL_SENHA` da Railway (variável `ADMIN_EMAIL`).
+- Uso normal: `cnttrodrigocruz@gmail.com` (plano Business, Instagram @head_rodri conectado).
+
+**No ar hoje**
+- `/entrar`: tela escura só de login (abre em aba nova pelo site, vira ícone de app no celular), com link "Não possuo conta".
+- `/criar-conta`: página separada de cadastro (botão "Começar grátis" do site).
+- Painel com cara de aplicativo no celular (menu embaixo, título grande, contatos em cartões, editor em tela cheia).
+- Editor em etapas: até 3 posts por automação, palavras-chave em caixinhas, 3 respostas no comentário alternando.
+- Ajustes → Link "Me chame no WhatsApp" (gerador de link wa.me).
+- **Pacote A, fluxos:**
+  - conversa em blocos;
+  - botões que levam a outro bloco ou abrem link (com "depois do clique");
+  - blocos de pedir e-mail/WhatsApp;
+  - lembretes até 23h, respeitando a janela de 24h da Meta;
+  - modelo pronto "Presente → pergunta → grupo VIP".
+- Fluxos e lembretes liberados em todos os planos. As regras de plano ficam para depois, quando o Rodrigo decidir.
+
+**Pausado**
+- **WhatsApp**, esperando a verificação da empresa na Meta. Enquanto ela está em análise, o portfólio **rodri_headmkt** fica travado para edição.
+  - Faltam: perfil da empresa completo, forma de pagamento, webhook do WhatsApp (URL /webhook, campo messages) e inscrever a conta no app.
+  - O conector "WhatsApp Meta" (MCP) está ligado no Claude e ajuda nisso.
+  - Número de teste: +1 555-183-5315. O "Olá, Mundo" não foi entregue para +55 71 98447-3342, provavelmente pelo perfil incompleto.
+  - Há um número real já registrado na API: **+55 71 9724-9266 ("Rodri")**. Confirmar com o Rodrigo se pode ser usado.
+- **Cakto automática:** pausada. Fica no Pacote C.
+
+**Próximos pacotes (plano combinado)**
+- **B:** caixa de conversas, botão "pausar o robô" por contato e ficha do contato.
+- **C:** venda integrada com a Cakto:
+  - quem compra recebe a etiqueta de cliente;
+  - quem abandona o checkout recebe um lembrete.
+  - Detalhes da Cakto: o corpo do aviso traz `secret`, `event` e `data`; os eventos são purchase_approved, refund, chargeback, subscription_canceled e checkout_abandonment. Conferir com um aviso real.
+- **D:** funil de resultados por post e mais modelos prontos.
+- **Pendências pequenas:** "Esqueci a senha" (precisa de serviço de e-mail) e página de Termos de uso (precisa do texto aprovado pelo Rodrigo).
 
 ## Links
 
