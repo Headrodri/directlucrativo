@@ -9,6 +9,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const zlib = require('zlib');
 
 // ---------- Configuração (variáveis de ambiente) ----------
 carregarEnv(path.join(__dirname, '.env'));
@@ -720,12 +721,22 @@ function limparAutomacao(a) {
 }
 
 const TIPOS = { svg: 'image/svg+xml', png: 'image/png', ico: 'image/x-icon', woff2: 'font/woff2', html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8' };
-function arquivoPublico(res, relativo) {
+const compactados = new Map(); // arquivo -> versão compactada (gzip), para a página carregar mais rápido
+function arquivoPublico(res, relativo, req) {
   const arquivo = path.join(__dirname, 'public', relativo);
   if (!arquivo.startsWith(path.join(__dirname, 'public') + path.sep) || !fs.existsSync(arquivo)) { res.writeHead(404); return res.end('não encontrado'); }
   const ext = relativo.split('.').pop();
-  res.writeHead(200, { 'Content-Type': TIPOS[ext] || 'application/octet-stream', 'Cache-Control': ext === 'html' ? 'no-cache' : 'public, max-age=604800' });
-  res.end(fs.readFileSync(arquivo));
+  const headers = { 'Content-Type': TIPOS[ext] || 'application/octet-stream', 'Cache-Control': ext === 'html' ? 'no-cache' : 'public, max-age=604800' };
+  let conteudo = fs.readFileSync(arquivo);
+  if (req && /\bgzip\b/.test(req.headers['accept-encoding'] || '') && ['html', 'js', 'svg'].includes(ext)) {
+    const chave = arquivo + ':' + fs.statSync(arquivo).mtimeMs;
+    if (!compactados.has(chave)) compactados.set(chave, zlib.gzipSync(conteudo, { level: 9 }));
+    conteudo = compactados.get(chave);
+    headers['Content-Encoding'] = 'gzip';
+    headers.Vary = 'Accept-Encoding';
+  }
+  res.writeHead(200, headers);
+  res.end(conteudo);
 }
 const MANIFESTO = {
   name: 'Direct Lucrativo', short_name: 'Direct Lucrativo', start_url: '/', display: 'standalone',
@@ -844,8 +855,8 @@ async function rotas(req, res) {
   if (estatico) return arquivoPublico(res, `${estatico[1]}/${estatico[2]}`);
   if (p === '/marca' || p === '/marca/') return arquivoPublico(res, 'marca/index.html');
   // Página de apresentação e vendas
-  if (p === '/vendas' || p === '/vendas/') return arquivoPublico(res, 'vendas/index.html');
-  if (p === '/vendas/vendas.js') return arquivoPublico(res, 'vendas/vendas.js');
+  if (p === '/vendas' || p === '/vendas/') return arquivoPublico(res, 'vendas/index.html', req);
+  if (p === '/vendas/vendas.js') return arquivoPublico(res, 'vendas/vendas.js', req);
 
   // --- Painel ---
   if (p === '/' || p === '/painel') {
