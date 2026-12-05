@@ -2,7 +2,7 @@
 // Rode com:  npm test
 const crypto = require('crypto'), fs = require('fs'), path = require('path'), os = require('os');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dl-'));
-Object.assign(process.env, { DATA_DIR: dir, VERIFY_TOKEN: 'frase', PAINEL_SENHA: 'senha', APP_SECRET: 'segredo-meta', META_APP_ID: '111', META_CONFIG_ID: '222', PUBLIC_URL: 'https://exemplo.up.railway.app', IG_TOKEN: '' });
+Object.assign(process.env, { DATA_DIR: dir, VERIFY_TOKEN: 'frase', PAINEL_SENHA: 'senha', ADMIN_EMAIL: 'Adm@Teste.com', APP_SECRET: 'segredo-meta', META_APP_ID: '111', META_CONFIG_ID: '222', PUBLIC_URL: 'https://exemplo.up.railway.app', IG_TOKEN: '' });
 const chamadas = [];
 const seguidores = new Set(); // quem "segue" a conta na Meta de mentira
 let tokenAtual = 'EAAunificado';
@@ -482,6 +482,12 @@ servidor.listen(0, async () => {
   await envia(JSON.stringify({ object: 'instagram', entry: [{ id: '178414', messaging: [{ sender: { id: '950' }, recipient: { id: '178414' }, message: { mid: 't1', text: 'ambos' } }] }] }));
   ok(chamadas.some((c) => c.p === '/v27.0/178414/messages' && c.corpo?.recipient?.id === '950'), 'mensagem para a @head_rodri é respondida pela conta de uso, sem reconectar');
   ok(fs.readdirSync(path.join(dir, 'backups', 'transferencias')).length === 1, 'guardou uma cópia de segurança antes de transferir');
+
+  console.log('\n— 33. Acesso de emergência do administrador pela Railway');
+  ok((await req('POST', '/api/login', { email: 'adm@teste.com', senha: 'senha' })).status === 200, 'ADMIN_EMAIL + PAINEL_SENHA entram como administrador, mesmo com senha própria criada');
+  ok((await req('POST', '/api/login', { email: 'outro@teste.com', senha: 'senha' })).status === 401, 'a PAINEL_SENHA com outro e-mail não entra');
+  r = await req('POST', '/api/login', { email: 'adm@teste.com', senha: 'senha' });
+  ok(JSON.parse(r.body).usuario.admin === true, 'entra mesmo na conta de administrador');
 
   await espera(500); // deixa o sistema terminar de salvar
   servidor.close(); fs.rmSync(dir, { recursive: true, force: true });

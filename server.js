@@ -24,6 +24,7 @@ const CFG = {
   pastaDados: process.env.DATA_DIR || path.join(__dirname, 'data'),
   versaoGraph: process.env.GRAPH_VERSION || 'v27.0',
   // Login unificado da Meta (botão "Conectar com Facebook / Instagram" no painel)
+  adminEmail: (process.env.ADMIN_EMAIL || '').trim().toLowerCase(), // acesso de emergência do administrador (com PAINEL_SENHA)
   metaAppId: process.env.META_APP_ID || '',
   configId: process.env.META_CONFIG_ID || '',
   appSecretInstagram: process.env.IG_APP_SECRET || '', // opcional: só para tokens antigos (IGAA...)
@@ -1073,6 +1074,8 @@ async function rotas(req, res) {
     const u = email ? usuarioPorEmail(email) : null;
     if (u && u.senha && senhaConfere(senha, u.senha)) uid = u.id;
     else if (CFG.senhaPainel && !admin.senha && iguais(senha, CFG.senhaPainel) && (!email || !admin.email || email === admin.email)) uid = ADMIN;
+    // Acesso de emergência: ADMIN_EMAIL + PAINEL_SENHA (as duas na Railway) sempre entram como administrador
+    else if (CFG.senhaPainel && CFG.adminEmail && email === CFG.adminEmail && iguais(senha, CFG.senhaPainel)) uid = ADMIN;
     if (!uid) return errou('E-mail ou senha incorretos');
     tentativasLogin.delete(ip);
     return json(res, 200, { ok: true, usuario: usuarioPublico(usuarios.usuarios[uid]) }, { 'Set-Cookie': abrirSessao(req, uid) });
