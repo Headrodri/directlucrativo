@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Direct Lucrativo | Automação de direct para Instagram</title>
+<meta name="description" content="Automação de direct para Instagram: quem comenta a palavra-chave recebe o link na hora, e o contato fica salvo para a sua próxima venda.">
+<meta property="og:title" content="Direct Lucrativo">
+<meta property="og:description" content="Quem comenta QUERO recebe o link no direct na hora. Automação de Instagram da NDL.">
+<meta property="og:image" content="/marca/compartilhar.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:description" content="Quem comenta QUERO recebe o link no direct na hora. Automação de Instagram da NDL.">
+<meta name="theme-color" content="#0E100D">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/marca/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/marca/apple-touch-icon.png">
+<link rel="preload" href="/fontes/archivo-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fontes/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:"Archivo";font-weight:800;font-display:swap;src:url(/fontes/archivo-latin-800-normal.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-weight:400;font-display:swap;src:url(/fontes/inter-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-weight:600;font-display:swap;src:url(/fontes/inter-latin-600-normal.woff2) format("woff2")}
+:root{--g:#0E100D;--v:#9DFF3A;--ve:#2F6B00;--p:#F2F5EE;--b:#fff;--linha:#D8DED1;--suave:#4A5245;--suave-e:#A3AB9C;--t:"Archivo",system-ui,sans-serif;--c:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--p);color:var(--g);font:400 17px/1.55 var(--c);-webkit-font-smoothing:antialiased}
+img,svg{display:block;max-width:100%}
+a{color:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+h1,h2,h3{font-family:var(--t);font-weight:800;margin:0;letter-spacing:-.035em}
+p{margin:0}
+.etq{font:600 13px var(--c);text-transform:uppercase;letter-spacing:.14em;margin:0 0 16px}
+.bt{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 26px;border-radius:99px;font:800 16px var(--t);letter-spacing:-.01em;text-decoration:none;border:2px solid transparent;transition:transform .15s}
+.bt:active{transform:scale(.97)}
+.bt:focus-visible{outline:3px solid var(--v);outline-offset:3px}
+.bt-v{background:var(--v);color:var(--g)}
+.bt-g{background:var(--g);color:var(--p)}
+.bt-cp{border-color:var(--p);color:var(--p)}
+.bt-cg{border-color:var(--g);color:var(--g)}
+.acoes{display:flex;flex-wrap:wrap;gap:12px}
+
+/* 0. Menu */
+.menu{position:sticky;top:0;z-index:20;background:var(--p);border-bottom:1px solid var(--linha)}
+.menu .wrap{display:flex;align-items:center;justify-content:space-between;height:64px;gap:16px}
+.marca{display:flex;align-items:center;gap:10px;text-decoration:none}
+.marca img{height:26px;width:auto}
+.selo{font:800 11px var(--t);letter-spacing:.06em;border:1.5px solid var(--g);border-radius:6px;padding:2px 6px}
+.menu nav{display:none;gap:28px;font:600 15px var(--c)}
+.menu nav a{text-decoration:none}
+.menu .bt{min-height:40px;padding:0 16px;font-size:14px;white-space:nowrap}
+@media (max-width:380px){.selo{display:none}}
+
+/* 1. Topo */
+.topo{background:var(--g);color:var(--p)}
+.topo .wrap{display:grid;gap:44px;padding-top:48px;padding-bottom:56px}
+.topo .etq{color:var(--v)}
+.topo h1{font-size:44px;line-height:.98}
+.topo h1 em{font-style:normal;color:var(--v)}
+.topo .sub{font-size:18px;color:#C9D0C2;margin:22px 0 30px;max-width:34em}
+.faixa{border-top:1px solid #272B24;color:var(--suave-e);font:600 13px var(--c)}
+.faixa .wrap{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 18px;padding-top:14px;padding-bottom:14px;text-align:center}
+.faixa span::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--v);margin-right:8px;vertical-align:middle}
+
+/* Celular desenhado */
+.cel{width:280px;max-width:100%;margin:0 auto;border-radius:42px;padding:10px;background:#1B1E19;border:2px solid #3A4036}
+.verde .cel{background:var(--g);border-color:var(--g)}
+.tela{position:relative;height:480px;border-radius:32px;background:var(--b);color:#111;overflow:hidden;font:400 13px/1.4 var(--c)}
+.tela .barra{height:44px;display:flex;align-items:center;gap:8px;padding:0 14px;border-bottom:1px solid #ECEFE8;font-weight:600}
+.tela .av{width:26px;height:26px;border-radius:50%;background:var(--v);flex:none;position:relative}
+.tela .av::after{content:"";position:absolute;inset:7px 6px 9px;border-radius:4px;background:var(--g)}
+.av.p1{background:#E9D5FF}.av.p2{background:#BFDBFE}.av.p3{background:#FED7AA}
+.av.p1::after,.av.p2::after,.av.p3::after{display:none}
+.post{height:150px;margin:0 14px;border-radius:14px;background:var(--g);display:grid;place-items:center}
+.post b{font:800 26px var(--t);color:var(--v);letter-spacing:-.03em}
+.coms{padding:12px 14px;display:grid;gap:9px}
+.com{display:flex;gap:8px;align-items:flex-start}
+.com .av{width:22px;height:22px}
+.com p{background:#F3F4F1;border-radius:12px;padding:6px 10px}
+.com p b{font-weight:600;margin-right:4px}
+.com.r{margin-left:30px}
+.com.r p{background:#EEFFDC}
+.dm{padding:12px;display:grid;gap:8px;align-content:start}
+.bal{max-width:84%;padding:9px 12px;border-radius:18px;background:#EFEFEF;justify-self:start}
+.bal.eu{background:#3797F0;color:#fff;justify-self:end}
+.bal .bot{display:block;margin:9px -12px -9px;padding:9px;border-top:1px solid #DADADA;text-align:center;color:#2563EB;font-weight:600}
+.aviso-ig{justify-self:center;font-size:11px;color:#6B7266;background:#F3F4F1;border-radius:99px;padding:4px 10px}
+.story{justify-self:end;width:96px;height:150px;border-radius:12px;background:var(--g);display:grid;place-items:center;color:var(--v);font:800 15px var(--t);text-align:center;padding:10px}
+.lista-c{padding:10px 14px;display:grid;gap:10px}
+.lista-c .lin{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid #ECEFE8;border-radius:14px}
+.lista-c .lin div{flex:1;min-width:0}
+.lista-c .lin b{display:block;font-weight:600}
+.tag{display:inline-block;margin-top:3px;font:600 11px var(--c);padding:2px 8px;border-radius:99px;background:#EEFFDC;color:var(--ve)}
+.exp{margin:4px 14px 0;text-align:center;padding:10px;border-radius:12px;background:var(--g);color:var(--v);font-weight:600}
+
+/* Animação das cenas: só com opacity/transform */
+.an{opacity:0;transform:translateY(10px)}
+.visivel .an,.ativa .an{animation:entra .5s ease forwards}
+.visivel .d1,.ativa .d1{animation-delay:.3s}.visivel .d2,.ativa .d2{animation-delay:1s}.visivel .d3,.ativa .d3{animation-delay:1.7s}
+.visivel .d4,.ativa .d4{animation-delay:2.4s}.visivel .d5,.ativa .d5{animation-delay:3.1s}.visivel .d6,.ativa .d6{animation-delay:3.8s}
+@keyframes entra{to{opacity:1;transform:none}}
+/* Topo: comentários em loop */
+.loop .an{animation:ciclo 8s ease infinite;animation-play-state:paused}
+.loop.visivel .an{animation-play-state:running}
+.loop .d1{animation-delay:0s}.loop .d2{animation-delay:.7s}.loop .d3{animation-delay:1.4s}.loop .d4{animation-delay:2.1s}.loop .d5{animation-delay:2.8s}.loop .d6{animation-delay:3.5s}
+@keyframes ciclo{0%{opacity:0;transform:translateY(10px)}6%,82%{opacity:1;transform:none}92%,100%{opacity:0;transform:none}}
+
+/* 2. Bloco do celular */
+.verde{background:var(--v);color:var(--g)}
+.palco-fixo{padding-top:56px;padding-bottom:56px}
+.progresso{display:none}
+.etapa{display:grid;gap:28px;padding:28px 0 44px}
+.etapa+.etapa{border-top:1.5px solid rgba(14,16,13,.18)}
+.etapa .num{font:800 14px var(--t);letter-spacing:.06em;margin-bottom:12px}
+.etapa h2{font-size:38px;line-height:1}
+.etapa p{font-size:18px;margin:16px 0 24px;max-width:28em}
+.palco-titulo{font-size:16px;font:600 13px var(--c);text-transform:uppercase;letter-spacing:.14em}
+
+@media (min-width:900px){
+  .menu nav{display:flex}
+  .topo .wrap{grid-template-columns:1.15fr .85fr;align-items:center;padding-top:72px;padding-bottom:80px}
+  .topo h1{font-size:72px}
+  .topo .sub{font-size:20px}
+  .cel{width:300px}
+  .tela{height:580px}
+  /* Bloco 2 preso na tela enquanto rola */
+  .palco{height:400vh}
+  .palco-fixo{position:sticky;top:64px;height:calc(100vh - 64px);padding:0;display:flex;flex-direction:column;justify-content:center}
+  .progresso{display:flex;gap:8px;margin-bottom:28px}
+  .progresso i{flex:1;height:5px;border-radius:99px;background:rgba(14,16,13,.18);overflow:hidden}
+  .progresso i::after{content:"";display:block;height:100%;background:var(--g);transform:scaleX(0);transform-origin:left;transition:transform .35s}
+  .progresso i.feito::after{transform:scaleX(1)}
+  .etapas{display:grid}
+  .etapa{grid-area:1/1;grid-template-columns:1fr 1fr;align-items:center;gap:60px;padding:0;border:0!important;opacity:0;visibility:hidden;transition:opacity .4s,visibility .4s}
+  .etapa.ativa{opacity:1;visibility:visible}
+  .etapa h2{font-size:60px}
+  .etapa p{font-size:20px}
+}
+@media (prefers-reduced-motion:reduce) and (min-width:900px){
+  .palco{height:auto}.palco-fixo{position:static;height:auto;padding:64px 0}.progresso{display:none}
+  .etapas{display:block}.etapa{opacity:1;visibility:visible;padding:40px 0!important}.etapa+.etapa{border-top:1.5px solid rgba(14,16,13,.18)!important}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .an,.loop .an{opacity:1!important;transform:none!important;animation:none!important}
+  .etapa,.progresso i::after{transition:none!important}
+}
+</style>
+</head>
+<body>
+
+<!-- 0. MENU -->
+<header class="menu">
+  <div class="wrap">
+    <a class="marca" href="#" aria-label="Direct Lucrativo, um produto NDL"><img src="/marca/logo-linha-claro.svg" alt="Direct Lucrativo" width="152" height="28"><span class="selo">NDL</span></a>
+    <nav aria-label="Seções"><a href="#como-funciona">Como funciona</a><a href="#o-que-faz">O que faz</a><a href="#antes-e-depois">Antes e depois</a><a href="#perguntas">Perguntas</a></nav>
+    <a class="bt bt-g" href="#oferta">Quero acesso</a>
+  </div>
+</header>
+
+<main>
+<!-- 1. TOPO -->
+<section class="topo">
+  <div class="wrap">
+    <div>
+      <p class="etq">Automação de direct para Instagram</p>
+      <h1>Quem comenta QUERO no seu post <em>recebe o link na hora</em></h1>
+      <p class="sub">O Direct Lucrativo responde cada comentário com palavra-chave, entrega o link no direct e guarda o contato para a sua próxima venda.</p>
+      <div class="acoes"><a class="bt bt-v" href="#oferta">Quero o meu</a><a class="bt bt-cp" href="#como-funciona">Ver como funciona</a></div>
+    </div>
+    <div class="cel loop" data-anima aria-hidden="true">
+      <div class="tela">
+        <div class="barra"><span class="av"></span>seuperfil</div>
+        <div class="post"><b>Comenta QUERO</b></div>
+        <div class="coms">
+          <div class="com an d1"><span class="av p1"></span><p><b>ana</b>QUERO</p></div>
+          <div class="com r an d2"><span class="av"></span><p><b>seuperfil</b>Te mandei no direct! 📩</p></div>
+          <div class="com an d3"><span class="av p2"></span><p><b>bruno</b>quero!!</p></div>
+          <div class="com r an d4"><span class="av"></span><p><b>seuperfil</b>Te mandei no direct! 📩</p></div>
+          <div class="com an d5"><span class="av p3"></span><p><b>carla</b>Eu quero</p></div>
+          <div class="com r an d6"><span class="av"></span><p><b>seuperfil</b>Te mandei no direct! 📩</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="faixa"><div class="wrap"><span>Conexão oficial da Meta</span><span>Em português</span><span>Feito para quem está começando</span></div></div>
+</section>
+
+<!-- 2. BLOCO DO CELULAR -->
+<section class="verde palco" data-palco>
+  <div class="wrap palco-fixo">
+    <div class="progresso" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="etapas">
+      <article class="etapa ativa">
+        <div>
+          <p class="num">1 / 4</p>
+          <h2>Transforme comentários em vendas</h2>
+          <p>A pessoa comenta a palavra que você escolheu e recebe o link no direct em segundos. Sem você pegar no celular.</p>
+          <a class="bt bt-g" href="#oferta">Quero o meu</a>
+        </div>
+        <div class="cel" aria-hidden="true"><div class="tela">
+          <div class="barra"><span class="av"></span>Direct</div>
+          <div class="dm">
+            <span class="aviso-ig an d1">ana comentou no seu Reels: QUERO</span>
+            <div class="bal an d2">Oi Ana! Aqui está o acesso que você pediu 👇<span class="bot">Quero acessar</span></div>
+            <div class="bal eu an d3">Recebi! Obrigada 🙌</div>
+          </div>
+        </div></div>
+      </article>
+      <article class="etapa">
+        <div>
+          <p class="num">2 / 4</p>
+          <h2>Pegue o contato antes do link</h2>
+          <p>Peça o WhatsApp ou o e-mail antes de entregar. Quem pediu vira lista para a sua próxima oferta.</p>
+          <a class="bt bt-g" href="#oferta">Quero o meu</a>
+        </div>
+        <div class="cel" aria-hidden="true"><div class="tela">
+          <div class="barra"><span class="av"></span>Direct</div>
+          <div class="dm">
+            <div class="bal an d1">Me passa seu WhatsApp com DDD que eu já te mando 👇</div>
+            <div class="bal eu an d2">11 91234-5678</div>
+            <div class="bal an d3">Prontinho, Bruno! Aqui está 👇<span class="bot">Quero acessar</span></div>
+          </div>
+        </div></div>
+      </article>
+      <article class="etapa">
+        <div>
+          <p class="num">3 / 4</p>
+          <h2>Responda no direct e no Story, a qualquer hora</h2>
+          <p>Palavra-chave no direct, resposta ao Story ou menção. Cada uma ganha a resposta certa, de dia ou de madrugada.</p>
+          <a class="bt bt-g" href="#oferta">Quero o meu</a>
+        </div>
+        <div class="cel" aria-hidden="true"><div class="tela">
+          <div class="barra"><span class="av"></span>Direct</div>
+          <div class="dm">
+            <span class="aviso-ig an d1">carla respondeu ao seu story</span>
+            <div class="story an d1">Comenta QUERO</div>
+            <div class="bal eu an d2">eu quero</div>
+            <div class="bal an d3">Aqui está, Carla! 👇<span class="bot">Quero acessar</span></div>
+          </div>
+        </div></div>
+      </article>
+      <article class="etapa">
+        <div>
+          <p class="num">4 / 4</p>
+          <h2>Saiba quem pediu o quê</h2>
+          <p>Cada pessoa fica salva com etiqueta. Exporte a lista para planilha quando quiser.</p>
+          <a class="bt bt-g" href="#oferta">Quero o meu</a>
+        </div>
+        <div class="cel" aria-hidden="true"><div class="tela">
+          <div class="barra">Contatos</div>
+          <div class="lista-c">
+            <div class="lin an d1"><span class="av p1"></span><div><b>@ana</b><span class="tag">produto-lucrativo</span></div></div>
+            <div class="lin an d2"><span class="av p2"></span><div><b>@bruno</b><span class="tag">lista-de-espera</span></div></div>
+            <div class="lin an d3"><span class="av p3"></span><div><b>@carla</b><span class="tag">produto-lucrativo</span></div></div>
+          </div>
+          <div class="exp an d4">Baixar planilha</div>
+        </div></div>
+      </article>
+    </div>
+  </div>
+</section>
+<!-- BLOCOS 3 a 9: em construção (aguardando aprovação dos blocos 1 e 2) -->
+<div id="oferta"></div><div id="como-funciona"></div>
+</main>
+<script src="/vendas/vendas.js?v=1" defer></script>
+</body>
+</html>

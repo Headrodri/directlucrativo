@@ -719,7 +719,7 @@ function limparAutomacao(a) {
   };
 }
 
-const TIPOS = { svg: 'image/svg+xml', png: 'image/png', ico: 'image/x-icon', woff2: 'font/woff2', html: 'text/html; charset=utf-8' };
+const TIPOS = { svg: 'image/svg+xml', png: 'image/png', ico: 'image/x-icon', woff2: 'font/woff2', html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8' };
 function arquivoPublico(res, relativo) {
   const arquivo = path.join(__dirname, 'public', relativo);
   if (!arquivo.startsWith(path.join(__dirname, 'public') + path.sep) || !fs.existsSync(arquivo)) { res.writeHead(404); return res.end('não encontrado'); }
@@ -843,6 +843,9 @@ async function rotas(req, res) {
   const estatico = p.match(/^\/(marca|fontes)\/([a-z0-9][a-z0-9.-]*\.(svg|png|ico|woff2))$/);
   if (estatico) return arquivoPublico(res, `${estatico[1]}/${estatico[2]}`);
   if (p === '/marca' || p === '/marca/') return arquivoPublico(res, 'marca/index.html');
+  // Página de apresentação e vendas
+  if (p === '/vendas' || p === '/vendas/') return arquivoPublico(res, 'vendas/index.html');
+  if (p === '/vendas/vendas.js') return arquivoPublico(res, 'vendas/vendas.js');
 
   // --- Painel ---
   if (p === '/' || p === '/painel') {
