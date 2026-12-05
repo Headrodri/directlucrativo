@@ -148,7 +148,7 @@ O kit completo está no próprio servidor, em `https://SEU-ENDERECO.up.railway.a
 - **Fontes:** Archivo (títulos) e Inter (textos). O nome é sempre "Direct" em Archivo 500 + "Lucrativo" em Archivo 800.
 - **Sem brilho, sem degradê, sem sombra.** A força vem do contraste entre o grafite e o verde.
 - **Foto de perfil do Instagram:** `public/marca/perfil-instagram-1080.png`.
-- **Página de vendas:** um modelo pronto está em `modelos/pagina-de-vendas.html`. Troque o que está entre [colchetes].
+- **Página de vendas:** no ar em `https://SEU-ENDERECO.up.railway.app/vendas` (arquivos em `public/vendas/`). Leve: sem fotos nem bibliotecas, nota 100 no Lighthouse do celular.
 
 ## Arquivos
 
@@ -156,7 +156,7 @@ O kit completo está no próprio servidor, em `https://SEU-ENDERECO.up.railway.a
 - `public/painel.html`: o painel
 - `public/marca/`: logos, símbolo, ícones, foto de perfil e a página do kit de marca
 - `public/fontes/`: fontes Archivo e Inter (licença livre SIL OFL)
-- `modelos/pagina-de-vendas.html`: modelo de página de vendas com a identidade
+- `public/vendas/`: página de apresentação e vendas (em `/vendas`)
 - `docs/aprovacao-da-meta.md`: roteiro da aprovação da Meta
 - `testes/teste.js`: testes automáticos com uma "Meta de mentira" (rode com `npm test`)
 - `.env.example`: modelo das variáveis

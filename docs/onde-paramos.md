@@ -6,6 +6,7 @@
 |---|---|
 | Painel do Direct Lucrativo | https://directlucrativo-production.up.railway.app |
 | Kit de marca | https://directlucrativo-production.up.railway.app/marca |
+| Página de vendas | https://directlucrativo-production.up.railway.app/vendas |
 | Política de privacidade | https://directlucrativo-production.up.railway.app/politica-de-privacidade |
 | Ícone 1024 px (para a Meta) | https://directlucrativo-production.up.railway.app/marca/icone-1024.png |
 | Variáveis na Railway | https://railway.com/project/a3d7db8a-c7b5-4017-ac9d-3992854f4da9/service/c5225e46-5f22-4d98-acad-30568e8aca8c/variables?environmentId=824097f1-0c78-454a-b5a5-26e50dcedde4 |
@@ -83,4 +84,4 @@ O endereço da Railway (directlucrativo-production.up.railway.app) continua func
 ## Pendências fora da Meta
 
 - Revogar o token do GitHub colado no chat no início: https://github.com/settings/personal-access-tokens
-- Página de vendas (`modelos/pagina-de-vendas.html`): falta preencher preços, nomes dos planos, reembolso e links de pagamento. Não está publicada.
+- Página de vendas: ✅ no ar em https://directlucrativo-production.up.railway.app/vendas. Botões dos planos apontam para "#" até haver forma de pagamento.
