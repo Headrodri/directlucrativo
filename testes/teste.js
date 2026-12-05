@@ -397,6 +397,9 @@ servidor.listen(0, async () => {
   ok(JSON.parse(r.body).length === 0, 'a Bia não vê os contatos do administrador');
 
   console.log('\n— 28. Avisos da Meta vão para o dono da conta');
+  const idBia = Object.values(_interno.usuarios.usuarios).find((u) => u.email === 'bia@email.com').id;
+  r = await req('POST', '/api/admin/plano', { uid: idBia, plano: 'pro' }, H);
+  ok(r.status === 200 && JSON.parse(r.body).plano === 'pro', 'o administrador passa a Bia para o plano Pro');
   r = await req('POST', '/api/token', { token: 'EAAclienteB' }, HB);
   ok(r.status === 200 && JSON.parse(r.body).username === 'cliente.b', 'a Bia conecta o Instagram dela');
   ok(_interno.usuarios.indice.ig['200200'] !== 'u_admin' && _interno.usuarios.indice.ig['178414'] === 'u_admin', 'o sistema sabe de quem é cada Instagram');
@@ -430,6 +433,36 @@ servidor.listen(0, async () => {
   ok(r.status === 200 && (await req('POST', '/api/login', { senha: 'senha' })).status === 401 && (await req('POST', '/api/login', { email: 'admin@direct.com', senha: 'senhaadmin1' })).status === 200, 'o administrador cria e-mail e senha próprios, e a senha antiga do painel deixa de valer');
   await req('POST', '/api/logout', {}, HB);
   ok((await req('GET', '/api/estado', null, HB)).status === 401, 'depois de sair, a sessão não vale mais');
+
+  console.log('\n— 31. Planos: o que cada um libera');
+  r = await req('POST', '/api/cadastro', { nome: 'Caio Grátis', email: 'caio@email.com', senha: 'senhacaio1' });
+  const HC = { cookie: r.headers['set-cookie'][0].split(';')[0] };
+  let estC = JSON.parse((await req('GET', '/api/estado', null, HC)).body);
+  ok(estC.plano === 'gratis' && estC.recursos.coleta === false && estC.recursos.whatsapp === false, 'conta nova: plano Grátis, sem coleta e sem WhatsApp');
+  r = await req('POST', '/api/automacoes', { nome: 'Simples', gatilho: 'comentario', palavras: 'quero', mensagem: 'Toma', botaoLink: 'https://x.com' }, HC);
+  ok(r.status === 200, 'no Grátis: comentário que vira direct salva normalmente');
+  const bloqueios = [
+    [{ nome: 'C', gatilho: 'comentario', palavras: 'a', mensagem: 'x', coletar: 'email' }, 'Pro', 'coleta de e-mail'],
+    [{ nome: 'S', gatilho: 'story', palavras: 'a', mensagem: 'x' }, 'Pro', 'Story'],
+    [{ nome: 'M', gatilho: 'mencao', qualquer: true, respostasPublicas: 'oi' }, 'Pro', 'menções'],
+    [{ nome: 'T', gatilho: 'dm', palavras: 'a', mensagem: 'x', tag: 'lista' }, 'Pro', 'etiquetas'],
+    [{ nome: 'F', gatilho: 'dm', palavras: 'a', mensagem: 'x', soSeguidores: true }, 'Pro', 'só seguidores'],
+    [{ nome: 'P', gatilho: 'comentario', palavras: 'a', mensagem: 'x', postId: '__proximo__' }, 'Pro', 'próximo post'],
+    [{ nome: 'W', gatilho: 'dm', canal: 'whatsapp', palavras: 'a', mensagem: 'x' }, 'Business', 'WhatsApp'],
+  ];
+  let todos = true;
+  for (const [corpo, plano] of bloqueios) { const x = await req('POST', '/api/automacoes', corpo, HC); if (!(x.status === 403 && x.body.includes('plano ' + plano))) todos = false; }
+  ok(todos, 'no Grátis: coleta, Story, menções, etiquetas, só seguidores e próximo post pedem o Pro; WhatsApp pede o Business');
+  ok((await req('POST', '/api/disparo', { mensagem: 'oi' }, HC)).status === 403 && (await req('GET', '/api/contatos.csv', null, HC)).status === 403 && (await req('POST', '/api/integracao', { url: 'https://hook.exemplo/x' }, HC)).status === 403 && (await req('POST', '/api/perfil-direct', { quebraGelos: [] }, HC)).status === 403 && (await req('POST', '/api/whatsapp', { phoneNumberId: '1' }, HC)).status === 403, 'no Grátis: mensagem em massa, planilha, integrações, perguntas do direct e WhatsApp ficam travados');
+  ok((await req('GET', '/api/admin/clientes', null, HC)).status === 403 && (await req('POST', '/api/admin/plano', { uid: 'u_admin', plano: 'gratis' }, HC)).status === 403, 'cliente não acessa a área do administrador');
+  const clientes = JSON.parse((await req('GET', '/api/admin/clientes', null, H)).body);
+  const caio = clientes.find((c) => c.email === 'caio@email.com');
+  ok(caio && caio.plano === 'gratis' && clientes.some((c) => c.email === 'bia@email.com' && c.plano === 'pro' && c.instagram === 'cliente.b'), 'o administrador vê os clientes, com plano e Instagram');
+  await req('POST', '/api/admin/plano', { uid: caio.id, plano: 'business' }, H);
+  estC = JSON.parse((await req('GET', '/api/estado', null, HC)).body);
+  r = await req('POST', '/api/automacoes', { nome: 'W', gatilho: 'dm', canal: 'whatsapp', palavras: 'a', mensagem: 'x', coletar: 'email', tag: 'vip' }, HC);
+  ok(estC.plano === 'business' && Object.values(estC.recursos).every(Boolean) && r.status === 200, 'depois de passar para o Business, tudo fica liberado');
+  ok((await req('POST', '/api/admin/plano', { uid: caio.id, plano: 'diamante' }, H)).status === 400, 'plano inexistente é recusado');
 
   await espera(500); // deixa o sistema terminar de salvar
   servidor.close(); fs.rmSync(dir, { recursive: true, force: true });

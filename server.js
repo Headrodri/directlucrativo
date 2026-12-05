@@ -206,7 +206,7 @@ function contatoPublico(c) {
 }
 function emitirEvento(evento, contato, extras = {}) {
   const destino = db.integracao?.url;
-  if (!destino) return;
+  if (!destino || !pode('integracoes')) return;
   const corpo = JSON.stringify({ evento, em: new Date().toISOString(), conta: db.conta.username, contato: contatoPublico(contato), ...extras });
   const headers = { 'Content-Type': 'application/json', 'User-Agent': 'DirectLucrativo/1.0' };
   if (db.integracao.segredo) headers['X-Direct-Lucrativo-Assinatura'] = 'sha256=' + crypto.createHmac('sha256', db.integracao.segredo).update(corpo).digest('hex');
@@ -219,6 +219,35 @@ function emitirEvento(evento, contato, extras = {}) {
       return false;
     })
     .finally(() => clearTimeout(tempo));
+}
+
+// ---------- Planos: Grátis (Essencial) < Pro < Business. O administrador tem tudo. ----------
+const ORDEM_PLANOS = { gratis: 0, pro: 1, business: 2 };
+const NOME_PLANO = { gratis: 'Grátis', pro: 'Pro', business: 'Business' };
+function planoAtual() {
+  const u = usuarios.usuarios[uidAtual()];
+  return !u ? 'gratis' : u.admin ? 'business' : ORDEM_PLANOS[u.plano] !== undefined ? u.plano : 'gratis';
+}
+const temPlano = (minimo) => ORDEM_PLANOS[planoAtual()] >= ORDEM_PLANOS[minimo];
+// O que cada função exige
+const RECURSOS = {
+  coleta: 'pro', story: 'pro', mencao: 'pro', lives: 'pro', etiquetas: 'pro', planilha: 'pro', metricas: 'pro',
+  seguidores: 'pro', proximoPost: 'pro', perfilDirect: 'pro', linksCodigo: 'pro',
+  whatsapp: 'business', disparo: 'business', integracoes: 'business',
+};
+const pode = (recurso) => temPlano(RECURSOS[recurso] || 'gratis');
+const recursosLiberados = () => Object.fromEntries(Object.keys(RECURSOS).map((r) => [r, pode(r)]));
+const avisoPlano = (recurso) => `Disponível no plano ${NOME_PLANO[RECURSOS[recurso]]}. Veja os planos em /vendas#planos.`;
+// O que a automação usa e o plano não libera (vazio = pode salvar)
+function bloqueioDaAutomacao(a) {
+  if (a.gatilho === 'story' && !pode('story')) return avisoPlano('story');
+  if (a.gatilho === 'mencao' && !pode('mencao')) return avisoPlano('mencao');
+  if (a.gatilho === 'dm' && a.canal !== 'instagram' && !pode('whatsapp')) return avisoPlano('whatsapp');
+  if (a.coletar && !pode('coleta')) return avisoPlano('coleta');
+  if (a.tag && !pode('etiquetas')) return avisoPlano('etiquetas');
+  if (a.soSeguidores && !pode('seguidores')) return avisoPlano('seguidores');
+  if (a.postId === '__proximo__' && !pode('proximoPost')) return avisoPlano('proximoPost');
+  return '';
 }
 
 function upsertContato(id, extras = {}) {
@@ -238,7 +267,7 @@ function adicionarTag(c, tag) {
 
 // ---------- Métricas de clique: o link do botão passa pelo servidor ----------
 function linkRastreado(url, automacaoId, contatoId) {
-  if (!url || !CFG.urlPublica) return url;
+  if (!url || !CFG.urlPublica || !pode('metricas')) return url;
   const codigo = uidAtual().slice(2) + '.' + crypto.randomBytes(6).toString('base64url');
   db.links[codigo] = { a: automacaoId || '', c: contatoId || '', u: url, em: Date.now(), cliques: 0 };
   const codigos = Object.keys(db.links);
@@ -369,7 +398,7 @@ async function pedirParaSeguir(auto, contato, destino, primeiraVez) {
 
 // Começa uma automação: se ela é "só para seguidores", confere antes de entregar
 async function iniciarAutomacao(auto, contato, destino) {
-  if (!auto.soSeguidores) return dispararAutomacao(auto, contato, destino);
+  if (!auto.soSeguidores || !pode('seguidores')) return dispararAutomacao(auto, contato, destino);
   if (destino.commentId) return pedirParaSeguir(auto, contato, destino, true); // no comentário ainda não dá para conferir
   let segue;
   try { segue = await segueAConta(contato); }
@@ -381,13 +410,13 @@ async function iniciarAutomacao(auto, contato, destino) {
 
 async function dispararAutomacao(auto, contato, destino) {
   if (contato.estado?.seguir) contato.estado = null;
-  if (auto.coletar && COLETA[auto.coletar] && !contato[auto.coletar]) {
+  if (auto.coletar && COLETA[auto.coletar] && !contato[auto.coletar] && pode('coleta')) {
     await enviar(destino, { texto: preencher(auto.perguntaColeta || (auto.coletar === 'email' ? 'Me passa seu melhor e-mail que eu já te mando 👇' : 'Me passa seu WhatsApp com DDD que eu já te mando 👇'), contato) });
     contato.estado = { coletar: auto.coletar, automacaoId: auto.id, tentativas: 0 };
   } else {
     await enviar(destino, { texto: preencher(auto.mensagem, contato), botaoTexto: auto.botaoTexto, botaoLink: linkRastreado(auto.botaoLink, auto.id, contato.id) });
   }
-  adicionarTag(contato, auto.tag);
+  if (pode('etiquetas')) adicionarTag(contato, auto.tag);
   auto.disparos = (auto.disparos || 0) + 1;
   salvar();
   emitirEvento('automacao.disparo', contato, { automacao: { id: auto.id, nome: auto.nome } });
@@ -397,6 +426,7 @@ async function dispararAutomacao(auto, contato, destino) {
 const POST_PROXIMO = '__proximo__';
 const dataDoPost = new Map();
 async function automacaoDoProximoPost(mediaId, texto) {
+  if (!pode('proximoPost')) return null;
   const candidatas = db.automacoes.filter((a) => a.ativa && a.gatilho === 'comentario' && a.postId === POST_PROXIMO && bateGatilho(a, texto));
   if (!candidatas.length || !mediaId) return null;
   let info = dataDoPost.get(mediaId);
@@ -459,7 +489,7 @@ async function aoReceberMensagem(ev) {
   }
 
   // Chegou por um link ig.me com código (ex.: ig.me/m/conta?ref=bio): etiqueta com o código
-  const ref = ev.referral?.ref || ev.message?.referral?.ref || ev.postback?.referral?.ref;
+  const ref = pode('linksCodigo') && (ev.referral?.ref || ev.message?.referral?.ref || ev.postback?.referral?.ref);
   if (ref) {
     const { contato: c } = upsertContato(remetente);
     const etiqueta = String(ref).toLowerCase().replace(/[^a-z0-9_=-]+/g, '-').slice(0, 40);
@@ -533,7 +563,7 @@ async function aoReceberMensagem(ev) {
   const ehMencao = anexos.some((a) => a.type === 'story_mention');
   const ehRespostaStory = !!ev.message?.reply_to?.story;
   if (ehMencao || ehRespostaStory) {
-    const auto = db.automacoes.find((a) => a.ativa && a.gatilho === 'story' && (ehMencao ? a.qualquer || a.mencao : bateGatilho(a, texto)));
+    const auto = pode('story') && db.automacoes.find((a) => a.ativa && a.gatilho === 'story' && (ehMencao ? a.qualquer || a.mencao : bateGatilho(a, texto)));
     if (auto) {
       registrar(ehMencao ? 'menção no story' : 'resposta ao story', contato.username, texto, auto.nome);
       try { await iniciarAutomacao(auto, contato, destino); } catch (e) { registrar('erro', contato.username, e.message, auto.nome); }
@@ -589,7 +619,7 @@ async function aoMencionar(valor) {
   db.comentariosProcessados.length = Math.min(db.comentariosProcessados.length, 2000);
   salvar();
 
-  const autos = db.automacoes.filter((a) => a.ativa && a.gatilho === 'mencao');
+  const autos = pode('mencao') ? db.automacoes.filter((a) => a.ativa && a.gatilho === 'mencao') : [];
   if (!autos.length) return;
 
   let texto = '';
@@ -919,9 +949,9 @@ async function rotas(req, res) {
       if (!uid) { console.warn('Aviso de uma conta que não está no Direct Lucrativo:', entrada.id); continue; }
       await comConta(uid, async () => {
         for (const mudanca of entrada.changes || []) {
-          if (mudanca.field === 'comments' || mudanca.field === 'live_comments') await aoComentar(mudanca.value || {}).catch((e) => console.error(e));
+          if (mudanca.field === 'comments' || (mudanca.field === 'live_comments' && pode('lives'))) await aoComentar(mudanca.value || {}).catch((e) => console.error(e));
           if (mudanca.field === 'mentions') await aoMencionar(mudanca.value || {}).catch((e) => console.error(e));
-          if (mudanca.field === 'messages' && mudanca.value?.messaging_product === 'whatsapp') {
+          if (mudanca.field === 'messages' && mudanca.value?.messaging_product === 'whatsapp' && pode('whatsapp')) {
             for (const ev of traduzirWhatsApp(mudanca.value)) await aoReceberMensagem(ev).catch((e) => console.error(e));
           }
         }
@@ -1059,6 +1089,29 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
 
   if (p === '/api/logout') { fecharSessao(req); return json(res, 200, { ok: true }, { 'Set-Cookie': 'sessao=; Path=/; Max-Age=0' }); }
 
+  // Administrador: clientes e planos (enquanto a Cakto não libera sozinha)
+  if (p.startsWith('/api/admin/')) {
+    if (!usuarios.usuarios[uidLogado]?.admin) return json(res, 403, { erro: 'Só para o administrador' });
+    if (p === '/api/admin/clientes') {
+      const lista = Object.values(usuarios.usuarios).filter((u) => !u.admin).map((u) => {
+        const e = espaco(u.id);
+        return { ...usuarioPublico(u), criadoEm: u.criadoEm, instagram: e.conta.username || '', whatsapp: e.canais.whatsapp.numero || '', automacoes: e.automacoes.length, contatos: Object.keys(e.contatos).length };
+      }).sort((a, b) => b.criadoEm - a.criadoEm);
+      return json(res, 200, lista);
+    }
+    if (p === '/api/admin/plano' && req.method === 'POST') {
+      const u = usuarios.usuarios[corpo.uid];
+      if (!u || u.admin) return json(res, 400, { erro: 'Cliente não encontrado' });
+      if (ORDEM_PLANOS[corpo.plano] === undefined) return json(res, 400, { erro: 'Plano inválido' });
+      u.plano = corpo.plano;
+      u.planoAtualizadoEm = Date.now();
+      salvarUsuarios();
+      registrar('plano', '', `${u.nome} (${u.email}) agora está no plano ${NOME_PLANO[u.plano]}`);
+      return json(res, 200, usuarioPublico(u));
+    }
+    return json(res, 404, { erro: 'rota não encontrada' });
+  }
+
   // Minha conta: nome, e-mail e senha
   if (p === '/api/eu') return json(res, 200, usuarioPublico(usuarios.usuarios[uidLogado]));
   if (p === '/api/minha-conta' && req.method === 'POST') {
@@ -1097,6 +1150,8 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
         cliquesTotais: Object.values(db.links).reduce((s, l) => s + (l.cliques ? 1 : 0), 0),
       },
       usuario: usuarioPublico(usuarios.usuarios[uidLogado]),
+      plano: planoAtual(),
+      recursos: recursosLiberados(),
       perfilDirect: db.perfilDirect,
       whatsapp: { conectado: !!wa().phoneNumberId, numero: wa().numero, nome: wa().nomeVerificado, phoneNumberId: wa().phoneNumberId, wabaId: wa().wabaId, temTokenProprio: !!wa().token },
       integracao: db.integracao,
@@ -1127,6 +1182,8 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
 
   if (p === '/api/automacoes' && req.method === 'POST') {
     const a = limparAutomacao(corpo);
+    const bloqueio = bloqueioDaAutomacao(a);
+    if (bloqueio) return json(res, 403, { erro: bloqueio, plano: true });
     const i = db.automacoes.findIndex((x) => x.id === a.id);
     const antiga = i >= 0 ? db.automacoes[i] : null;
     if (a.postId === POST_PROXIMO) a.proximoDesde = antiga?.postId === POST_PROXIMO && antiga.proximoDesde ? antiga.proximoDesde : Date.now();
@@ -1143,6 +1200,7 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
 
   // Quebra-gelos (até 4 perguntas) e menu fixo do direct: cada item dispara uma automação ou abre um link
   if (p === '/api/perfil-direct' && req.method === 'POST') {
+    if (!pode('perfilDirect')) return json(res, 403, { erro: avisoPlano('perfilDirect'), plano: true });
     const quebraGelos = (Array.isArray(corpo.quebraGelos) ? corpo.quebraGelos : [])
       .map((q) => ({ pergunta: String(q.pergunta || '').trim().slice(0, 80), automacaoId: String(q.automacaoId || '') }))
       .filter((q) => q.pergunta && db.automacoes.some((a) => a.id === q.automacaoId)).slice(0, 4);
@@ -1166,6 +1224,7 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
 
   // WhatsApp: conectar o número (ID do número + token da Cloud API) e mandar um teste
   if (p === '/api/whatsapp' && req.method === 'POST') {
+    if (!corpo.desconectar && !pode('whatsapp')) return json(res, 403, { erro: avisoPlano('whatsapp'), plano: true });
     if (corpo.desconectar) { delete usuarios.indice.wa[wa().phoneNumberId]; salvarUsuarios(); db.canais.whatsapp = structuredClone(DB_PADRAO.canais.whatsapp); salvar(); registrar('ajuste', '', 'WhatsApp desconectado'); return json(res, 200, { ok: true }); }
     const phoneNumberId = String(corpo.phoneNumberId || '').replace(/\D/g, '');
     const tokenNovo = String(corpo.token || '').trim() || wa().token;
@@ -1182,6 +1241,7 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
     } catch (e) { return json(res, 400, { erro: 'A Meta não aceitou: ' + e.message }); }
   }
   if (p === '/api/whatsapp/teste' && req.method === 'POST') {
+    if (!pode('whatsapp')) return json(res, 403, { erro: avisoPlano('whatsapp'), plano: true });
     const para = String(corpo.para || '').replace(/\D/g, '');
     if (para.length < 10) return json(res, 400, { erro: 'Digite o número com DDI e DDD, ex.: 5511912345678' });
     try {
@@ -1193,6 +1253,7 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
 
   // Integração com outros sistemas (webhook de saída)
   if (p === '/api/integracao' && req.method === 'POST') {
+    if (!pode('integracoes')) return json(res, 403, { erro: avisoPlano('integracoes'), plano: true });
     const url = String(corpo.url || '').trim();
     if (url && !/^https:\/\//.test(url)) return json(res, 400, { erro: 'O endereço precisa começar com https://' });
     db.integracao = { url, segredo: db.integracao?.segredo || crypto.randomBytes(16).toString('hex') };
@@ -1201,6 +1262,7 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
     return json(res, 200, db.integracao);
   }
   if (p === '/api/integracao/teste' && req.method === 'POST') {
+    if (!pode('integracoes')) return json(res, 403, { erro: avisoPlano('integracoes'), plano: true });
     if (!db.integracao?.url) return json(res, 400, { erro: 'Cadastre o endereço primeiro' });
     const exemplo = { id: 'teste', username: 'contato.exemplo', nome: 'Contato', email: 'exemplo@email.com', whatsapp: '', tags: ['teste'], origem: 'bio' };
     const ok = await emitirEvento('teste', exemplo, { mensagem: 'Teste do Direct Lucrativo' });
@@ -1224,6 +1286,7 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
     return json(res, 200, lista);
   }
   if (p === '/api/contatos.csv') {
+    if (!pode('planilha')) return json(res, 403, { erro: avisoPlano('planilha'), plano: true });
     const linhas = [['canal', 'usuario', 'nome', 'email', 'whatsapp', 'tags', 'origem', 'primeiro_contato', 'ultima_interacao'].join(',')];
     for (const c of Object.values(db.contatos)) {
       linhas.push([canalDoContato(c.id), c.username, c.nome, c.email, c.whatsapp, c.tags.join(' | '), c.origem || '', new Date(c.primeiroContato).toISOString(), new Date(c.ultimaInteracao).toISOString()].map(csv).join(','));
@@ -1238,6 +1301,7 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
   }
 
   if (p === '/api/disparo' && req.method === 'POST') {
+    if (!pode('disparo')) return json(res, 403, { erro: avisoPlano('disparo'), plano: true });
     const agora = Date.now();
     const alvos = Object.values(db.contatos).filter((c) => agora - c.ultimaMensagem < JANELA_24H && (!corpo.tag || c.tags.includes(corpo.tag)) && (!corpo.canal || canalDoContato(c.id) === corpo.canal));
     if (!corpo.mensagem) return json(res, 400, { erro: 'Escreva a mensagem' });
