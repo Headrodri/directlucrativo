@@ -1099,6 +1099,24 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
       }).sort((a, b) => b.criadoEm - a.criadoEm);
       return json(res, 200, lista);
     }
+    // Passa a conexão (Instagram/WhatsApp) e os dados do administrador para uma conta vazia, sem reconectar nada
+    if (p === '/api/admin/transferir' && req.method === 'POST') {
+      const destino = usuarios.usuarios[corpo.uid];
+      if (!destino || destino.admin) return json(res, 400, { erro: 'Conta de destino não encontrada' });
+      const de = espaco(uidLogado), para = espaco(destino.id);
+      if (para.conta.id || para.canais.whatsapp.phoneNumberId || para.automacoes.length || Object.keys(para.contatos).length) return json(res, 400, { erro: 'A conta de destino já tem dados. Só dá para transferir para uma conta vazia.' });
+      if (!de.conta.id && !de.canais.whatsapp.phoneNumberId && !de.automacoes.length) return json(res, 400, { erro: 'Não há conexão nem dados para transferir.' });
+      // Cópia de segurança antes de mexer
+      const pasta = path.join(CFG.pastaDados, 'backups', 'transferencias');
+      fs.mkdirSync(pasta, { recursive: true });
+      fs.writeFileSync(path.join(pasta, `${Date.now()}-${uidLogado}-para-${destino.id}.json`), JSON.stringify({ de: espaco(uidLogado), para: espaco(destino.id) }));
+      espacos.set(destino.id, normalizarEspaco(JSON.parse(JSON.stringify(de))));
+      espacos.set(uidLogado, normalizarEspaco({}));
+      for (const tipo of ['ig', 'wa']) for (const [k, v] of Object.entries(usuarios.indice[tipo])) if (v === uidLogado) usuarios.indice[tipo][k] = destino.id;
+      salvarConta(destino.id); salvarConta(uidLogado); salvarUsuarios();
+      comConta(destino.id, () => registrar('conta', '', 'Conexões e dados recebidos da conta do administrador'));
+      return json(res, 200, { ok: true, instagram: espaco(destino.id).conta.username || '' });
+    }
     if (p === '/api/admin/plano' && req.method === 'POST') {
       const u = usuarios.usuarios[corpo.uid];
       if (!u || u.admin) return json(res, 400, { erro: 'Cliente não encontrado' });

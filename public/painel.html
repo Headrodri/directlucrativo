@@ -205,7 +205,7 @@
       <div class="card oculto" id="cardClientes">
         <div class="entre"><h2 style="margin:0">Clientes</h2><button class="btn sec" onclick="carregarClientes()">Atualizar</button></div>
         <div class="dica">Só você vê este quadro. Troque o plano de um cliente aqui (por exemplo, depois de confirmar o pagamento na Cakto).</div>
-        <div style="overflow-x:auto;margin-top:10px"><table><thead><tr><th>Cliente</th><th>Instagram</th><th>Automações</th><th>Contatos</th><th>Desde</th><th>Plano</th></tr></thead><tbody id="tabClientes"></tbody></table></div>
+        <div style="overflow-x:auto;margin-top:10px"><table><thead><tr><th>Cliente</th><th>Instagram</th><th>Automações</th><th>Contatos</th><th>Desde</th><th>Plano</th><th></th></tr></thead><tbody id="tabClientes"></tbody></table></div>
       </div>
       <div class="card">
         <h2>Conta do Instagram</h2>
@@ -670,8 +670,14 @@ async function carregarClientes() {
   try {
     const lista = await api('/api/admin/clientes');
     $('tabClientes').innerHTML = lista.length ? lista.map((c) => `<tr><td><b>${esc(c.nome)}</b><div class="dica" style="margin:0">${esc(c.email)}</div></td><td>${c.instagram ? '@' + esc(c.instagram) : '—'}</td><td>${c.automacoes}</td><td>${c.contatos}</td><td>${new Date(c.criadoEm).toLocaleDateString('pt-BR')}</td>
-      <td><select onchange="trocarPlano('${c.id}', this.value)" style="width:auto">${['gratis', 'pro', 'business'].map((pl) => `<option value="${pl}" ${pl === c.plano ? 'selected' : ''}>${{ gratis: 'Grátis', pro: 'Pro', business: 'Business' }[pl]}</option>`).join('')}</select></td></tr>`).join('') : '<tr><td colspan="6" class="vazio">Nenhum cliente ainda.</td></tr>';
+      <td><select onchange="trocarPlano('${c.id}', this.value)" style="width:auto">${['gratis', 'pro', 'business'].map((pl) => `<option value="${pl}" ${pl === c.plano ? 'selected' : ''}>${{ gratis: 'Grátis', pro: 'Pro', business: 'Business' }[pl]}</option>`).join('')}</select></td>
+      <td>${!c.instagram && !c.automacoes && !c.contatos ? `<button class="btn sec" style="min-height:36px;padding:0 12px;font-size:13px" onclick="transferirPara('${c.id}', '${esc(c.email)}')">Transferir meus dados</button>` : ''}</td></tr>`).join('') : '<tr><td colspan="7" class="vazio">Nenhum cliente ainda.</td></tr>';
   } catch (e) { toast(e.message); }
+}
+async function transferirPara(uid, email) {
+  if (!confirm(`Passar a sua conexão do Instagram/WhatsApp, automações, contatos e histórico para ${email}?\n\nA conta de administrador fica vazia (você continua administrador).`)) return;
+  try { const r = await api('/api/admin/transferir', { method: 'POST', body: { uid } }); toast('Transferido' + (r.instagram ? ': @' + r.instagram : '')); carregar(); carregarClientes(); }
+  catch (e) { toast(e.message); }
 }
 async function trocarPlano(uid, plano) {
   try { await api('/api/admin/plano', { method: 'POST', body: { uid, plano } }); toast('Plano atualizado'); }

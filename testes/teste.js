@@ -464,6 +464,25 @@ servidor.listen(0, async () => {
   ok(estC.plano === 'business' && Object.values(estC.recursos).every(Boolean) && r.status === 200, 'depois de passar para o Business, tudo fica liberado');
   ok((await req('POST', '/api/admin/plano', { uid: caio.id, plano: 'diamante' }, H)).status === 400, 'plano inexistente é recusado');
 
+  console.log('\n— 32. Transferir os dados do administrador para a conta de uso');
+  r = await req('POST', '/api/cadastro', { nome: 'Rodrigo Uso', email: 'uso@email.com', senha: 'senhauso12' });
+  const HR = { cookie: r.headers['set-cookie'][0].split(';')[0] };
+  const idUso = JSON.parse(r.body).usuario.id;
+  const antesAdmin = JSON.parse((await req('GET', '/api/estado', null, H)).body);
+  ok((await req('POST', '/api/admin/transferir', { uid: idUso }, HR)).status === 403, 'cliente não consegue transferir');
+  ok((await req('POST', '/api/admin/transferir', { uid: idBia }, H)).status === 400, 'não transfere para uma conta que já tem dados');
+  r = await req('POST', '/api/admin/transferir', { uid: idUso }, H);
+  ok(r.status === 200 && JSON.parse(r.body).instagram === 'head_rodri', 'transferiu a conexão da @head_rodri');
+  const depoisUso = JSON.parse((await req('GET', '/api/estado', null, HR)).body);
+  const depoisAdmin = JSON.parse((await req('GET', '/api/estado', null, H)).body);
+  ok(depoisUso.conta.username === 'head_rodri' && depoisUso.automacoes.length === antesAdmin.automacoes.length && depoisUso.numeros.contatos === antesAdmin.numeros.contatos && depoisUso.whatsapp.conectado, 'a conta de uso recebeu Instagram, WhatsApp, automações e contatos');
+  ok(!depoisAdmin.conta.conectada && depoisAdmin.automacoes.length === 0 && depoisAdmin.usuario.admin, 'o administrador fica vazio, mas continua administrador');
+  ok(_interno.usuarios.indice.ig['178414'] === idUso && _interno.usuarios.indice.wa['1098'] === idUso, 'os avisos da @head_rodri e do WhatsApp passam a ir para a conta de uso');
+  chamadas.length = 0;
+  await envia(JSON.stringify({ object: 'instagram', entry: [{ id: '178414', messaging: [{ sender: { id: '950' }, recipient: { id: '178414' }, message: { mid: 't1', text: 'ambos' } }] }] }));
+  ok(chamadas.some((c) => c.p === '/v27.0/178414/messages' && c.corpo?.recipient?.id === '950'), 'mensagem para a @head_rodri é respondida pela conta de uso, sem reconectar');
+  ok(fs.readdirSync(path.join(dir, 'backups', 'transferencias')).length === 1, 'guardou uma cópia de segurança antes de transferir');
+
   await espera(500); // deixa o sistema terminar de salvar
   servidor.close(); fs.rmSync(dir, { recursive: true, force: true });
   console.log(process.exitCode ? '\nAlgum teste falhou.' : '\nTodos os testes passaram.');
