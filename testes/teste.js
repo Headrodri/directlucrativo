@@ -352,6 +352,20 @@ servidor.listen(0, async () => {
   ok(_interno.db.contatos['761'].email === 'ana@teste.com' && msgsPara('761').some((c) => c.corpo.message.attachment?.payload.text === 'Entra no grupo VIP'), 'guarda o e-mail e segue para o bloco do grupo VIP');
   await req('DELETE', '/api/automacoes/' + fx.id, null, H);
 
+  console.log('\n— 17d. Zerar números, histórico, contatos ou tudo');
+  r = await req('POST', '/api/automacoes', { nome: 'Para zerar', gatilho: 'dm', palavras: 'zz', mensagem: 'oi', botaoLink: 'https://zz.com' }, H);
+  const az = JSON.parse(r.body);
+  await envia(JSON.stringify({ object: 'instagram', entry: [{ id: '178414', messaging: [{ sender: { id: '770' }, recipient: { id: '178414' }, message: { mid: 'z1', text: 'zz' } }] }] }));
+  _interno.db.contatos['770'].email = 'zz@teste.com';
+  let antesZ = _interno.db.automacoes.find((a) => a.id === az.id).disparos;
+  r = await req('POST', '/api/zerar', { o: 'numeros', automacaoId: az.id }, H);
+  ok(antesZ === 1 && r.status === 200 && _interno.db.automacoes.find((a) => a.id === az.id).disparos === 0 && _interno.db.contatos['770']?.email === 'zz@teste.com', 'zerar números da automação mantém os contatos e o e-mail');
+  ok(fs.readdirSync(path.join(dir, 'backups', 'zerar')).length === 1, 'guardou uma cópia antes de zerar');
+  r = await req('POST', '/api/zerar', { o: 'historico' }, H);
+  ok(r.status === 200 && _interno.db.historico.length === 0 && Object.keys(_interno.db.contatos).length > 0, 'limpar o histórico não mexe nos contatos');
+  ok((await req('POST', '/api/zerar', { o: 'tudo' }, H)).status === 400, 'zerar tudo sem digitar ZERAR é recusado');
+  await req('DELETE', '/api/automacoes/' + az.id, null, H);
+
   console.log('\n— 18. Perguntas de quebra-gelo e menu fixo');
   chamadas.length = 0;
   r = await req('POST', '/api/perfil-direct', { quebraGelos: [{ pergunta: 'Quero o material', automacaoId: aClique.id }, { pergunta: 'Sem automação', automacaoId: 'xxx' }], menu: [{ titulo: 'Site', tipo: 'link', url: 'https://headrodri.com.br' }] }, H);

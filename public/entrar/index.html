@@ -5,10 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Entrar · Direct Lucrativo</title>
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#0E100D">
+<meta name="theme-color" content="#FFFFFF" id="metaCor">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-status-bar-style" content="default" id="metaBarra">
+<script>
+  // Mesmo fundo escolhido no painel (claro é o padrão)
+  (function () {
+    var escuro = localStorage.getItem('tema') === 'escuro';
+    if (escuro) document.documentElement.setAttribute('data-tema', 'escuro');
+    document.getElementById('metaCor').content = escuro ? '#0E100D' : '#FFFFFF';
+    document.getElementById('metaBarra').content = escuro ? 'black' : 'default';
+  })();
+</script>
 <meta name="apple-mobile-web-app-title" content="Direct Lucrativo">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" href="/marca/favicon.svg" type="image/svg+xml">
@@ -20,7 +29,8 @@
 @font-face{font-family:"Archivo";font-weight:800;font-display:swap;src:url(/fontes/archivo-latin-800-normal.woff2) format("woff2")}
 @font-face{font-family:"Inter";font-weight:400;font-display:swap;src:url(/fontes/inter-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:"Inter";font-weight:600;font-display:swap;src:url(/fontes/inter-latin-600-normal.woff2) format("woff2")}
-:root{--grafite:#0E100D;--verde:#9DFF3A;--papel:#F2F5EE;--card:#161915;--campo:#0B0D0A;--linha:#272B24;--linha-forte:#3A4036;--suave:#A3AB9C;--vermelho:#FF6B6B;--titulo:"Archivo",system-ui,sans-serif;--corpo:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+:root{--grafite:#FFFFFF;--verde:#9DFF3A;--papel:#0E100D;--card:#F4F6F1;--campo:#FFFFFF;--linha:#E2E6DC;--linha-forte:#CDD3C5;--suave:#5C6556;--vermelho:#C2362B;--ok:#2F6B00;--foco:#2F6B00;--titulo:"Archivo",system-ui,sans-serif;--corpo:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+[data-tema="escuro"]{--grafite:#0E100D;--papel:#F2F5EE;--card:#161915;--campo:#0B0D0A;--linha:#272B24;--linha-forte:#3A4036;--suave:#A3AB9C;--vermelho:#FF6B6B;--ok:#9DFF3A;--foco:#9DFF3A}
 *{box-sizing:border-box}
 html{background:var(--grafite)}
 body{margin:0;min-height:100vh;min-height:100dvh;background:var(--grafite);color:var(--papel);font:400 15px/1.55 var(--corpo);-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:max(40px,env(safe-area-inset-top)) 20px max(40px,env(safe-area-inset-bottom))}
@@ -33,12 +43,12 @@ label{display:block;font-size:13px;color:var(--suave);margin:16px 0 6px}
 .linha-senha a{font-size:13px;color:var(--suave)}
 input{width:100%;min-height:48px;background:var(--campo);color:var(--papel);border:1px solid var(--linha-forte);border-radius:12px;padding:11px 13px;font:400 16px var(--corpo)}
 input::placeholder{color:#6B7366}
-input:focus{outline:none;border-color:var(--verde)}
-.bt{width:100%;min-height:52px;margin-top:18px;background:var(--verde);color:var(--grafite);border:0;border-radius:12px;font:800 16px var(--titulo);cursor:pointer}
+input:focus{outline:none;border-color:var(--foco)}
+.bt{width:100%;min-height:52px;margin-top:18px;background:var(--verde);color:#0E100D;border:0;border-radius:12px;font:800 16px var(--titulo);cursor:pointer}
 .bt[disabled]{opacity:.6;cursor:default}
 .bt:focus-visible,a:focus-visible{outline:3px solid var(--verde);outline-offset:3px}
 .msg{margin:12px 0 0;font-size:14px;font-weight:600;color:var(--vermelho)}
-.msg.ok{color:var(--verde)}
+.msg.ok{color:var(--ok)}
 .msg:empty{margin:0}
 .conta{margin:16px 0 0;text-align:center;font-size:13px}
 .conta a{color:var(--suave)}
@@ -47,7 +57,7 @@ input:focus{outline:none;border-color:var(--verde)}
 </style>
 </head>
 <body>
-<img class="logo" src="/marca/logo-escuro.svg" alt="Direct Lucrativo" width="196" height="72">
+<img class="logo" id="logo" src="/marca/logo-claro.svg" alt="Direct Lucrativo" width="196" height="72">
 <main class="card">
   <h1>Entrar no painel</h1>
   <p class="sub">Automação de direct para Instagram e WhatsApp.</p>
@@ -64,6 +74,7 @@ input:focus{outline:none;border-color:var(--verde)}
 <div class="ndl">Um produto <b>NDL</b> · Negócio Digital Lucrativo</div>
 <script>
   (function () {
+    if (document.documentElement.getAttribute('data-tema') === 'escuro') document.getElementById('logo').src = '/marca/logo-escuro.svg';
     // Endereço antigo de criar conta
     if (location.hash === '#criar') return location.replace('/criar-conta');
     var msg = document.getElementById('msg'), bt = document.querySelector('.bt');

@@ -1276,6 +1276,38 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
 
   if (p === '/api/logout') { fecharSessao(req); return json(res, 200, { ok: true }, { 'Set-Cookie': 'sessao=; Path=/; Max-Age=0' }); }
 
+  // Zerar: números, histórico, contatos ou tudo (sempre guarda uma cópia antes)
+  if (p === '/api/zerar' && req.method === 'POST') {
+    const oQue = corpo.o;
+    if (!['numeros', 'historico', 'contatos', 'tudo'].includes(oQue)) return json(res, 400, { erro: 'O que zerar?' });
+    if (oQue === 'tudo' && String(corpo.confirmar || '').trim().toUpperCase() !== 'ZERAR') return json(res, 400, { erro: 'Digite ZERAR para confirmar' });
+    try {
+      const pasta = path.join(CFG.pastaDados, 'backups', 'zerar');
+      fs.mkdirSync(pasta, { recursive: true });
+      fs.writeFileSync(path.join(pasta, `${new Date().toISOString().replace(/[:.]/g, '-')}-${uidLogado}-${oQue}.json`), JSON.stringify(db));
+      const guardadas = fs.readdirSync(pasta).sort();
+      for (const f of guardadas.slice(0, Math.max(0, guardadas.length - 50))) fs.rmSync(path.join(pasta, f), { force: true });
+    } catch (e) { return json(res, 500, { erro: 'Não consegui guardar a cópia de segurança, nada foi apagado: ' + e.message }); }
+    const zerarNumeros = (a) => { a.disparos = 0; a.cliques = 0; a.cliquesUnicos = 0; };
+    if (oQue === 'numeros') {
+      const alvo = corpo.automacaoId ? db.automacoes.filter((a) => a.id === corpo.automacaoId) : db.automacoes;
+      if (corpo.automacaoId && !alvo.length) return json(res, 404, { erro: 'Automação não encontrada' });
+      alvo.forEach(zerarNumeros);
+      for (const L of Object.values(db.links)) if (!corpo.automacaoId || L.a === corpo.automacaoId) L.cliques = 0; // os links continuam funcionando
+      registrar('zerado', '', corpo.automacaoId ? `Números da automação "${alvo[0].nome}" zerados` : 'Números de todas as automações zerados');
+    }
+    if (oQue === 'historico') db.historico = [];
+    if (oQue === 'contatos') { db.contatos = {}; db.lembretes = []; registrar('zerado', '', 'Contatos apagados'); }
+    if (oQue === 'tudo') {
+      // Começar do zero: apaga automações, contatos, histórico, números e lembretes.
+      // Fica: login, conexão do Instagram e do WhatsApp e os demais ajustes.
+      db.automacoes = []; db.contatos = {}; db.historico = []; db.lembretes = []; db.links = {};
+      registrar('zerado', '', 'Tudo zerado: começando do zero');
+    }
+    salvar();
+    return json(res, 200, { ok: true });
+  }
+
   // Administrador: clientes e planos (enquanto a Cakto não libera sozinha)
   if (p.startsWith('/api/admin/')) {
     if (!usuarios.usuarios[uidLogado]?.admin) return json(res, 403, { erro: 'Só para o administrador' });
