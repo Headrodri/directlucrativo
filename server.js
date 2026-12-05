@@ -857,6 +857,8 @@ async function rotas(req, res) {
   // Página de apresentação e vendas
   if (p === '/vendas' || p === '/vendas/') return arquivoPublico(res, 'vendas/index.html', req);
   if (p === '/vendas/vendas.js') return arquivoPublico(res, 'vendas/vendas.js', req);
+  // Página de entrada (login dos clientes)
+  if (p === '/entrar' || p === '/entrar/') return arquivoPublico(res, 'entrar/index.html', req);
 
   // --- Painel ---
   if (p === '/' || p === '/painel') {
