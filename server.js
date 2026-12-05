@@ -35,6 +35,12 @@ const GRAPH_FB = `https://graph.facebook.com/${CFG.versaoGraph}`;
 const GRAPH_IG = `https://graph.instagram.com/${CFG.versaoGraph}`;
 const hostGraph = () => (tokenDoInstagram() ? GRAPH_IG : GRAPH_FB);
 const idConta = () => db.conta.id || 'me';
+// Canais: o ID dos contatos do WhatsApp começa com "wa:" seguido do número (ex.: wa:5511912345678)
+const PREFIXO_WA = 'wa:';
+const ehWhatsApp = (id) => String(id || '').startsWith(PREFIXO_WA);
+const canalDoContato = (id) => (ehWhatsApp(id) ? 'whatsapp' : 'instagram');
+const wa = () => db.canais.whatsapp;
+const tokenWhatsApp = () => wa().token || token();
 const JANELA_24H = 24 * 60 * 60 * 1000;
 
 function carregarEnv(arquivo) {
@@ -57,6 +63,8 @@ const DB_PADRAO = {
   links: {}, // código curto -> { a: automação, c: contato, u: endereço, em, cliques }
   integracao: { url: '', segredo: '' }, // envio de eventos para outros sistemas (webhook)
   perfilDirect: { quebraGelos: [], menu: [] }, // perguntas de quebra-gelo e menu fixo do direct
+  // Canais além do Instagram (a conta do Instagram continua em "conta")
+  canais: { whatsapp: { phoneNumberId: '', wabaId: '', token: '', numero: '', nomeVerificado: '', conectadoEm: 0 } },
 };
 let db = lerDb();
 let timerSalvar = null;
@@ -66,7 +74,7 @@ function lerDb() {
   if (!fs.existsSync(ARQ_DB)) return structuredClone(DB_PADRAO);
   try {
     const dados = JSON.parse(fs.readFileSync(ARQ_DB, 'utf8'));
-    return { ...structuredClone(DB_PADRAO), ...dados, conta: { ...DB_PADRAO.conta, ...dados.conta } };
+    return { ...structuredClone(DB_PADRAO), ...dados, conta: { ...DB_PADRAO.conta, ...dados.conta }, canais: { whatsapp: { ...DB_PADRAO.canais.whatsapp, ...dados.canais?.whatsapp } } };
   } catch (e) {
     console.error('db.json corrompido, guardando cópia e começando do zero:', e.message);
     fs.copyFileSync(ARQ_DB, ARQ_DB + '.corrompido-' + Date.now());
@@ -131,7 +139,7 @@ function bateGatilho(auto, texto) {
 // ---------- Integrações: avisa outro sistema (Make, Zapier, n8n, planilha...) ----------
 let ultimoErroIntegracao = 0;
 function contatoPublico(c) {
-  return c ? { id: c.id, usuario: c.username, nome: c.nome, email: c.email, whatsapp: c.whatsapp, etiquetas: c.tags, origem: c.origem } : null;
+  return c ? { id: c.id, canal: c.canal || canalDoContato(c.id), usuario: c.username, nome: c.nome, email: c.email, whatsapp: c.whatsapp, etiquetas: c.tags, origem: c.origem } : null;
 }
 function emitirEvento(evento, contato, extras = {}) {
   const destino = db.integracao?.url;
@@ -154,7 +162,7 @@ function upsertContato(id, extras = {}) {
   const agora = Date.now();
   let c = db.contatos[id];
   const novo = !c;
-  if (!c) c = db.contatos[id] = { id, username: '', nome: '', tags: [], email: '', whatsapp: '', origem: '', primeiroContato: agora, ultimaMensagem: 0, ultimaInteracao: agora, estado: null };
+  if (!c) c = db.contatos[id] = { id, canal: canalDoContato(id), username: '', nome: '', tags: [], email: '', whatsapp: '', origem: '', primeiroContato: agora, ultimaMensagem: 0, ultimaInteracao: agora, estado: null };
   for (const [k, v] of Object.entries(extras)) if (v) c[k] = v;
   c.ultimaInteracao = agora;
   salvar();
@@ -198,7 +206,27 @@ async function graph(metodo, caminho, corpo, params = {}) {
 }
 
 // Envia texto e, se houver, um botão com link. Se o botão falhar, manda o link no texto.
+// ---------- WhatsApp: envio pela Cloud API da Meta ----------
+async function enviarWhatsApp(para, mensagem) {
+  if (!wa().phoneNumberId) throw new Error('WhatsApp não conectado (Ajustes → WhatsApp)');
+  return graph('POST', `${GRAPH_FB}/${wa().phoneNumberId}/messages`, { messaging_product: 'whatsapp', recipient_type: 'individual', to: para.replace(PREFIXO_WA, ''), ...mensagem }, { access_token: tokenWhatsApp() });
+}
+function mensagemWhatsApp({ texto, botaoTexto, botaoLink, botaoResposta }) {
+  const corpoTexto = (texto || '').slice(0, 1024) || 'Aqui está 👇';
+  if (botaoLink) return { type: 'interactive', interactive: { type: 'cta_url', body: { text: corpoTexto }, action: { name: 'cta_url', parameters: { display_text: (botaoTexto || 'Acessar').slice(0, 20), url: botaoLink } } } };
+  if (botaoResposta) return { type: 'interactive', interactive: { type: 'button', body: { text: corpoTexto }, action: { buttons: [{ type: 'reply', reply: { id: botaoResposta.payload.slice(0, 256), title: botaoResposta.titulo.slice(0, 20) } }] } } };
+  return { type: 'text', text: { body: (texto || '').slice(0, 4096), preview_url: true } };
+}
+
 async function enviar(destino, { texto, botaoTexto, botaoLink }) {
+  if (ehWhatsApp(destino.id)) {
+    try { return await enviarWhatsApp(destino.id, mensagemWhatsApp({ texto, botaoTexto, botaoLink })); }
+    catch (e) {
+      if (!botaoLink) throw e;
+      console.warn('Botão do WhatsApp não aceito, enviando link no texto:', e.message);
+      return enviarWhatsApp(destino.id, mensagemWhatsApp({ texto: `${texto || ''}\n\n👉 ${botaoLink}`.trim() }));
+    }
+  }
   const recipient = destino.commentId ? { comment_id: destino.commentId } : { id: destino.id };
   if (botaoLink) {
     try {
@@ -243,6 +271,7 @@ const PAYLOAD_AUTOMACAO = 'DL_AUTO:'; // quebra-gelo ou item do menu fixo que di
 
 // Mensagem com um botão de resposta (a pessoa toca e o sistema recebe o aviso "messaging_postbacks")
 async function enviarBotaoResposta(destino, texto, titulo, payload) {
+  if (ehWhatsApp(destino.id)) return enviarWhatsApp(destino.id, mensagemWhatsApp({ texto, botaoResposta: { titulo, payload } }));
   const recipient = destino.commentId ? { comment_id: destino.commentId } : { id: destino.id };
   try {
     return await graph('POST', `/${idConta()}/messages`, {
@@ -260,6 +289,7 @@ async function enviarBotaoResposta(destino, texto, titulo, payload) {
 
 // A Meta só informa se a pessoa segue depois que ela mandou mensagem ou tocou num botão
 async function segueAConta(contato) {
+  if (ehWhatsApp(contato.id)) return true; // no WhatsApp não existe "seguir"
   const p = await graph('GET', `/${contato.id}`, null, { fields: 'is_user_follow_business,name,username' });
   if (p.username && !contato.username) contato.username = p.username;
   if (p.name && !contato.nome) contato.nome = p.name.split(' ')[0];
@@ -288,7 +318,7 @@ async function iniciarAutomacao(auto, contato, destino) {
 
 async function dispararAutomacao(auto, contato, destino) {
   if (contato.estado?.seguir) contato.estado = null;
-  if (auto.coletar && COLETA[auto.coletar]) {
+  if (auto.coletar && COLETA[auto.coletar] && !contato[auto.coletar]) {
     await enviar(destino, { texto: preencher(auto.perguntaColeta || (auto.coletar === 'email' ? 'Me passa seu melhor e-mail que eu já te mando 👇' : 'Me passa seu WhatsApp com DDD que eu já te mando 👇'), contato) });
     contato.estado = { coletar: auto.coletar, automacaoId: auto.id, tentativas: 0 };
   } else {
@@ -382,6 +412,12 @@ async function aoReceberMensagem(ev) {
 
   const { contato, novo } = upsertContato(remetente);
   contato.ultimaMensagem = Date.now();
+  if (ev.canal === 'whatsapp') {
+    const numero = remetente.replace(PREFIXO_WA, '');
+    if (!contato.whatsapp) contato.whatsapp = numero;
+    if (!contato.username) contato.username = '+' + numero;
+    if (ev.nomePerfil && !contato.nome) contato.nome = ev.nomePerfil.split(' ')[0];
+  }
   salvar();
   const destino = { id: remetente };
   const texto = ev.message?.text || ev.postback?.payload || '';
@@ -443,7 +479,8 @@ async function aoReceberMensagem(ev) {
   }
 
   // 3) Palavra-chave no direct
-  const auto = db.automacoes.find((a) => a.ativa && a.gatilho === 'dm' && bateGatilho(a, texto));
+  const canal = canalDoContato(remetente);
+  const auto = db.automacoes.find((a) => a.ativa && a.gatilho === 'dm' && ((a.canal || 'instagram') === canal || a.canal === 'todos') && bateGatilho(a, texto));
   if (auto) {
     registrar('direct', contato.username, texto, auto.nome);
     try { await iniciarAutomacao(auto, contato, destino); } catch (e) { registrar('erro', contato.username, e.message, auto.nome); }
@@ -460,6 +497,25 @@ async function aoReceberMensagem(ev) {
 }
 
 // Alguém marcou a conta num post ou comentário de OUTRA pessoa: resposta pública (a Meta não permite direct aqui)
+// O WhatsApp manda as mensagens noutro formato: converte para o formato que o resto do sistema já entende
+function traduzirWhatsApp(valor) {
+  if (valor.metadata?.phone_number_id && wa().phoneNumberId && valor.metadata.phone_number_id !== wa().phoneNumberId) return [];
+  const nomes = Object.fromEntries((valor.contacts || []).map((c) => [c.wa_id, c.profile?.name || '']));
+  return (valor.messages || []).map((m) => {
+    const ev = { canal: 'whatsapp', sender: { id: PREFIXO_WA + m.from }, nomePerfil: nomes[m.from] || '', timestamp: Number(m.timestamp) * 1000 };
+    if (m.type === 'interactive') {
+      const r = m.interactive?.button_reply || m.interactive?.list_reply || {};
+      ev.postback = { mid: m.id, payload: r.id || '', title: r.title || '' };
+    } else if (m.type === 'button') {
+      ev.postback = { mid: m.id, payload: m.button?.payload || m.button?.text || '', title: m.button?.text || '' };
+    } else {
+      ev.message = { mid: m.id, text: m.text?.body || m.image?.caption || m.video?.caption || m.document?.caption || '' };
+    }
+    if (m.referral?.source_url || m.referral?.ref) ev.referral = { ref: m.referral.ref || 'anuncio' };
+    return ev;
+  });
+}
+
 async function aoMencionar(valor) {
   const mediaId = valor.media_id;
   const commentId = valor.comment_id;
@@ -507,6 +563,7 @@ async function aoMencionar(valor) {
 }
 
 async function buscarPerfil(contato) {
+  if (ehWhatsApp(contato.id)) return;
   try {
     const p = await graph('GET', `/${contato.id}`, null, { fields: 'name,username' });
     contato.username = p.username || contato.username;
@@ -639,6 +696,7 @@ function limparAutomacao(a) {
     nome: String(a.nome || 'Sem nome').slice(0, 80),
     ativa: a.ativa !== false,
     gatilho: ['comentario', 'dm', 'story', 'mencao'].includes(a.gatilho) ? a.gatilho : 'comentario',
+    canal: a.gatilho === 'dm' && ['instagram', 'whatsapp', 'todos'].includes(a.canal) ? a.canal : 'instagram',
     palavras: lista(a.palavras),
     qualquer: !!a.qualquer,
     exata: !!a.exata,
@@ -705,6 +763,9 @@ async function rotas(req, res) {
       for (const mudanca of entrada.changes || []) {
         if (mudanca.field === 'comments' || mudanca.field === 'live_comments') await aoComentar(mudanca.value || {}).catch((e) => console.error(e));
         if (mudanca.field === 'mentions') await aoMencionar(mudanca.value || {}).catch((e) => console.error(e));
+        if (mudanca.field === 'messages' && mudanca.value?.messaging_product === 'whatsapp') {
+          for (const ev of traduzirWhatsApp(mudanca.value)) await aoReceberMensagem(ev).catch((e) => console.error(e));
+        }
       }
       for (const ev of entrada.messaging || []) await aoReceberMensagem(ev).catch((e) => console.error(e));
     }
@@ -832,6 +893,7 @@ async function rotas(req, res) {
         cliquesTotais: Object.values(db.links).reduce((s, l) => s + (l.cliques ? 1 : 0), 0),
       },
       perfilDirect: db.perfilDirect,
+      whatsapp: { conectado: !!wa().phoneNumberId, numero: wa().numero, nome: wa().nomeVerificado, phoneNumberId: wa().phoneNumberId, wabaId: wa().wabaId, temTokenProprio: !!wa().token },
       integracao: db.integracao,
       medeCliques: !!CFG.urlPublica,
       tags: [...new Set(contatos.flatMap((c) => c.tags))].sort(),
@@ -897,6 +959,30 @@ async function rotas(req, res) {
     return json(res, 200, db.perfilDirect);
   }
 
+  // WhatsApp: conectar o número (ID do número + token da Cloud API) e mandar um teste
+  if (p === '/api/whatsapp' && req.method === 'POST') {
+    if (corpo.desconectar) { db.canais.whatsapp = structuredClone(DB_PADRAO.canais.whatsapp); salvar(); registrar('ajuste', '', 'WhatsApp desconectado'); return json(res, 200, { ok: true }); }
+    const phoneNumberId = String(corpo.phoneNumberId || '').replace(/\D/g, '');
+    const tokenNovo = String(corpo.token || '').trim() || wa().token;
+    if (!phoneNumberId) return json(res, 400, { erro: 'Cole o "Identificação do número de telefone" (Phone number ID)' });
+    try {
+      const n = await graph('GET', `${GRAPH_FB}/${phoneNumberId}`, null, { fields: 'display_phone_number,verified_name', access_token: tokenNovo || token() });
+      db.canais.whatsapp = { phoneNumberId, wabaId: String(corpo.wabaId || wa().wabaId || '').replace(/\D/g, ''), token: tokenNovo, numero: n.display_phone_number || '', nomeVerificado: n.verified_name || '', conectadoEm: Date.now() };
+      salvar();
+      registrar('conexão', n.display_phone_number || '', 'WhatsApp conectado' + (n.verified_name ? ` (${n.verified_name})` : ''));
+      return json(res, 200, { ok: true, numero: n.display_phone_number, nome: n.verified_name });
+    } catch (e) { return json(res, 400, { erro: 'A Meta não aceitou: ' + e.message }); }
+  }
+  if (p === '/api/whatsapp/teste' && req.method === 'POST') {
+    const para = String(corpo.para || '').replace(/\D/g, '');
+    if (para.length < 10) return json(res, 400, { erro: 'Digite o número com DDI e DDD, ex.: 5511912345678' });
+    try {
+      // Fora da janela de 24h o WhatsApp só aceita "modelos". O hello_world já vem aprovado em toda conta.
+      await enviarWhatsApp(para, { type: 'template', template: { name: 'hello_world', language: { code: 'en_US' } } });
+      return json(res, 200, { ok: true });
+    } catch (e) { return json(res, 400, { erro: e.message }); }
+  }
+
   // Integração com outros sistemas (webhook de saída)
   if (p === '/api/integracao' && req.method === 'POST') {
     const url = String(corpo.url || '').trim();
@@ -930,9 +1016,9 @@ async function rotas(req, res) {
     return json(res, 200, lista);
   }
   if (p === '/api/contatos.csv') {
-    const linhas = [['usuario', 'nome', 'email', 'whatsapp', 'tags', 'origem', 'primeiro_contato', 'ultima_interacao'].join(',')];
+    const linhas = [['canal', 'usuario', 'nome', 'email', 'whatsapp', 'tags', 'origem', 'primeiro_contato', 'ultima_interacao'].join(',')];
     for (const c of Object.values(db.contatos)) {
-      linhas.push([c.username, c.nome, c.email, c.whatsapp, c.tags.join(' | '), c.origem || '', new Date(c.primeiroContato).toISOString(), new Date(c.ultimaInteracao).toISOString()].map(csv).join(','));
+      linhas.push([canalDoContato(c.id), c.username, c.nome, c.email, c.whatsapp, c.tags.join(' | '), c.origem || '', new Date(c.primeiroContato).toISOString(), new Date(c.ultimaInteracao).toISOString()].map(csv).join(','));
     }
     res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="contatos.csv"' });
     return res.end('﻿' + linhas.join('\n'));
@@ -945,7 +1031,7 @@ async function rotas(req, res) {
 
   if (p === '/api/disparo' && req.method === 'POST') {
     const agora = Date.now();
-    const alvos = Object.values(db.contatos).filter((c) => agora - c.ultimaMensagem < JANELA_24H && (!corpo.tag || c.tags.includes(corpo.tag)));
+    const alvos = Object.values(db.contatos).filter((c) => agora - c.ultimaMensagem < JANELA_24H && (!corpo.tag || c.tags.includes(corpo.tag)) && (!corpo.canal || canalDoContato(c.id) === corpo.canal));
     if (!corpo.mensagem) return json(res, 400, { erro: 'Escreva a mensagem' });
     json(res, 200, { enviando: alvos.length });
     let ok = 0;

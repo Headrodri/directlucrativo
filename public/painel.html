@@ -160,7 +160,9 @@
     <section data-sec="disparo" class="oculto">
       <div class="card">
         <h2>Enviar mensagem em massa</h2>
-        <div class="aviso">Regra do Instagram: só dá para enviar para quem <b>mandou mensagem no seu direct nas últimas 24h</b>. Quem só comentou não entra.</div>
+        <div class="aviso">Regra da Meta: só dá para enviar para quem <b>mandou mensagem nas últimas 24h</b> (no direct ou no WhatsApp). Quem só comentou não entra.</div>
+        <label>Canal</label>
+        <select id="dCanal" onchange="contarAlvo()"><option value="">Instagram e WhatsApp</option><option value="instagram">Só Instagram</option><option value="whatsapp">Só WhatsApp</option></select>
         <label>Para quem</label>
         <select id="dTag" onchange="contarAlvo()"></select>
         <div id="dAlvo" class="dica"></div>
@@ -199,6 +201,21 @@
           <button class="btn sec" onclick="conectar()">Reativar conexão</button>
         </div>
         <div class="dica">Você só mexe aqui para conectar a primeira vez, trocar de conta ou se algo der erro.</div>
+      </div>
+      <div class="card">
+        <h2>WhatsApp</h2>
+        <div id="statusWa" class="dica"></div>
+        <div class="dica">Na Meta: app → <b>WhatsApp → Configuração da API</b>. Copie a <b>Identificação do número de telefone</b> (Phone number ID) e, se tiver, um <b>token permanente</b> de usuário do sistema. Sem token próprio, o sistema usa a conexão da Meta que já existe.</div>
+        <label>Identificação do número de telefone (Phone number ID)</label>
+        <input id="waPhoneId" placeholder="123456789012345" inputmode="numeric">
+        <label>Identificação da conta do WhatsApp Business (opcional)</label>
+        <input id="waWabaId" placeholder="123456789012345" inputmode="numeric">
+        <label>Token de acesso (opcional, fica guardado no servidor)</label>
+        <input id="waToken" type="password" placeholder="Deixe em branco para manter o atual" autocomplete="off">
+        <div class="linha" style="margin-top:12px"><button class="btn" onclick="conectarWhatsApp()">Conectar WhatsApp</button><button class="btn perigo" id="waDesconectar" onclick="desconectarWhatsApp()">Desconectar</button></div>
+        <h3>Mensagem de teste</h3>
+        <div class="linha"><input id="waTestePara" placeholder="5511912345678 (com DDI e DDD)" inputmode="numeric" style="flex:1;min-width:200px"><button class="btn sec" onclick="testarWhatsApp()">Enviar teste</button></div>
+        <div class="dica">O teste usa o modelo "hello_world", que a Meta aprova em toda conta. Com o número de teste da Meta, o destino precisa estar cadastrado lá como destinatário.</div>
       </div>
       <div class="card">
         <h2>Mensagem de boas-vindas</h2>
@@ -250,10 +267,14 @@
     <h3>1. Quando disparar</h3>
     <select id="edGatilho" onchange="trocarGatilho()">
       <option value="comentario">Alguém comentar em um post ou Reels</option>
-      <option value="dm">Alguém mandar mensagem no direct</option>
+      <option value="dm">Alguém mandar mensagem (direct ou WhatsApp)</option>
       <option value="story">Alguém responder ou me mencionar no Story</option>
       <option value="mencao">Alguém me mencionar em post ou comentário de outra pessoa</option>
     </select>
+    <div id="blocoCanal">
+      <label>Em qual canal?</label>
+      <select id="edCanal"><option value="instagram">Direct do Instagram</option><option value="whatsapp">WhatsApp</option><option value="todos">Os dois</option></select>
+    </div>
     <div id="dicaMencao" class="dica">A Meta só permite responder em público nesse caso (não dá para mandar direct). Deixe "Responder qualquer texto" marcado para responder toda menção.</div>
 
     <div id="blocoPost">
@@ -380,12 +401,12 @@ async function carregar() {
     <div class="auto">
       <div style="cursor:pointer;flex:1" onclick="abrirEditor('${a.id}')">
         <div class="nome">${esc(a.nome)}</div>
-        <div class="info"><span class="pill cinza">${NOMES[a.gatilho]}</span>${a.qualquer ? 'qualquer texto' : esc(a.palavras.join(', ') || '—')}${a.postId === '__proximo__' ? ' · <b>aguardando o próximo post</b>' : a.postLegenda ? ' · post: ' + esc(a.postLegenda.slice(0, 40)) : ''}${a.coletar ? ' · pede ' + a.coletar : ''}${a.soSeguidores ? ' · só seguidores' : ''} · <b>${a.disparos || 0}</b> disparos${a.botaoLink ? ` · <b>${a.cliquesUnicos || 0}</b> cliques${a.disparos ? ' (' + Math.round(100 * (a.cliquesUnicos || 0) / a.disparos) + '%)' : ''}` : ''}</div>
+        <div class="info"><span class="pill cinza">${a.gatilho === 'dm' && a.canal === 'whatsapp' ? 'WhatsApp' : a.gatilho === 'dm' && a.canal === 'todos' ? 'Direct + WhatsApp' : NOMES[a.gatilho]}</span>${a.qualquer ? 'qualquer texto' : esc(a.palavras.join(', ') || '—')}${a.postId === '__proximo__' ? ' · <b>aguardando o próximo post</b>' : a.postLegenda ? ' · post: ' + esc(a.postLegenda.slice(0, 40)) : ''}${a.coletar ? ' · pede ' + a.coletar : ''}${a.soSeguidores ? ' · só seguidores' : ''} · <b>${a.disparos || 0}</b> disparos${a.botaoLink ? ` · <b>${a.cliquesUnicos || 0}</b> cliques${a.disparos ? ' (' + Math.round(100 * (a.cliquesUnicos || 0) / a.disparos) + '%)' : ''}` : ''}</div>
       </div>
       <label class="sw" title="Ligar/desligar"><input type="checkbox" ${a.ativa ? 'checked' : ''} onchange="alternar('${a.id}', this.checked)"><span></span></label>
     </div>`).join('') : '<div class="vazio">Nenhuma automação ainda. Crie a primeira: alguém comenta “QUERO” e recebe o link no direct.</div>';
 
-  $('tabHist').innerHTML = E.historico.length ? E.historico.map((h) => `<tr><td>${quando(h.em)}</td><td><span class="pill ${h.tipo === 'erro' ? 'off' : 'cinza'}">${esc(h.tipo)}</span></td><td>${h.contato ? '@' + esc(h.contato) : ''}</td><td>${esc(h.texto)}</td><td>${esc(h.automacao)}</td></tr>`).join('') : '<tr><td colspan="5" class="vazio">Nada ainda.</td></tr>';
+  $('tabHist').innerHTML = E.historico.length ? E.historico.map((h) => `<tr><td>${quando(h.em)}</td><td><span class="pill ${h.tipo === 'erro' ? 'off' : 'cinza'}">${esc(h.tipo)}</span></td><td>${h.contato ? (h.contato.startsWith('+') ? esc(h.contato) : '@' + esc(h.contato)) : ''}</td><td>${esc(h.texto)}</td><td>${esc(h.automacao)}</td></tr>`).join('') : '<tr><td colspan="5" class="vazio">Nada ainda.</td></tr>';
 
   $('statusConta').innerHTML = E.conta.conectada ? `Conectado como <b>@${esc(E.conta.username)}</b> desde ${E.conta.tokenAtualizadoEm ? new Date(E.conta.tokenAtualizadoEm).toLocaleDateString('pt-BR') : '—'}.` : 'Nenhuma conta conectada.';
   const tipos = { unificado: 'login unificado da Meta', instagram: 'login do Instagram (renovado sozinho a cada 20 dias)' };
@@ -412,6 +433,7 @@ function abrirEditor(id) {
   $('edNome').value = a.nome || ''; $('edGatilho').value = a.gatilho; $('edPalavras').value = (a.palavras || []).join(', ');
   $('edQualquer').checked = !!a.qualquer; $('edExata').checked = !!a.exata; $('edMencao').checked = !!a.mencao;
   $('edPublicas').value = (a.respostasPublicas || []).join('\n'); $('edColetar').value = a.coletar || ''; $('edPergunta').value = a.perguntaColeta || '';
+  $('edCanal').value = a.canal || 'instagram';
   $('edMsg').value = a.mensagem || ''; $('edBt').value = a.botaoTexto || ''; $('edLink').value = a.botaoLink || ''; $('edTag').value = a.tag || ''; $('edAtiva').checked = a.ativa !== false;
   $('edSeguidores').checked = !!a.soSeguidores; $('edMsgSeguir').value = a.mensagemSeguir || ''; $('edBtSeguir').value = a.botaoSeguir || '';
   $('edExcluir').style.display = id ? '' : 'none';
@@ -436,6 +458,7 @@ function ajustarCampos() {
   $('blocoPost').style.display = g === 'comentario' ? '' : 'none';
   $('blocoPublica').style.display = g === 'comentario' || g === 'mencao' ? '' : 'none';
   $('blocoDm').style.display = g === 'mencao' ? 'none' : '';
+  $('blocoCanal').style.display = g === 'dm' ? '' : 'none';
   $('dicaMencao').style.display = g === 'mencao' ? '' : 'none';
   $('blocoPublica').querySelector('h3').textContent = g === 'mencao' ? '2. Resposta pública na menção' : '2. Resposta no comentário (pública)';
   $('blocoMencao').style.display = g === 'story' ? '' : 'none';
@@ -471,7 +494,7 @@ async function salvarAuto() {
     postId: postSel.id, postLegenda: postSel.legenda, respostasPublicas: $('edPublicas').value,
     coletar: $('edColetar').value, perguntaColeta: $('edPergunta').value, mensagem: $('edMsg').value,
     soSeguidores: $('edSeguidores').checked, mensagemSeguir: $('edMsgSeguir').value, botaoSeguir: $('edBtSeguir').value,
-    botaoTexto: $('edBt').value, botaoLink: $('edLink').value.trim(), tag: $('edTag').value, ativa: $('edAtiva').checked,
+    botaoTexto: $('edBt').value, botaoLink: $('edLink').value.trim(), tag: $('edTag').value, ativa: $('edAtiva').checked, canal: $('edCanal').value,
   };
   if (!corpo.qualquer && !corpo.palavras.trim() && !(corpo.gatilho === 'story' && corpo.mencao)) return toast('Coloque pelo menos uma palavra-chave');
   if (corpo.gatilho === 'mencao') { if (!corpo.respostasPublicas.trim()) return toast('Escreva pelo menos uma resposta pública'); }
@@ -494,18 +517,19 @@ async function carregarContatos() { contatos = await api('/api/contatos'); desen
 function desenharContatos() {
   const q = ($('buscaContato').value || '').toLowerCase();
   const lista = contatos.filter((c) => !q || [c.username, c.nome, c.email, c.whatsapp, c.origem, ...(c.tags || [])].join(' ').toLowerCase().includes(q));
-  $('tabContatos').innerHTML = lista.length ? lista.map((c) => `<tr><td>${c.username ? '@' + esc(c.username) : '<span class="dica">' + esc(c.id) + '</span>'}</td><td>${esc(c.email)}</td><td>${esc(c.whatsapp)}</td><td>${c.tags.map((t) => `<span class="pill">${esc(t)}</span>`).join('')}</td><td>${esc(c.origem || '—')}</td><td>${quando(c.ultimaInteracao)}</td><td><button class="btn perigo" style="padding:4px 10px" onclick="apagarContato('${c.id}')">Apagar</button></td></tr>`).join('') : '<tr><td colspan="7" class="vazio">Ninguém ainda.</td></tr>';
+  $('tabContatos').innerHTML = lista.length ? lista.map((c) => `<tr><td>${c.canal === 'whatsapp' || String(c.id).startsWith('wa:') ? '<span class="pill">WhatsApp</span> ' : ''}${c.username ? (c.username.startsWith('+') ? esc(c.username) : '@' + esc(c.username)) : '<span class="dica">' + esc(c.id) + '</span>'}</td><td>${esc(c.email)}</td><td>${esc(c.whatsapp)}</td><td>${c.tags.map((t) => `<span class="pill">${esc(t)}</span>`).join('')}</td><td>${esc(c.origem || '—')}</td><td>${quando(c.ultimaInteracao)}</td><td><button class="btn perigo" style="padding:4px 10px" onclick="apagarContato('${c.id}')">Apagar</button></td></tr>`).join('') : '<tr><td colspan="7" class="vazio">Ninguém ainda.</td></tr>';
 }
 async function apagarContato(id) { if (!confirm('Apagar este contato e os dados dele?')) return; await api('/api/contatos/' + id, { method: 'DELETE' }); carregarContatos(); }
 function contarAlvo() {
   const tag = $('dTag').value, agora = Date.now();
-  const n = contatos.filter((c) => agora - c.ultimaMensagem < 864e5 && (!tag || c.tags.includes(tag))).length;
+  const canal = $('dCanal').value;
+  const n = contatos.filter((c) => agora - c.ultimaMensagem < 864e5 && (!tag || c.tags.includes(tag)) && (!canal || (String(c.id).startsWith('wa:') ? 'whatsapp' : 'instagram') === canal)).length;
   $('dAlvo').textContent = n + ' pessoa(s) vão receber agora.';
 }
 async function disparar() {
   if (!$('dMsg').value.trim()) return toast('Escreva a mensagem');
   if (!confirm('Enviar agora?')) return;
-  const r = await api('/api/disparo', { method: 'POST', body: { tag: $('dTag').value, mensagem: $('dMsg').value, botaoTexto: $('dBt').value, botaoLink: $('dLink').value.trim() } });
+  const r = await api('/api/disparo', { method: 'POST', body: { tag: $('dTag').value, canal: $('dCanal').value, mensagem: $('dMsg').value, botaoTexto: $('dBt').value, botaoLink: $('dLink').value.trim() } });
   toast(`Enviando para ${r.enviando} pessoa(s). Acompanhe no Histórico.`);
 }
 
@@ -513,7 +537,26 @@ async function disparar() {
 function opcoesAutomacoes(sel) {
   return '<option value="">— escolha a automação —</option>' + E.automacoes.map((a) => `<option value="${a.id}" ${a.id === sel ? 'selected' : ''}>${esc(a.nome)}</option>`).join('');
 }
+function desenharWhatsApp() {
+  const w = E.whatsapp || {};
+  $('statusWa').innerHTML = w.conectado ? `Conectado: <b>${esc(w.numero || w.phoneNumberId)}</b>${w.nome ? ' (' + esc(w.nome) + ')' : ''}${w.temTokenProprio ? ' · token próprio' : ' · usando a conexão da Meta'}.` : 'WhatsApp ainda não conectado.';
+  if (document.activeElement?.id !== 'waPhoneId') $('waPhoneId').value = w.phoneNumberId || '';
+  if (document.activeElement?.id !== 'waWabaId') $('waWabaId').value = w.wabaId || '';
+  $('waDesconectar').style.display = w.conectado ? '' : 'none';
+}
+async function conectarWhatsApp() {
+  try { const r = await api('/api/whatsapp', { method: 'POST', body: { phoneNumberId: $('waPhoneId').value, wabaId: $('waWabaId').value, token: $('waToken').value } }); $('waToken').value = ''; toast('WhatsApp conectado: ' + (r.numero || '')); carregar(); }
+  catch (e) { toast(e.message); }
+}
+async function desconectarWhatsApp() {
+  if (!confirm('Desconectar o WhatsApp do Direct Lucrativo?')) return;
+  await api('/api/whatsapp', { method: 'POST', body: { desconectar: true } }); toast('WhatsApp desconectado'); carregar();
+}
+async function testarWhatsApp() {
+  try { await api('/api/whatsapp/teste', { method: 'POST', body: { para: $('waTestePara').value } }); toast('Teste enviado'); } catch (e) { toast(e.message); }
+}
 function desenharAjustesExtras() {
+  desenharWhatsApp();
   const qg = E.perfilDirect?.quebraGelos || [];
   $('listaQG').innerHTML = [0, 1, 2, 3].map((i) => `<div class="linha" style="margin-top:8px">
     <input class="qgPergunta" maxlength="80" placeholder="Pergunta ${i + 1} (ex.: Quero o material grátis)" value="${esc(qg[i]?.pergunta || '')}" style="flex:2;min-width:180px">

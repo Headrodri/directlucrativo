@@ -21,6 +21,7 @@ Automação do Instagram para a sua conta, sem mensalidade de ferramenta. Você 
 | **Disparo em massa** | Manda uma mensagem para quem falou com você nas últimas 24h, com filtro por etiqueta. |
 | **Boas-vindas** | Resposta automática na primeira mensagem de alguém. |
 | **Histórico e testador** | Mostra o que foi disparado e os erros, e testa se uma palavra-chave funciona antes de postar. |
+| **WhatsApp** | Segundo canal, pela Cloud API oficial da Meta. As automações de mensagem escolhem o canal (direct, WhatsApp ou os dois); contatos, etiquetas, cliques, mensagem em massa e integrações valem para os dois. Conecte em Ajustes → WhatsApp. |
 | **Métricas de clique** | O link do botão passa pelo servidor (`/l/código`) e o painel mostra, em cada automação, quantas pessoas clicaram e a taxa de clique. |
 | **Próximo post** | No editor de comentário, o botão "Próximo post" faz a automação valer só para o primeiro post publicado depois de salva. |
 | **Perguntas e menu do direct** | Em Ajustes: até 4 perguntas de quebra-gelo e até 5 itens de menu fixo, cada um disparando uma automação (ou abrindo um link). |

@@ -22,6 +22,7 @@ global.fetch = async (url, op = {}) => {
   if (/\/\d+$/.test(u.pathname) && (u.searchParams.get('fields') || '').startsWith('mentioned_media')) return r({ mentioned_media: { caption: 'Aula incrível com head_rodri', username: 'aluna.bia' } });
   if (u.pathname.endsWith('/mentions')) return r({ id: 'c77' });
   if (u.pathname.endsWith('/messenger_profile')) return r({ result: 'success' });
+  if (u.pathname.endsWith('/1098') && (u.searchParams.get('fields') || '').includes('display_phone_number')) return r({ display_phone_number: '+55 11 90000-0000', verified_name: 'Head Rodri', id: '1098' });
   if (u.host === 'hook.exemplo') return { ok: true, status: 200, json: async () => ({}) };
   if (/\/(NOVO|VELHO)\d*$/.test(u.pathname) && (u.searchParams.get('fields') || '').includes('timestamp')) return r({ timestamp: u.pathname.includes('NOVO') ? new Date(Date.now() + 60000).toISOString() : '2020-01-01T00:00:00+0000', caption: u.pathname.includes('NOVO') ? 'Reels novo do lançamento' : 'post antigo' });
   if (/\/\d+$/.test(u.pathname) && (u.searchParams.get('fields') || '').includes('is_user_follow_business')) { const id = u.pathname.split('/').pop(); return r({ is_user_follow_business: seguidores.has(id), name: 'Pessoa ' + id, username: 'pessoa' + id }); }
@@ -76,7 +77,7 @@ servidor.listen(0, async () => {
   const msg = JSON.stringify({ object: 'instagram', entry: [{ id: '178414', time: 1, messaging: [{ sender: { id: '777' }, recipient: { id: '178414' }, timestamp: 1, message: { mid: 'x', text: 'quero o ebook' } }] }] });
   await req('POST', '/webhook', msg, { 'x-hub-signature-256': assinar(msg) });
   await espera(300);
-  const dm2 = chamadas.find((c) => c.p === '/v27.0/178414/messages' && c.corpo.recipient.id === '777');
+  const dm2 = chamadas.find((c) => c.p === '/v27.0/178414/messages' && c.corpo?.recipient?.id === '777');
   ok(dm2 && dm2.corpo.message.text === 'Aqui está o ebook', 'respondeu a palavra-chave no direct');
   ok(chamadas.some((c) => c.p === '/v27.0/777' && c.q.fields === 'name,username'), 'buscou o nome de quem mandou');
 
@@ -123,7 +124,7 @@ servidor.listen(0, async () => {
   await req('POST', '/webhook', apagar, { 'x-hub-signature-256': assinar(apagar) }); await espera(300);
   const contatosDepois = JSON.parse((await req('GET', '/api/contatos', null, H)).body);
   ok(!contatosDepois.some((c) => c.id === '777'), 'o contato foi apagado');
-  ok(chamadas.some((c) => c.p.endsWith('/messages') && c.corpo.recipient.id === '777' && /Apagamos/.test(c.corpo.message.text)), 'a pessoa recebeu a confirmação');
+  ok(chamadas.some((c) => c.p.endsWith('/messages') && c.corpo?.recipient?.id === '777' && /Apagamos/.test(c.corpo.message.text)), 'a pessoa recebeu a confirmação');
   est = JSON.parse((await req('GET', '/api/estado', null, H)).body);
   ok(est.historico[0].tipo === 'exclusão' && !est.historico.some((h) => h.contato === 'ana.souza' && h.tipo === 'direct'), 'o Histórico registra a exclusão sem guardar o nome');
 
@@ -152,7 +153,7 @@ servidor.listen(0, async () => {
   chamadas.length = 0;
   const live = JSON.stringify({ object: 'instagram', entry: [{ id: '178414', changes: [{ field: 'live_comments', value: { from: { id: '556', username: 'carla.live' }, comment_id: 'L1', text: 'QUERO', media: { id: 'LIVE1' } } }] }] });
   await req('POST', '/webhook', live, { 'x-hub-signature-256': assinar(live) }); await espera(300);
-  ok(chamadas.some((c) => c.p === '/v27.0/178414/messages' && c.corpo.recipient.comment_id === 'L1'), 'quem comentou QUERO na Live recebeu o direct');
+  ok(chamadas.some((c) => c.p === '/v27.0/178414/messages' && c.corpo?.recipient?.comment_id === 'L1'), 'quem comentou QUERO na Live recebeu o direct');
 
   console.log('\n— 12. Menções em post e comentário de outra pessoa');
   await req('POST', '/api/automacoes', { nome: 'Menções', gatilho: 'mencao', qualquer: true, respostasPublicas: 'Valeu pela menção!' }, H);
@@ -185,7 +186,7 @@ servidor.listen(0, async () => {
   await req('POST', '/webhook', comRef, { 'x-hub-signature-256': assinar(comRef) }); await espera(300);
   cts = JSON.parse((await req('GET', '/api/contatos', null, H)).body);
   ok(cts.find((c) => c.id === '889').origem === 'anuncio-black', 'mensagem vinda do link guarda a origem "anuncio-black"');
-  ok(chamadas.some((c) => c.p.endsWith('/messages') && c.corpo.recipient.id === '889'), 'e a automação da palavra respondeu normalmente');
+  ok(chamadas.some((c) => c.p.endsWith('/messages') && c.corpo?.recipient?.id === '889'), 'e a automação da palavra respondeu normalmente');
   const planilha = (await req('GET', '/api/contatos.csv', null, H)).body;
   ok(/,origem,/.test(planilha.split("\n")[0]) && /"anuncio-black"/.test(planilha), 'a planilha (CSV) tem a coluna origem');
 
@@ -210,7 +211,7 @@ servidor.listen(0, async () => {
   await req('POST', '/api/automacoes', { nome: 'Seguidores DM', gatilho: 'dm', palavras: 'vip', mensagem: 'Link VIP 👇', botaoTexto: 'Entrar', botaoLink: 'https://vip.com', soSeguidores: true, mensagemSeguir: 'Me segue pra liberar, {nome}!', botaoSeguir: 'Liberar' }, H);
   const dmVip = (id, extra) => JSON.stringify({ object: 'instagram', entry: [{ id: '178414', messaging: [{ sender: { id }, recipient: { id: '178414' }, ...extra }] }] });
   const envia = async (b) => { await req('POST', '/webhook', b, { 'x-hub-signature-256': assinar(b) }); await espera(300); };
-  const msgsPara = (id) => chamadas.filter((c) => c.p.endsWith('/messages') && c.corpo.recipient.id === id);
+  const msgsPara = (id) => chamadas.filter((c) => c.p.endsWith('/messages') && c.corpo?.recipient?.id === id);
   // a) quem já segue recebe direto
   seguidores.add('701'); chamadas.length = 0;
   await envia(dmVip('701', { message: { mid: 'v1', text: 'vip' } }));
@@ -241,7 +242,7 @@ servidor.listen(0, async () => {
   seguidores.add('704'); chamadas.length = 0;
   const comVip = JSON.stringify({ object: 'instagram', entry: [{ id: '178414', changes: [{ field: 'comments', value: { from: { id: '704', username: 'pessoa704' }, comment_id: 'CV1', text: 'eu quero vip', media: { id: 'M9' } } }] }] });
   await envia(comVip);
-  const priv = chamadas.find((c) => c.p.endsWith('/messages') && c.corpo.recipient.comment_id === 'CV1');
+  const priv = chamadas.find((c) => c.p.endsWith('/messages') && c.corpo?.recipient?.comment_id === 'CV1');
   ok(priv && priv.corpo.message.attachment.payload.buttons[0].type === 'postback' && priv.corpo.message.attachment.payload.buttons[0].title === 'Quero receber', 'comentário: a resposta privada vai com o botão "Quero receber" (sem link ainda)');
   chamadas.length = 0;
   await envia(dmVip('704', { postback: { mid: 'p3', title: 'Quero receber', payload: priv.corpo.message.attachment.payload.buttons[0].payload } }));
@@ -274,7 +275,7 @@ servidor.listen(0, async () => {
   await envia(comPost('P1', 'VELHO1'));
   ok(!chamadas.some((c) => c.p.endsWith('/messages')), 'comentário num post antigo não dispara');
   await envia(comPost('P2', 'NOVO1'));
-  ok(chamadas.some((c) => c.p.endsWith('/messages') && c.corpo.recipient.comment_id === 'P2'), 'comentário no primeiro post publicado depois dispara');
+  ok(chamadas.some((c) => c.p.endsWith('/messages') && c.corpo?.recipient?.comment_id === 'P2'), 'comentário no primeiro post publicado depois dispara');
   est = JSON.parse((await req('GET', '/api/estado', null, H)).body);
   const lanc = est.automacoes.find((a) => a.nome === 'Lançamento');
   ok(lanc.postId === 'NOVO1' && lanc.postLegenda === 'Reels novo do lançamento', 'a automação passa a valer só para esse post');
@@ -309,6 +310,62 @@ servidor.listen(0, async () => {
   ok(evNovo.headers['X-Direct-Lucrativo-Assinatura'] === 'sha256=' + crypto.createHmac('sha256', segredo).update(corpoBruto).digest('hex'), 'a assinatura confere com a chave secreta');
   r = await req('POST', '/api/integracao/teste', {}, H);
   ok(r.status === 200, 'o botão "Enviar teste" funciona');
+
+  console.log('\n— 20. WhatsApp: conectar o número');
+  r = await req('POST', '/api/whatsapp', { phoneNumberId: '1098', token: 'EAAwa' }, H);
+  est = JSON.parse((await req('GET', '/api/estado', null, H)).body);
+  ok(r.status === 200 && est.whatsapp.conectado && est.whatsapp.numero === '+55 11 90000-0000' && est.whatsapp.temTokenProprio, 'conectou o WhatsApp e mostra o número');
+  ok(!JSON.stringify(est).includes('EAAwa'), 'o token do WhatsApp não aparece para o painel');
+
+  console.log('\n— 21. WhatsApp: palavra-chave, botão com link e dados do contato');
+  await req('POST', '/api/automacoes', { nome: 'Ebook WhatsApp', gatilho: 'dm', canal: 'whatsapp', palavras: 'ebookwa', mensagem: 'Oi {nome}! Seu ebook 👇', botaoTexto: 'Baixar', botaoLink: 'https://ebook.com' }, H);
+  const msgWa = (de, extra) => JSON.stringify({ object: 'whatsapp_business_account', entry: [{ id: 'WABA1', changes: [{ field: 'messages', value: { messaging_product: 'whatsapp', metadata: { phone_number_id: extra?.phoneId || '1098', display_phone_number: '5511900000000' }, contacts: [{ wa_id: de, profile: { name: 'Maria Silva' } }], messages: [{ from: de, id: 'wamid.' + Math.random(), timestamp: '1700000000', ...extra?.msg }] } }] }] });
+  const paraWa = (num) => chamadas.filter((c) => c.p === '/v27.0/1098/messages' && c.corpo.to === num);
+  chamadas.length = 0;
+  await envia(msgWa('5511988887777', { msg: { type: 'text', text: { body: 'Quero o EBOOKWA' } } }));
+  let w1 = paraWa('5511988887777')[0];
+  ok(w1 && w1.q.access_token === 'EAAwa' && w1.corpo.messaging_product === 'whatsapp', 'respondeu pelo WhatsApp usando o token do WhatsApp');
+  ok(w1.corpo.type === 'interactive' && w1.corpo.interactive.type === 'cta_url' && w1.corpo.interactive.body.text === 'Oi Maria! Seu ebook 👇' && w1.corpo.interactive.action.parameters.display_text === 'Baixar' && destinoReal(w1.corpo.interactive.action.parameters.url) === 'https://ebook.com', 'mandou a mensagem com o botão do link (contado nos cliques) e o primeiro nome');
+  cts = JSON.parse((await req('GET', '/api/contatos', null, H)).body);
+  const cWa = cts.find((c) => c.id === 'wa:5511988887777');
+  ok(cWa && cWa.canal === 'whatsapp' && cWa.whatsapp === '5511988887777' && cWa.username === '+5511988887777' && cWa.nome === 'Maria', 'o contato fica salvo com canal, número e nome');
+
+  console.log('\n— 22. Canal certo para cada automação');
+  chamadas.length = 0;
+  await envia(msgWa('5511977776666', { msg: { type: 'text', text: { body: 'clique' } } })); // automação "Clique" é só do Instagram
+  ok(!paraWa('5511977776666').length, 'automação só do Instagram não responde no WhatsApp');
+  await req('POST', '/api/automacoes', { nome: 'Nos dois', gatilho: 'dm', canal: 'todos', palavras: 'ambos', mensagem: 'Chegou nos dois' }, H);
+  chamadas.length = 0;
+  await envia(msgWa('5511977776666', { msg: { type: 'text', text: { body: 'ambos' } } }));
+  await envia(dmVip('760', { message: { mid: 'b1', text: 'ambos' } }));
+  ok(paraWa('5511977776666').some((c) => c.corpo.text?.body === 'Chegou nos dois') && msgsPara('760').some((c) => c.corpo.message.text === 'Chegou nos dois'), 'automação "os dois" responde no WhatsApp e no Instagram');
+
+  console.log('\n— 23. WhatsApp: coleta e "só seguidores"');
+  await req('POST', '/api/automacoes', { nome: 'Coleta zap', gatilho: 'dm', canal: 'whatsapp', palavras: 'coletazap', coletar: 'whatsapp', soSeguidores: true, mensagem: 'Direto pra você 👇', botaoLink: 'https://direto.com' }, H);
+  chamadas.length = 0;
+  await envia(msgWa('5511966665555', { msg: { type: 'text', text: { body: 'coletazap' } } }));
+  ok(paraWa('5511966665555').some((c) => c.corpo.interactive?.type === 'cta_url' && destinoReal(c.corpo.interactive.action.parameters.url) === 'https://direto.com'), 'no WhatsApp não pergunta o número nem pede para seguir: entrega direto');
+
+  console.log('\n— 24. WhatsApp: botões de resposta');
+  chamadas.length = 0;
+  await envia(msgWa('5511955554444', { msg: { type: 'interactive', interactive: { type: 'button_reply', button_reply: { id: 'DL_AUTO:' + est.automacoes.find((a) => a.nome === 'Clique editada').id, title: 'Quero' } } } }));
+  ok(paraWa('5511955554444').some((c) => c.corpo.interactive?.type === 'cta_url'), 'tocar num botão de resposta dispara a automação no WhatsApp');
+  chamadas.length = 0;
+  await envia(msgWa('5511944443333', { phoneId: '9999', msg: { type: 'text', text: { body: 'ambos' } } }));
+  ok(!chamadas.some((c) => c.p.endsWith('/messages')), 'mensagens de outro número de WhatsApp são ignoradas');
+
+  console.log('\n— 25. Mensagem em massa por canal e teste do WhatsApp');
+  chamadas.length = 0;
+  r = await req('POST', '/api/disparo', { canal: 'whatsapp', mensagem: 'Novidade, {nome}!' }, H);
+  await espera(4000);
+  const massa = chamadas.filter((c) => c.p.endsWith('/messages'));
+  ok(JSON.parse(r.body).enviando >= 4 && massa.length && massa.every((c) => c.p === '/v27.0/1098/messages'), 'disparo "só WhatsApp" vai só para contatos do WhatsApp');
+  chamadas.length = 0;
+  r = await req('POST', '/api/whatsapp/teste', { para: '55 11 98888-7777' }, H);
+  const tpl = chamadas.find((c) => c.p === '/v27.0/1098/messages');
+  ok(r.status === 200 && tpl.corpo.type === 'template' && tpl.corpo.template.name === 'hello_world' && tpl.corpo.to === '5511988887777', 'o teste manda o modelo hello_world para o número digitado');
+  const planilha2 = (await req('GET', '/api/contatos.csv', null, H)).body;
+  ok(planilha2.replace(/^\uFEFF/, '').split('\n')[0].startsWith('canal,') && planilha2.includes('"whatsapp"'), 'a planilha tem a coluna canal');
 
   await espera(500); // deixa o sistema terminar de salvar
   servidor.close(); fs.rmSync(dir, { recursive: true, force: true });
