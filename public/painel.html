@@ -35,13 +35,14 @@
     --grafite:#0E100D; --verde:#9DFF3A; --verde-escuro:#2F6B00; --papel:#F2F5EE;
     --titulo:"Archivo",system-ui,sans-serif; --corpo:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
     /* Tema claro (padrão) */
-    --bg:#FFFFFF; --card:#F4F6F1; --campo:#FFFFFF; --linha:#E2E6DC; --linha-forte:#CDD3C5;
+    --bg:#FFFFFF; --card:#FFFFFF; --campo:#FFFFFF; --linha:#E2E6DC; --linha-forte:#CDD3C5;
     --texto:#0E100D; --suave:#5C6556; --vermelho:#C2362B; --amarelo:#7A5A00;
     --destaque:#2F6B00; --realce:rgba(120,200,40,.16); --realce-forte:rgba(120,200,40,.28);
     --cinza:#E7EBE2; --sel:#FFFFFF; --sombra-sel:0 1px 3px rgba(14,16,13,.14); --placeholder:#8A9283;
     --vidro:rgba(255,255,255,.86); --vidro-card:rgba(244,246,241,.92); --fino:rgba(14,16,13,.07); --sutil:rgba(14,16,13,.02);
     --resumo:#2B3127; --menu-off:#7A8374; --sw-off:#CDD3C5; --fundo-modal:rgba(14,16,13,.35);
     --perigo-borda:#E9B8B2; --lem-borda:#9DBA6A; --aviso-fundo:rgba(255,196,0,.12); --aviso-borda:rgba(200,150,0,.35);
+    --sombra-card:0 1px 2px rgba(14,16,13,.05), 0 8px 24px rgba(14,16,13,.06); --borda-card:transparent; --tile:#F5F7F2;
     --previa:#FFFFFF; --bolha:#EFEFEF; --bolha-texto:#0E100D; --bolha-linha:#DADADA; --bolha-link:#0A66C2;
   }
   [data-tema="escuro"] {
@@ -52,6 +53,7 @@
     --vidro:rgba(14,16,13,.84); --vidro-card:rgba(22,25,21,.91); --fino:rgba(255,255,255,.06); --sutil:rgba(255,255,255,.015);
     --resumo:#D9DED3; --menu-off:#7D8576; --sw-off:#33382F; --fundo-modal:rgba(5,6,5,.8);
     --perigo-borda:#4A2A2A; --lem-borda:#5d6b33; --aviso-fundo:rgba(255,211,92,.08); --aviso-borda:rgba(255,211,92,.3);
+    --sombra-card:none; --borda-card:#272B24; --tile:#1B1F19;
     --previa:#000; --bolha:#262626; --bolha-texto:#fff; --bolha-linha:#3a3a3a; --bolha-link:#6fb6ff;
   }
   * { box-sizing:border-box; }
@@ -64,7 +66,7 @@
   nav button:hover { color:var(--texto); }
   nav button.ativo { color:var(--texto); border-bottom-color:var(--destaque); }
   main { max-width:1000px; margin:0 auto; padding:24px 20px 60px; }
-  .card { background:var(--card); border:1px solid var(--linha); border-radius:16px; padding:20px; margin-bottom:16px; }
+  .card { background:var(--card); border:1px solid var(--borda-card); box-shadow:var(--sombra-card); border-radius:16px; padding:20px; margin-bottom:16px; }
   .grade { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:16px; }
   .num { background:var(--card); border:1px solid var(--linha); border-radius:16px; padding:16px; }
   .num small { color:var(--suave); display:block; font:600 12px var(--corpo); text-transform:uppercase; letter-spacing:.1em; }
@@ -184,6 +186,65 @@
   .ndl b { font:800 12px var(--titulo); color:var(--texto); letter-spacing:.04em; }
   footer.ndl { padding:10px 20px 30px; }
   .oculto { display:none !important; }
+  /* ---------- Início e jornada ---------- */
+  .ola { font:800 32px/1.1 var(--titulo); letter-spacing:-.025em; margin:10px 2px 4px; }
+  .ola-sub { color:var(--suave); margin:0 2px 18px; font-size:16px; }
+  .passos-tit { font:800 18px var(--titulo); }
+  .passos-conta { font:600 13px var(--corpo); color:var(--destaque); flex:none; }
+  .barra { height:8px; border-radius:99px; background:var(--cinza); overflow:hidden; margin:12px 0 6px; }
+  .barra i { display:block; height:100%; background:var(--verde); border-radius:99px; transition:width .6s cubic-bezier(.2,.8,.2,1); }
+  .passo { display:flex; align-items:center; gap:12px; padding:13px 0; border-top:1px solid var(--linha); }
+  .passo:first-child { border-top:0; }
+  .passo .ck { width:30px; height:30px; border-radius:50%; display:grid; place-items:center; font:800 14px var(--titulo); flex:none; border:2px solid var(--linha-forte); color:var(--suave); }
+  .passo.feito .ck { background:var(--verde); border-color:var(--verde); color:var(--grafite); animation:pop .4s ease; }
+  @keyframes pop { 0% { transform:scale(.6); } 70% { transform:scale(1.12); } 100% { transform:scale(1); } }
+  .passo .tx { flex:1; min-width:0; }
+  .passo .tx b { display:block; font:600 16px var(--corpo); }
+  .passo .tx small { display:block; color:var(--suave); font-size:13px; margin-top:1px; }
+  .passo.feito .tx b { color:var(--suave); text-decoration:line-through; text-decoration-color:var(--linha-forte); }
+  .passo .btn { min-height:40px; padding:0 16px; border-radius:99px; font-size:14px; flex:none; }
+  .passo .btn.escuro { background:var(--texto); border-color:var(--texto); color:var(--bg); }
+  .ajuda-teste { background:var(--tile); border-radius:14px; padding:12px 14px; font-size:14px; margin:0 0 10px 42px; }
+  .ajuda-teste ol { margin:6px 0 0; padding-left:18px; }
+  .sec-tit { font:600 12px var(--corpo); color:var(--suave); text-transform:uppercase; letter-spacing:.1em; margin:22px 4px 10px; }
+  .sec-tit .lnk { text-transform:none; letter-spacing:0; font-weight:600; color:var(--destaque); }
+  .tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .tile { background:var(--tile); border-radius:18px; padding:14px 12px; }
+  .tile b { display:block; font:800 24px/1.1 var(--titulo); letter-spacing:-.01em; }
+  .tile small { display:block; color:var(--suave); font-size:12.5px; margin-top:4px; line-height:1.25; }
+  .tile.alerta { background:rgba(229,72,77,.09); } .tile.alerta b { color:#D13438; }
+  .destaque { display:flex; align-items:center; gap:12px; margin-top:12px; padding:16px; border-radius:20px; background:#0E100D; color:#F2F5EE; cursor:pointer; }
+  [data-tema="escuro"] .destaque { background:#1B1F19; border:1px solid #2C3229; }
+  .destaque div { flex:1; } .destaque b { display:block; font:800 16px var(--titulo); } .destaque small { color:#A3AB9C; font-size:13px; }
+  .destaque .btn { min-height:40px; border-radius:99px; padding:0 18px; }
+  .atalhos { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .atalhos .btn { min-height:50px; border-radius:16px; }
+  .opc { margin-top:4px; }
+  /* Ajustes em menu */
+  .aj-grupo { background:var(--card); border:1px solid var(--borda-card); box-shadow:var(--sombra-card); border-radius:18px; overflow:hidden; }
+  .aj-item { display:flex; align-items:center; gap:12px; width:100%; padding:14px; border:0; border-top:1px solid var(--linha); background:none; color:var(--texto); text-align:left; cursor:pointer; font:inherit; }
+  .aj-item:first-child { border-top:0; }
+  .aj-item:hover { background:var(--sutil); }
+  .aj-ic { width:36px; height:36px; border-radius:11px; display:grid; place-items:center; flex:none; }
+  .aj-ic svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+  .aj-item .tx { flex:1; min-width:0; }
+  .aj-item .tx b { display:block; font:600 16px var(--corpo); }
+  .aj-item .tx small { display:block; color:var(--suave); font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .st { font:600 12px var(--corpo); border-radius:99px; padding:3px 10px; flex:none; }
+  .st.ok { background:var(--realce); color:var(--destaque); } .st.no { background:var(--cinza); color:var(--suave); }
+  .aj-seta { color:var(--placeholder); font-size:22px; line-height:1; flex:none; }
+  [data-aj].aj-fora { display:none !important; }
+  .voltar-aj { display:inline-block; font:600 15px var(--corpo); color:var(--destaque); margin:0 0 12px 2px; }
+  details.avancado { margin-top:16px; border-top:1px solid var(--linha); padding-top:12px; }
+  details.avancado summary, details.mais-card summary { cursor:pointer; color:var(--suave); font-weight:600; }
+  details.mais-card summary { color:var(--texto); }
+  details.mais-card[open] summary { margin-bottom:12px; }
+  details#etOrg > summary { list-style:none; cursor:pointer; margin-bottom:0; }
+  details#etOrg > summary::-webkit-details-marker { display:none; }
+  details#etOrg[open] > summary { margin-bottom:10px; }
+  .seta-mais { margin-left:auto; color:var(--suave); font-size:20px; transition:transform .15s; }
+  details#etOrg[open] .seta-mais { transform:rotate(90deg); }
+
   /* ---------- Resultados por post e modelos ---------- */
   #cardPosts .entre { flex-wrap:nowrap; } #cardPosts .entre > .btn { width:auto; margin-top:0; }
   .rp { display:flex; gap:12px; padding:14px 0; border-top:1px solid var(--linha); }
@@ -366,7 +427,7 @@
     header { padding:calc(env(safe-area-inset-top) + 10px) 18px 10px; border-bottom:0; background:var(--vidro); -webkit-backdrop-filter:saturate(1.6) blur(18px); backdrop-filter:saturate(1.6) blur(18px); }
     header .marca img { height:22px; }
     header .linha { gap:8px; flex-wrap:nowrap; }
-    #usuarioTopo, #contaTopo { display:none; }
+    #usuarioTopo, #contaTopo, #planoTopo { display:none !important; }
     header .btn.sec { min-height:34px; padding:0 12px; font-size:13px; border-radius:99px; }
     .pill.plano { padding:5px 10px; }
     nav { position:fixed; left:0; right:0; bottom:0; z-index:8; display:grid; grid-template-columns:repeat(5,1fr); gap:0; padding:6px 6px calc(env(safe-area-inset-bottom) + 6px); border-bottom:0; border-top:1px solid var(--fino); background:var(--vidro); -webkit-backdrop-filter:saturate(1.6) blur(20px); backdrop-filter:saturate(1.6) blur(20px); overflow:visible; }
@@ -431,38 +492,54 @@
     <div class="linha"><span id="usuarioTopo" class="dica" style="margin:0"></span><a id="planoTopo" class="pill plano" href="/vendas#planos" target="_blank" rel="noopener"></a><span id="contaTopo" class="pill cinza">—</span><button class="bt-tema" onclick="trocarTema()" aria-label="Trocar fundo claro/escuro" title="Fundo claro ou escuro"><svg class="sol" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="lua" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button><button class="btn sec" onclick="sair()">Sair</button></div>
   </header>
   <nav>
-    <button data-aba="automacoes" class="ativo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg><span>Automações</span></button>
+    <button data-aba="inicio" class="ativo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Início</span></button>
+    <button data-aba="automacoes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg><span>Automações</span></button>
     <button data-aba="conversas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.5-4.9A8 8 0 1 1 21 12z"/></svg><span>Conversas</span><b class="badge oculto" id="badgeConv"></b></button>
     <button data-aba="contatos"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.4 3.5 5.2"/></svg><span>Contatos</span></button>
-    <button data-aba="disparo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 10 14"/><path d="M21 3 14.5 21l-4.5-7-7-4.5L21 3z"/></svg><span>Disparo</span></button>
+    
     
     <button data-aba="ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Ajustes</span></button>
   </nav>
   <main>
-    <h1 class="titulo-aba" id="tituloAba">Automações</h1>
+    <h1 class="titulo-aba oculto" id="tituloAba">Início</h1>
     <div id="avisos"></div>
 
+    <!-- INÍCIO -->
+    <section data-sec="inicio">
+      <h1 class="ola" id="ola">Olá</h1>
+      <p class="ola-sub" id="olaSub"></p>
+      <div class="card passos-card" id="cardPassos">
+        <div class="entre" style="flex-wrap:nowrap"><b class="passos-tit" id="passosTit">Primeiros passos</b><span class="passos-conta" id="passosConta"></span></div>
+        <div class="barra"><i id="passosBarra"></i></div>
+        <div id="listaPassos"></div>
+      </div>
+      <div id="blocoOpcional"></div>
+      <div id="blocoDia">
+        <div class="sec-tit">Seus últimos 7 dias</div>
+        <div class="tiles" id="tiles"></div>
+        <div class="destaque oculto" id="destaqueEspera" onclick="irPara('conversas');filtrarConversas('precisa')"><div><b id="destaqueTxt"></b><small>Responda antes de fechar a janela de 24h</small></div><span class="btn">Abrir</span></div>
+        <div class="entre sec-tit" style="flex-wrap:nowrap"><span>Posts que mais funcionam</span><button class="lnk" id="verTodosPosts" onclick="todosPosts=!todosPosts;desenharResultadosPosts()">Ver todos</button></div>
+        <div class="card" id="cardPosts" style="padding:6px 16px"><div id="listaPosts"></div></div>
+        <div class="sec-tit">Atalhos</div>
+        <div class="atalhos"><button class="btn" onclick="abrirModelos('nova')">+ Nova automação</button><button class="btn sec" onclick="irPara('disparo')">Enviar mensagem</button></div>
+      </div>
+    </section>
+
     <!-- AUTOMAÇÕES -->
-    <section data-sec="automacoes">
-      <div class="grade" id="numeros"></div>
+    <section data-sec="automacoes" class="oculto">
       <div class="card">
-        <div class="entre"><h2 style="margin:0">Suas automações</h2><div class="linha" style="gap:8px"><button class="btn sec" onclick="irPara('historico')">Histórico</button><button class="btn" onclick="abrirModelos('nova')">+ Nova automação</button></div></div>
+        <div class="entre"><h2 style="margin:0">Suas automações</h2><button class="btn" onclick="abrirModelos('nova')">+ Nova automação</button></div>
         <div id="listaAuto" style="margin-top:8px"></div>
       </div>
-      <div class="card" id="cardPosts">
-        <div class="entre"><h2 style="margin:0">Resultados por post</h2><button class="btn sec mini" onclick="carregarResultadosPosts(true)">Atualizar</button></div>
-        <div class="dica" style="margin-top:4px">Do comentário até a venda: qual conteúdo traz contatos e vende. Cliques, dados e vendas contam para o post onde a pessoa comentou primeiro.</div>
-        <div id="listaPosts"></div>
-      </div>
-      <div class="card">
-        <h2>Testar palavra-chave</h2>
+      <details class="card mais-card">
+        <summary><h2 style="margin:0;display:inline">Testar uma palavra-chave</h2></summary>
         <div class="linha">
           <select id="simTipo" style="width:auto"><option value="comentario">Comentário</option><option value="dm">Direct</option><option value="story">Resposta ao story</option><option value="mencao">Menção</option></select>
           <input id="simTexto" placeholder="Digite como se fosse o seguidor, ex: eu quero" style="flex:1;min-width:180px">
           <button class="btn sec" onclick="simular()">Testar</button>
         </div>
         <div id="simRes" class="dica"></div>
-      </div>
+      </details>
     </section>
 
     <!-- CONVERSAS -->
@@ -481,7 +558,7 @@
     <section data-sec="contatos" class="oculto">
       <div class="card">
         <div class="entre"><h2 style="margin:0">Contatos</h2>
-          <div class="linha"><input id="buscaContato" placeholder="Buscar @, e-mail, tag…" oninput="desenharContatos()" style="width:220px"><a class="btn sec" href="/api/contatos.csv" style="text-decoration:none">Baixar planilha (CSV)</a></div>
+          <div class="linha"><input id="buscaContato" placeholder="Buscar @, e-mail, tag…" oninput="desenharContatos()" style="width:220px"><button class="btn" onclick="irPara('disparo')">Enviar mensagem</button><a class="btn sec" href="/api/contatos.csv" style="text-decoration:none">Baixar planilha (CSV)</a></div>
         </div>
         <div style="overflow-x:auto;margin-top:12px"><table class="tabContatos"><thead><tr><th>Usuário</th><th>E-mail</th><th>WhatsApp</th><th>Tags</th><th>Origem</th><th>Última interação</th><th></th></tr></thead><tbody id="tabContatos"></tbody></table></div>
       </div>
@@ -490,7 +567,8 @@
     <!-- DISPARO -->
     <section data-sec="disparo" class="oculto">
       <div class="card" data-recurso="disparo">
-        <h2>Enviar mensagem em massa</h2>
+        <button class="lnk voltar-aj" onclick="irPara('contatos')">‹ Contatos</button>
+        <h2>Enviar mensagem para vários contatos</h2>
         <div class="aviso">Regra da Meta: só dá para enviar para quem <b>mandou mensagem nas últimas 24h</b> (no direct ou no WhatsApp). Quem só comentou não entra.</div>
         <label>Canal</label>
         <select id="dCanal" onchange="contarAlvo()"><option value="">Instagram e WhatsApp</option><option value="instagram">Só Instagram</option><option value="whatsapp">Só WhatsApp</option></select>
@@ -509,6 +587,7 @@
 
     <!-- HISTÓRICO -->
     <section data-sec="historico" class="oculto">
+      <button class="lnk voltar-aj" onclick="irPara('ajustes')">‹ Ajustes</button>
       <div class="card">
         <div class="entre"><h2 style="margin:0">O que aconteceu</h2><button class="btn sec" onclick="carregar()">Atualizar</button></div>
         <div style="overflow-x:auto;margin-top:10px"><table><thead><tr><th>Quando</th><th>Evento</th><th>Quem</th><th>Detalhe</th><th>Automação</th></tr></thead><tbody id="tabHist"></tbody></table></div>
@@ -517,7 +596,15 @@
 
     <!-- AJUSTES -->
     <section data-sec="ajustes" class="oculto">
-      <div class="card">
+      <div id="ajMenu"></div>
+      <div id="ajTopo" class="oculto"><button class="lnk voltar-aj" onclick="abrirAjuste('')">‹ Ajustes</button></div>
+      <div data-aj="perfil" class="card">
+        <h2>Aparência</h2>
+        <div class="seg" id="segTema" style="grid-template-columns:1fr 1fr"><button type="button" data-t="claro" onclick="definirTema('claro')">☀️ Claro</button><button type="button" data-t="escuro" onclick="definirTema('escuro')">🌙 Escuro</button></div>
+        <button class="btn sec" style="margin-top:14px;width:100%" onclick="abrirContas()">Minhas contas</button>
+        <a class="btn sec" style="margin-top:10px;width:100%" href="/vendas#planos" target="_blank" rel="noopener" id="perfilPlano">Ver planos</a>
+      </div>
+      <div data-aj="perfil" class="card">
         <h2>Minha conta</h2>
         <div id="avisoSenha" class="aviso oculto">Crie o seu e-mail e uma senha. Depois disso, a senha antiga do painel deixa de valer.</div>
         <label>Nome</label><input id="mcNome" autocomplete="name">
@@ -526,28 +613,30 @@
         <label>Nova senha (mínimo 8 caracteres)</label><input id="mcNovaSenha" type="password" autocomplete="new-password" placeholder="Deixe em branco para não trocar">
         <div style="margin-top:12px"><button class="btn" onclick="salvarMinhaConta()">Salvar</button></div>
       </div>
-      <div class="card oculto" id="cardClientes">
+      <div data-aj="clientes" class="card oculto" id="cardClientes">
         <div class="entre"><h2 style="margin:0">Clientes</h2><button class="btn sec" onclick="carregarClientes()">Atualizar</button></div>
         <div class="dica">Só você vê este quadro. Troque o plano de um cliente aqui (por exemplo, depois de confirmar o pagamento na Cakto).</div>
         <div style="overflow-x:auto;margin-top:10px"><table><thead><tr><th>Cliente</th><th>Instagram</th><th>Automações</th><th>Contatos</th><th>Desde</th><th>Plano</th><th></th></tr></thead><tbody id="tabClientes"></tbody></table></div>
       </div>
-      <div class="card">
-        <h2>Conta do Instagram</h2>
+      <div data-aj="instagram" class="card">
+        <h2>Instagram</h2>
         <div id="statusConta" class="dica"></div>
         <div id="infoToken" class="dica"></div>
         <div id="blocoLoginMeta" class="oculto" style="margin-top:14px">
           <a class="btn" href="/conectar">Conectar com Facebook / Instagram</a>
           <div class="dica">Abre o login oficial da Meta. Escolha a sua conta do Instagram e, se aparecer, a página do Facebook ligada a ela.</div>
         </div>
-        <label>Ou cole um token gerado na Meta</label>
+        <details class="avancado"><summary>Avançado</summary>
+        <label>Colar um token gerado na Meta</label>
         <input id="novoToken" placeholder="Cole aqui o token de acesso" autocomplete="off">
         <div class="linha" style="margin-top:12px">
           <button class="btn sec" onclick="salvarToken()">Salvar token e conectar</button>
           <button class="btn sec" onclick="conectar()">Reativar conexão</button>
         </div>
-        <div class="dica">Você só mexe aqui para conectar a primeira vez, trocar de conta ou se algo der erro.</div>
+        <div class="dica">Só use se o suporte pedir ou se algo der erro.</div>
+        </details>
       </div>
-      <div class="card" data-recurso="whatsapp">
+      <div data-aj="whatsapp" class="card" data-recurso="whatsapp">
         <h2>WhatsApp</h2>
         <div id="statusWa" class="dica"></div>
         <div class="dica">Na Meta: app → <b>WhatsApp → Configuração da API</b>. Copie a <b>Identificação do número de telefone</b> (Phone number ID) e, se tiver, um <b>token permanente</b> de usuário do sistema. Sem token próprio, o sistema usa a conexão da Meta que já existe.</div>
@@ -562,7 +651,7 @@
         <div class="linha"><input id="waTestePara" placeholder="5511912345678 (com DDI e DDD)" inputmode="numeric" style="flex:1;min-width:200px"><button class="btn sec" onclick="testarWhatsApp()">Enviar teste</button></div>
         <div class="dica">O teste usa o modelo "hello_world", que a Meta aprova em toda conta. Com o número de teste da Meta, o destino precisa estar cadastrado lá como destinatário.</div>
       </div>
-      <div class="card" id="cardLinkWa">
+      <div data-aj="links" class="card" id="cardLinkWa">
         <h2>Link "Me chame no WhatsApp"</h2>
         <div class="dica" style="margin-top:0">Coloque na página de obrigado ou no direct. A pessoa toca, o WhatsApp abre com a mensagem pronta e ela só aperta enviar. Como foi ela quem escreveu primeiro, você pode responder de graça nas 24 horas seguintes.</div>
         <label for="wlNum">Seu número de WhatsApp (com DDD)</label>
@@ -573,7 +662,7 @@
         <div class="linha"><input id="wlLink" readonly placeholder="Preencha o número" style="flex:1;min-width:200px"><button class="btn" onclick="copiarLinkWa()">Copiar</button></div>
         <div class="dica">Para entregar na hora: crie uma automação "Alguém mandar mensagem", canal WhatsApp, com uma palavra dessa mensagem (por exemplo, <b>bônus</b>). Disponível no plano Business.</div>
       </div>
-      <div class="card" id="cardCakto">
+      <div data-aj="cakto" class="card" id="cardCakto">
         <h2>Vendas com a Cakto</h2>
         <div class="dica" style="margin-top:0">Quando alguém compra, a Cakto avisa o Direct Lucrativo. Quem comprou vira <b>cliente</b> (etiqueta) e quem abandonou o checkout recebe um lembrete no direct. A pessoa é encontrada pelo <b>e-mail</b> ou <b>WhatsApp</b> que ela passou numa automação.</div>
         <div id="caktoPassos" class="passos">
@@ -601,7 +690,7 @@
         <h3>Últimas vendas</h3>
         <div id="caktoVendas"></div>
       </div>
-      <div class="card">
+      <div data-aj="humano" class="card">
         <h2>Falar com uma pessoa</h2>
         <div class="dica" style="margin-top:0">Um botão no fim de todo fluxo. Quem tocar nele fica com o robô pausado e aparece em <b>Conversas → Precisa de você</b>.</div>
         <label class="check"><input type="checkbox" id="fpAtivo"> Mostrar o botão no fim dos fluxos</label>
@@ -609,13 +698,13 @@
         <label>Resposta quando a pessoa tocar</label><textarea id="fpResposta" maxlength="640" placeholder="Certo! Já já eu te respondo por aqui 🙌"></textarea>
         <div style="margin-top:12px"><button class="btn" onclick="salvarFalarComPessoa()">Salvar</button></div>
       </div>
-      <div class="card">
+      <div data-aj="respostas" class="card">
         <h2>Respostas prontas</h2>
         <div class="dica" style="margin-top:0">Textos que você usa sempre (preço, formas de pagamento, horário). Na conversa, é só tocar em "Resposta pronta".</div>
         <div id="listaRespostas"></div>
         <div class="linha" style="margin-top:10px"><button class="btn sec" onclick="novaResposta()">+ Resposta</button><button class="btn" onclick="salvarRespostas()">Salvar</button></div>
       </div>
-      <div class="card">
+      <div data-aj="boasvindas" class="card">
         <h2>Mensagem de boas-vindas</h2>
         <div class="dica">Enviada só na primeira vez que alguém te chama no direct e a mensagem não bate com nenhuma automação.</div>
         <label class="check"><input type="checkbox" id="bvAtiva"> Ativar boas-vindas</label>
@@ -623,7 +712,7 @@
         <textarea id="bvMsg"></textarea>
         <div style="margin-top:12px"><button class="btn" onclick="salvarBoasVindas()">Salvar</button></div>
       </div>
-      <div class="card" data-recurso="perfilDirect">
+      <div data-aj="boasvindas" class="card" data-recurso="perfilDirect">
         <h2>Perguntas e menu do direct</h2>
         <div class="dica">As <b>perguntas de quebra-gelo</b> aparecem para quem abre o seu direct pela primeira vez (até 4). O <b>menu fixo</b> fica sempre disponível na conversa (até 5 itens). Cada item dispara uma automação, que pode ser de qualquer tipo (o que vale é a mensagem dela).</div>
         <h3>Perguntas de quebra-gelo</h3>
@@ -632,15 +721,15 @@
         <div id="listaMenu"></div>
         <div style="margin-top:14px"><button class="btn" onclick="salvarPerfilDirect()">Salvar no Instagram</button></div>
       </div>
-      <div class="card" data-recurso="linksCodigo">
-        <h2>Links com código (ig.me)</h2>
+      <div data-aj="links" class="card" data-recurso="linksCodigo">
+        <h2>Links de origem</h2>
         <div class="dica">Quem entrar no direct por um desses links ganha a etiqueta com o código, e a planilha mostra a coluna "origem". Use um código por lugar: bio, anuncio-black, stories, site.</div>
         <label>Código</label>
         <input id="refCodigo" placeholder="bio" oninput="gerarLinkRef()">
         <div class="linha" style="margin-top:10px"><input id="refLink" readonly style="flex:1;min-width:200px"><button class="btn sec" onclick="copiarLinkRef()">Copiar</button></div>
       </div>
-      <div class="card" data-recurso="integracoes">
-        <h2>Integrações (webhook)</h2>
+      <div data-aj="integracoes" class="card" data-recurso="integracoes">
+        <h2>Integrações (avançado)</h2>
         <div class="dica">Manda os eventos do Direct Lucrativo para outro sistema (Make, Zapier, n8n, planilhas do Google por meio deles, CRM). Eventos: <b>contato.novo</b>, <b>contato.dado_coletado</b>, <b>contato.etiqueta</b>, <b>automacao.disparo</b> e <b>link.clique</b>.</div>
         <label>Endereço que recebe os eventos</label>
         <input id="intUrl" placeholder="https://hook.make.com/...">
@@ -649,7 +738,7 @@
         <div class="dica">Cada envio leva o cabeçalho <b>X-Direct-Lucrativo-Assinatura</b> (sha256 do corpo com esta chave).</div>
         <div class="linha" style="margin-top:12px"><button class="btn" onclick="salvarIntegracao(false)">Salvar</button><button class="btn sec" onclick="testarIntegracao()">Enviar teste</button></div>
       </div>
-      <div class="card" id="cardZerar">
+      <div data-aj="zerar" class="card" id="cardZerar">
         <h2>Zerar e recomeçar</h2>
         <div class="dica" style="margin-top:0">Para limpar os testes. Antes de apagar, o sistema guarda uma cópia de segurança. A conexão do Instagram, do WhatsApp e o seu login nunca são apagados.</div>
         <div class="zerar-item"><div><b>Zerar números</b><span>Disparos e cliques de todas as automações voltam a 0. Contatos, e-mails e WhatsApps continuam.</span></div><button class="btn sec" onclick="zerar('numeros')">Zerar</button></div>
@@ -702,7 +791,6 @@
       <div class="chips" id="chips" onclick="$('edPalavras').focus()"><input id="edPalavras" placeholder="Digite e aperte vírgula" autocomplete="off" autocapitalize="off" enterkeyhint="done"></div>
       <div class="dica">Ex.: quero, link, eu quero. Maiúscula, minúscula e acento não importam.</div>
       <label class="check"><input type="checkbox" id="edQualquer" onchange="ajustarCampos()"> Responder qualquer texto (sem palavra-chave)</label>
-      <label class="check"><input type="checkbox" id="edExata"> Só se a mensagem for exatamente a palavra</label>
       <label class="check" id="blocoMencao"><input type="checkbox" id="edMencao"> Disparar também quando me mencionarem no Story</label>
     </div>
 
@@ -717,14 +805,6 @@
 
     <div class="etapa" id="blocoDm">
     <div class="et-topo"><span class="et-num"></span><h3 id="tituloDm">Conversa no direct</h3></div>
-    <label class="check" style="margin-top:0"><input type="checkbox" id="edSeguidores" onchange="ajustarCampos()"> Só entregar para quem me segue</label>
-    <div id="blocoSeguir">
-      <label>Mensagem pedindo para seguir</label>
-      <textarea id="edMsgSeguir" placeholder="Oi {nome}! Pra receber, é só me seguir (se ainda não segue) e tocar no botão abaixo 👇"></textarea>
-      <label>Texto do botão</label>
-      <input id="edBtSeguir" maxlength="20" placeholder="Quero receber">
-      <div class="dica">Quem já te segue recebe na hora. Quem não segue recebe esta mensagem com o botão e, ao tocar, o sistema confere de novo. No <b>comentário</b>, todo mundo recebe primeiro esta mensagem: a Meta só deixa conferir depois que a pessoa toca no botão.</div>
-    </div>
     <div class="entre fluxo-topo"><span class="dica" id="fluxoResumo" style="margin:0"></span><button type="button" class="btn sec mini" onclick="abrirModelos('blocos')">Usar modelo pronto</button></div>
     <div class="dica" style="margin-top:4px">A conversa em blocos. Cada bloco tem uma mensagem e até 3 botões: o botão leva para outro bloco ou abre um link.</div>
     <div id="avisoFluxo" class="aviso oculto" style="margin:12px 0 0"></div>
@@ -732,14 +812,24 @@
     <button type="button" class="add-bloco" id="btNovoBloco" onclick="novoBloco()">+ Adicionar bloco</button>
     </div>
 
-    <div class="etapa" id="etOrg">
-      <div class="et-topo"><span class="et-num"></span><h3>Organização</h3></div>
+    <details class="etapa" id="etOrg">
+      <summary class="et-topo"><span class="et-num"></span><h3>Mais opções</h3><span class="seta-mais">›</span></summary>
+      <label class="check"><input type="checkbox" id="edExata"> Só se a mensagem for exatamente a palavra</label>
+    <label class="check" ><input type="checkbox" id="edSeguidores" onchange="ajustarCampos()"> Só entregar para quem me segue</label>
+    <div id="blocoSeguir">
+      <label>Mensagem pedindo para seguir</label>
+      <textarea id="edMsgSeguir" placeholder="Oi {nome}! Pra receber, é só me seguir (se ainda não segue) e tocar no botão abaixo 👇"></textarea>
+      <label>Texto do botão</label>
+      <input id="edBtSeguir" maxlength="20" placeholder="Quero receber">
+      <div class="dica">Quem já te segue recebe na hora. Quem não segue recebe esta mensagem com o botão e, ao tocar, o sistema confere de novo. No <b>comentário</b>, todo mundo recebe primeiro esta mensagem: a Meta só deixa conferir depois que a pessoa toca no botão.</div>
+    </div>
+
       <label style="margin-top:4px">Etiqueta para quem passar por aqui (opcional)</label>
       <input id="edTag" placeholder="produto-lucrativo">
       <label class="check"><input type="checkbox" id="edPularClientes"> Não mandar para quem já comprou (cliente pela Cakto)</label>
-      <label class="check"><input type="checkbox" id="edAtiva" checked> Automação ligada</label>
-    </div>
+    </details>
 
+    <label class="check" style="margin-top:18px"><input type="checkbox" id="edAtiva" checked> Automação ligada</label>
     <div class="entre modal-rodape">
       <div class="linha" style="gap:8px;flex-wrap:nowrap"><button class="btn perigo" id="edExcluir" onclick="excluirAuto()">Excluir</button><button class="btn sec" id="edZerar" onclick="zerar('numeros', editando)" title="Zera disparos e cliques desta automação">Zerar números</button></div>
       <button class="btn" onclick="salvarAuto()">Salvar automação</button>
@@ -798,8 +888,111 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const NOMES = { comentario: 'Comentário', dm: 'Direct', story: 'Story', mencao: 'Menção' };
 
+// ---- Início: jornada de primeiros passos e o dia a dia ----
+const reaisCurto = (v) => (v >= 1000 ? 'R$ ' + (v / 1000).toFixed(1).replace('.', ',').replace(',0', '') + ' mil' : 'R$ ' + Math.round(v || 0));
+function saudacao() { const h = new Date().getHours(); return h < 5 ? 'Boa noite' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; }
+let ajudaTeste = false;
+function desenharInicio() {
+  const primeiro = (E.usuario?.nome || '').split(' ')[0];
+  $('ola').textContent = primeiro && primeiro !== 'Administrador' ? `${saudacao()}, ${primeiro}` : saudacao();
+  const passos = [
+    { feito: true, t: 'Criar sua conta', d: 'Pronto!' },
+    { feito: !!E.conta.conectada, t: 'Conectar o Instagram', d: E.conta.conectada ? '@' + E.conta.username + ' conectado' : 'Leva 1 minuto, com o login da Meta', bt: 'Conectar', acao: "irPara('ajustes');abrirAjuste('instagram')" },
+    { feito: E.automacoes.length > 0, t: 'Criar a primeira automação', d: E.automacoes.length ? E.automacoes.length + ' automação(ões) criada(s)' : 'Escolha um modelo pronto · 2 minutos', bt: 'Começar', acao: "abrirModelos('nova')" },
+    { feito: (E.numeros.disparosTotais || 0) > 0, t: 'Fazer um teste', d: E.numeros.disparosTotais ? 'Funcionou! O direct saiu sozinho' : 'Comente a palavra-chave no seu post', bt: 'Ver como', escuro: true, acao: 'ajudaTeste=!ajudaTeste;desenharInicio()' },
+  ];
+  const feitos = passos.filter((x) => x.feito).length, total = passos.length;
+  const chave = 'passosOk:' + (E.contaAtiva?.id || '');
+  const tudo = feitos === total;
+  if (tudo && !localStorage.getItem(chave)) localStorage.setItem(chave, String(Date.now()));
+  const esconder = tudo && Date.now() - Number(localStorage.getItem(chave) || 0) > 3 * 864e5; // some 3 dias depois de concluir
+  $('cardPassos').classList.toggle('oculto', esconder);
+  $('olaSub').textContent = tudo ? 'Seu direct já está trabalhando por você.' : 'Vamos deixar seu direct vendendo sozinho.';
+  $('passosTit').textContent = tudo ? 'Tudo pronto 🎉' : 'Primeiros passos';
+  $('passosConta').textContent = `${feitos} de ${total}`;
+  $('passosBarra').style.width = Math.round((100 * feitos) / total) + '%';
+  const proximo = passos.findIndex((x) => !x.feito);
+  $('listaPassos').innerHTML = passos.map((x, i) => `<div class="passo ${x.feito ? 'feito' : ''}"><span class="ck">${x.feito ? '✓' : i + 1}</span><div class="tx"><b>${esc(x.t)}</b><small>${esc(x.d)}</small></div>${!x.feito && x.bt ? `<button class="btn ${x.escuro || i !== proximo ? 'escuro' : ''}" onclick="${x.acao}">${x.bt}</button>` : ''}</div>${i === 3 && ajudaTeste && !x.feito ? `<div class="ajuda-teste"><b>Como testar:</b><ol><li>Abra um post que tenha automação.</li><li>Peça para alguém (ou outra conta sua) comentar a palavra-chave.</li><li>Em segundos chega o direct. Este passo fica ✓ sozinho.</li></ol></div>` : ''}`).join('');
+  // Opcionais
+  const opc = [];
+  if (!E.cakto?.temSegredo) opc.push(['cakto', 'Ligar suas vendas (Cakto)', 'Quem compra vira cliente sozinho', ICONES.cakto, '#EAF7DD', '#2F6B00']);
+  if (!E.whatsapp?.conectado) opc.push(['whatsapp', 'Conectar o WhatsApp', 'Responda também pelo WhatsApp', ICONES.whatsapp, '#E6F8EE', '#128C4A']);
+  $('blocoOpcional').innerHTML = !esconder && opc.length ? `<div class="sec-tit">Opcional, quando quiser</div><div class="aj-grupo">${opc.map(([k, ti, d, ic, bg, cor]) => itemAj(k, ti, d, ic, bg, cor, '')).join('')}</div>` : '';
+  // Dia a dia
+  $('blocoDia').classList.toggle('oculto', !E.automacoes.length);
+  const n = E.numeros, esp = E.precisaDeVoce || 0;
+  $('tiles').innerHTML = `<div class="tile"><b>${n.contatos7 || 0}</b><small>contatos novos</small></div><div class="tile ${esp ? 'alerta' : ''}"><b>${esp}</b><small>esperando você</small></div><div class="tile"><b>${reaisCurto(n.vendasValor7)}</b><small>em vendas${n.vendas7 ? ' (' + n.vendas7 + ')' : ''}</small></div>`;
+  $('destaqueEspera').classList.toggle('oculto', !esp);
+  $('destaqueTxt').textContent = esp === 1 ? '1 pessoa quer falar com você' : `${esp} pessoas querem falar com você`;
+  desenharResultadosPosts();
+}
+
+// ---- Ajustes em menu ----
+const ICONES = {
+  instagram: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".6"/></svg>',
+  whatsapp: '<svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.5-4.9A8 8 0 1 1 21 12z"/></svg>',
+  cakto: '<svg viewBox="0 0 24 24"><path d="M3 3h2l2.4 12.4a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.6L21 7H6"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg>',
+  boasvindas: '<svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/></svg>',
+  humano: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>',
+  respostas: '<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/></svg>',
+  links: '<svg viewBox="0 0 24 24"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>',
+  atividade: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  integracoes: '<svg viewBox="0 0 24 24"><path d="M8 3v4M16 3v4M6 7h12v4a6 6 0 0 1-12 0zM12 17v4"/></svg>',
+  perfil: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>',
+  clientes: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.4 3.5 5.2"/></svg>',
+  zerar: '<svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>',
+};
+function itemAj(k, titulo, desc, ic, bg, cor, status) {
+  const acao = k === 'atividade' ? "irPara('historico')" : `irPara('ajustes');abrirAjuste('${k}')`;
+  return `<button class="aj-item" onclick="${acao}"><span class="aj-ic" style="background:${bg};color:${cor}">${ic}</span><span class="tx"><b>${esc(titulo)}</b>${desc ? `<small>${esc(desc)}</small>` : ''}</span>${status || '<span class="aj-seta">›</span>'}</button>`;
+}
+function desenharAjMenu() {
+  if (!E) return;
+  const st = (ok, sim, nao) => `<span class="st ${ok ? 'ok' : 'no'}">${ok ? sim : nao}</span>`;
+  const cinza = 'var(--cinza)', txt = 'var(--texto)';
+  const grupos = [
+    ['Conexões', [
+      itemAj('instagram', 'Instagram', E.conta.username ? '@' + E.conta.username : 'Ainda não conectado', ICONES.instagram, '#FDEBF3', '#C13584', st(E.conta.conectada, 'Conectado', 'Conectar')),
+      itemAj('whatsapp', 'WhatsApp', E.whatsapp?.numero || '', ICONES.whatsapp, '#E6F8EE', '#128C4A', st(E.whatsapp?.conectado, 'Conectado', 'Conectar')),
+      itemAj('cakto', 'Vendas (Cakto)', 'Quem compra vira cliente', ICONES.cakto, '#EAF7DD', '#2F6B00', st(E.cakto?.temSegredo, 'Ligado', 'Ligar')),
+    ]],
+    ['Conversas no direct', [
+      itemAj('boasvindas', 'Boas-vindas e menu', 'Primeira mensagem, perguntas e menu fixo', ICONES.boasvindas, '#EEF2FD', '#3B5BDB', ''),
+      itemAj('humano', 'Falar com uma pessoa', 'Botão no fim dos fluxos', ICONES.humano, '#FFF4E5', '#B26A00', st(E.falarComPessoa?.ativo !== false, 'Ligado', 'Desligado')),
+      itemAj('respostas', 'Respostas prontas', (E.respostasProntas || []).length + ' resposta(s)', ICONES.respostas, cinza, txt, ''),
+    ]],
+    ['Ferramentas', [
+      itemAj('links', 'Links', 'WhatsApp e links de origem', ICONES.links, cinza, txt, ''),
+      itemAj('atividade', 'Atividade', 'Tudo o que aconteceu', ICONES.atividade, cinza, txt, ''),
+      itemAj('integracoes', 'Integrações', 'Para quem usa outros sistemas', ICONES.integracoes, cinza, txt, ''),
+    ]],
+    ['Você', [
+      itemAj('perfil', 'Meu perfil e aparência', 'Nome, e-mail, senha, claro ou escuro', ICONES.perfil, cinza, txt, ''),
+      ...(E.usuario?.admin ? [itemAj('clientes', 'Clientes', 'Só você vê', ICONES.clientes, cinza, txt, '')] : []),
+      itemAj('zerar', 'Zerar e recomeçar', '', ICONES.zerar, 'rgba(229,72,77,.1)', '#D13438', ''),
+    ]],
+  ];
+  $('ajMenu').innerHTML = grupos.map(([g, itens]) => `<div class="sec-tit">${g}</div><div class="aj-grupo">${itens.join('')}</div>`).join('');
+}
+let ajAberto = '';
+function abrirAjuste(k) {
+  ajAberto = k;
+  $('ajMenu').classList.toggle('oculto', !!k);
+  $('ajTopo').classList.toggle('oculto', !k);
+  document.querySelectorAll('[data-aj]').forEach((el) => el.classList.toggle('aj-fora', el.dataset.aj !== k));
+  if (!k) desenharAjMenu();
+  if (k === 'clientes') carregarClientes();
+  if (k === 'perfil') marcarTema();
+  const nomes = { perfil: 'Meu perfil e aparência', clientes: 'Clientes', instagram: 'Instagram', whatsapp: 'WhatsApp', cakto: 'Vendas (Cakto)', boasvindas: 'Boas-vindas e menu', humano: 'Falar com uma pessoa', respostas: 'Respostas prontas', links: 'Links', integracoes: 'Integrações', zerar: 'Zerar e recomeçar' };
+  $('tituloAba').textContent = 'Ajustes';
+  $('tituloAba').classList.toggle('oculto', !!k);
+  window.scrollTo(0, 0);
+}
+function definirTema(tema) { if ((document.documentElement.getAttribute('data-tema') === 'escuro') !== (tema === 'escuro')) trocarTema(); marcarTema(); }
+function marcarTema() { const esc2 = document.documentElement.getAttribute('data-tema') === 'escuro'; document.querySelectorAll('#segTema button').forEach((b) => b.classList.toggle('ativo', (b.dataset.t === 'escuro') === esc2)); }
+
 // ---- Resultados por post ----
-let postsInfo = null;
+let postsInfo = null, todosPosts = false;
 async function carregarResultadosPosts(forcar) {
   if (forcar || !postsInfo) { try { postsInfo = await api('/api/posts'); } catch { postsInfo = postsInfo || []; } }
   desenharResultadosPosts();
@@ -808,11 +1001,13 @@ function desenharResultadosPosts() {
   const est = E.estatPosts || {};
   const legendas = {};
   (E.automacoes || []).forEach((a) => (a.postIds || []).forEach((id, i) => (legendas[id] = (a.postLegendas || [])[i] || legendas[id])));
-  const lista = Object.entries(est).sort((a, b) => (b[1].ultimo || 0) - (a[1].ultimo || 0));
-  if (!lista.length) { $('listaPosts').innerHTML = '<div class="vazio">Os resultados aparecem aqui quando alguém comentar nos seus posts.</div>'; return; }
+  const lista = Object.entries(est).sort((a, b) => (b[1].valor || 0) - (a[1].valor || 0) || (b[1].vendas || 0) - (a[1].vendas || 0) || (b[1].contatos || 0) - (a[1].contatos || 0) || (b[1].ultimo || 0) - (a[1].ultimo || 0));
+  $('verTodosPosts').classList.toggle('oculto', lista.length <= 3);
+  $('verTodosPosts').textContent = todosPosts ? 'Ver menos' : 'Ver todos';
+  if (!lista.length) { $('listaPosts').innerHTML = '<div class="vazio">Quando alguém comentar nos seus posts, aqui aparece qual conteúdo traz contatos e vendas.</div>'; return; }
   const melhor = lista.reduce((m, x) => (x[1].vendas > (m?.[1].vendas || 0) || (x[1].vendas === (m?.[1].vendas || 0) && x[1].contatos > (m?.[1].contatos || 0)) ? x : m), null);
   const pct = (a, b) => (b ? Math.round((100 * a) / b) + '%' : '');
-  $('listaPosts').innerHTML = lista.slice(0, 20).map(([id, e]) => {
+  $('listaPosts').innerHTML = lista.slice(0, todosPosts ? 30 : 3).map(([id, e]) => {
     const info = (postsInfo || []).find((p) => p.id === id) || {};
     const leg = info.caption || legendas[id] || 'Post ' + id.slice(-6);
     const img = info.thumbnail_url || info.media_url;
@@ -908,7 +1103,7 @@ function desenharContaTopo() {
   $('contaChipNome').textContent = c.nome || 'Minha conta';
   $('contaChipAv').textContent = ((c.nome || '?').replace(/^@/, '')[0] || '?').toUpperCase();
   if (E.totalContas > 1 && !sessionStorage.getItem('contaEscolhida')) abrirContas(true);
-  if (sessionStorage.getItem('contaNova')) { sessionStorage.removeItem('contaNova'); irPara('ajustes'); toast('Conta criada! Agora conecte o Instagram dela aqui em Ajustes.'); }
+  if (sessionStorage.getItem('contaNova')) { sessionStorage.removeItem('contaNova'); irPara('ajustes'); abrirAjuste('instagram'); toast('Conta criada! Agora conecte o Instagram dela.'); }
 }
 
 // ---- Conversas ----
@@ -1115,12 +1310,15 @@ async function entrar() {
 }
 async function sair() { await api('/api/logout', { method: 'POST' }).catch(() => {}); location.href = '/entrar'; }
 
-const TITULOS = { automacoes: 'Automações', conversas: 'Conversas', contatos: 'Contatos', disparo: 'Disparo', historico: 'Histórico', ajustes: 'Ajustes' };
-let abaAtual = 'automacoes';
+const TITULOS = { inicio: 'Início', automacoes: 'Automações', conversas: 'Conversas', contatos: 'Contatos', disparo: 'Enviar mensagem', historico: 'Atividade', ajustes: 'Ajustes' };
+let abaAtual = 'inicio';
 function irPara(aba) {
   abaAtual = aba;
-  document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('ativo', x.dataset.aba === aba || (aba === 'historico' && x.dataset.aba === 'automacoes')));
+  document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('ativo', x.dataset.aba === aba || (aba === 'historico' && x.dataset.aba === 'ajustes') || (aba === 'disparo' && x.dataset.aba === 'contatos')));
   $('tituloAba').textContent = TITULOS[aba];
+  $('tituloAba').classList.toggle('oculto', aba === 'inicio');
+  if (aba === 'ajustes') abrirAjuste('');
+  if (aba === 'inicio' && E) desenharInicio();
   window.scrollTo(0, 0);
   document.querySelectorAll('[data-sec]').forEach((s) => s.classList.toggle('oculto', s.dataset.sec !== aba));
   if (aba === 'contatos' || aba === 'disparo') carregarContatos();
@@ -1129,6 +1327,7 @@ function irPara(aba) {
   if (aba === 'ajustes' && E?.usuario?.admin) carregarClientes();
 }
 document.querySelectorAll('nav button').forEach((b) => b.onclick = () => irPara(b.dataset.aba));
+document.querySelectorAll('[data-aj]').forEach((el) => el.classList.add('aj-fora'));
 
 async function carregar() {
   try { E = await api('/api/estado'); } catch { return; }
@@ -1139,18 +1338,18 @@ async function carregar() {
 
   const avisos = [];
   const dia = 864e5;
-  if (!E.conta.temToken) avisos.push('Falta conectar o Instagram. Vá em <b>Ajustes</b>.');
+  const adm = !!E.usuario?.admin;
+  if (!E.conta.temToken) { /* o passo "Conectar o Instagram" do Início cuida disso */ }
   else if (E.conta.tokenValido === false) avisos.push('A conexão com a Meta não vale mais. Vá em <b>Ajustes</b> e conecte de novo.');
   else if (E.conta.expiraEm && E.conta.expiraEm - Date.now() < 7 * dia) avisos.push('A conexão com a Meta vence em ' + Math.max(0, Math.ceil((E.conta.expiraEm - Date.now()) / dia)) + ' dia(s). Vá em <b>Ajustes</b> e conecte de novo.');
   const faltam = E.conta.tipoToken === 'unificado' && E.conta.permissoes.length ? ['instagram_basic', 'instagram_manage_comments', 'instagram_manage_messages'].filter((x) => !E.conta.permissoes.includes(x)) : [];
-  if (faltam.length) avisos.push('O token não tem estas permissões: <b>' + faltam.join(', ') + '</b>. Inclua na configuração da Meta e conecte de novo.');
-  else if (!E.conta.conectada) avisos.push('Token salvo, mas a conta ainda não foi conectada. Vá em <b>Ajustes</b> → Reativar conexão.');
-  if (!E.conta.assinaturaAtiva) avisos.push('APP_SECRET não configurado: o servidor aceita avisos sem conferir se vieram da Meta. Configure para ficar seguro.');
+  if (faltam.length && adm) avisos.push('O token não tem estas permissões: <b>' + faltam.join(', ') + '</b>. Inclua na configuração da Meta e conecte de novo.');
+  else if (E.conta.temToken && !E.conta.conectada) avisos.push('Falta terminar a conexão do Instagram. Vá em <b>Ajustes → Instagram</b>.');
+  if (!E.conta.assinaturaAtiva && adm) avisos.push('APP_SECRET não configurado: o servidor aceita avisos sem conferir se vieram da Meta. Configure para ficar seguro.');
   $('avisos').innerHTML = avisos.map((a) => `<div class="aviso">${a}</div>`).join('');
 
-  const n = E.numeros;
-  $('numeros').innerHTML = [['Contatos', n.contatos], ['Disparos', n.disparosTotais], ['E-mails', n.emails], ['WhatsApps', n.whatsapps], ['Cliques nos links', n.cliquesTotais], ['Conversa aberta (24h)', n.janelaAberta]]
-    .map(([t, v]) => `<div class="num"><small>${t}</small><strong>${v}</strong></div>`).join('');
+  if (abaAtual === 'inicio') desenharInicio();
+  if (abaAtual === 'ajustes') desenharAjMenu();
 
   $('listaAuto').innerHTML = E.automacoes.length ? E.automacoes.map((a) => `
     <div class="auto">
@@ -1178,7 +1377,7 @@ async function carregar() {
   carregarResultadosPosts(false);
   if (!document.activeElement || !document.activeElement.closest('#app section[data-sec="ajustes"]')) { desenharAjustesConversa(); desenharCakto(); }
   $('bvAtiva').checked = E.boasVindas.ativa; $('bvMsg').value = E.boasVindas.mensagem;
-  if (!E.medeCliques) avisos.push('Métricas de clique desligadas: o endereço público do servidor não foi encontrado (PUBLIC_URL).');
+  if (!E.medeCliques && adm) avisos.push('Métricas de clique desligadas: o endereço público do servidor não foi encontrado (PUBLIC_URL).');
   $('avisos').innerHTML = avisos.map((a) => `<div class="aviso">${a}</div>`).join('');
   if (!document.activeElement || !document.activeElement.closest('#app section[data-sec="ajustes"]')) desenharAjustesExtras();
   $('dTag').innerHTML = '<option value="">Todos com conversa aberta</option>' + E.tags.map((t) => `<option value="${esc(t)}">Etiqueta: ${esc(t)}</option>`).join('');
@@ -1645,6 +1844,7 @@ function travarOpcao(el, recurso, textoOriginal) {
 }
 function aplicarPlano() {
   $('planoTopo').textContent = (NOME_PLANO[E.plano] || '') + (E.plano === 'business' || E.usuario?.admin ? '' : ' · ver planos');
+  if ($('perfilPlano')) { $('perfilPlano').textContent = (NOME_PLANO[E.plano] || 'Plano') + ' · ver planos'; $('perfilPlano').classList.toggle('oculto', !!E.usuario?.admin); }
   $('planoTopo').classList.toggle('oculto', !!E.usuario?.admin);
   // Quadros inteiros
   document.querySelectorAll('[data-recurso]').forEach((card) => {

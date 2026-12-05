@@ -1670,6 +1670,9 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
       precisaDeVoce: Object.values(db.contatos).filter((c) => c.precisaDeVoce).length,
       automacoes: db.automacoes,
       numeros: {
+        contatos7: contatos.filter((c) => agora - (c.primeiroContato || 0) < 7 * 864e5).length,
+        vendas7: db.vendas.filter((v) => v.evento === 'purchase_approved' && agora - (v.em || 0) < 7 * 864e5).length,
+        vendasValor7: db.vendas.filter((v) => v.evento === 'purchase_approved' && agora - (v.em || 0) < 7 * 864e5).reduce((t, v) => t + (Number(v.valor) || 0), 0),
         contatos: contatos.length,
         emails: contatos.filter((c) => c.email).length,
         whatsapps: contatos.filter((c) => c.whatsapp).length,
