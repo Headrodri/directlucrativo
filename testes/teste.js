@@ -538,7 +538,7 @@ servidor.listen(0, async () => {
 
   console.log('\n— 29. Links de clique de cada cliente');
   const linkB = new URL(envB.corpo.message.attachment.payload.buttons[0].url).pathname;
-  ok(/^\/l\/[0-9a-f]{12}\./.test(linkB), 'o link da Bia leva a "etiqueta" da conta dela');
+  ok(/^\/l\/u_[0-9a-f]{12}\./.test(linkB), 'o link da Bia leva a "etiqueta" da conta dela');
   r = await req('GET', linkB);
   estB = JSON.parse((await req('GET', '/api/estado', null, HB)).body);
   ok(r.status === 302 && r.headers.location === 'https://bia.com' && estB.automacoes.find((a) => a.nome === 'Da Bia').cliquesUnicos === 1, 'o clique leva ao site e conta na automação da Bia');
@@ -613,6 +613,30 @@ servidor.listen(0, async () => {
   ok((await req('POST', '/api/login', { email: 'outro@teste.com', senha: 'senha' })).status === 401, 'a PAINEL_SENHA com outro e-mail não entra');
   r = await req('POST', '/api/login', { email: 'adm@teste.com', senha: 'senha' });
   ok(JSON.parse(r.body).usuario.admin === true, 'entra mesmo na conta de administrador');
+
+  console.log('\n— 34. Minhas contas (um login, várias contas)');
+  let contasL = JSON.parse((await req('GET', '/api/contas', null, H)).body);
+  ok(contasL.length === 1 && contasL[0].principal && contasL[0].ativa, 'começa com a conta principal');
+  r = await req('POST', '/api/contas', { nome: 'Agência Imind' }, H);
+  const nova = JSON.parse(r.body);
+  ok(r.status === 200 && /^c_/.test(nova.id) && nova.ativa && nova.automacoes === 0, 'cria uma conta nova e já entra nela');
+  est = JSON.parse((await req('GET', '/api/estado', null, H)).body);
+  ok(est.contaAtiva.id === nova.id && est.automacoes.length === 0 && est.totalContas === 2, 'o painel passa a mostrar só a conta nova (vazia)');
+  await req('POST', '/api/automacoes', { nome: 'Só da Imind', gatilho: 'dm', palavras: 'imind', mensagem: 'Oi da Imind' }, H);
+  chamadas.length = 0;
+  r = await req('POST', '/api/token', { token: 'EAAclienteB' }, H);
+  await envia(JSON.stringify({ object: 'instagram', entry: [{ id: '200200', messaging: [{ sender: { id: '990' }, recipient: { id: '200200' }, message: { mid: 'i1', text: 'imind' } }] }] }));
+  ok(chamadas.some((c) => c.p.endsWith('/messages') && c.corpo?.message?.text === 'Oi da Imind'), 'o Instagram conectado na conta nova responde com as automações dela');
+  r = await req('POST', '/api/contas/' + nova.id, { fixada: true, nome: 'Imind' }, H);
+  ok(JSON.parse(r.body).fixada && JSON.parse(r.body).nome === 'Imind', 'fixar e renomear');
+  ok((await req('POST', '/api/contas/c_naoexiste/entrar', null, H)).status === 404 && (await req('POST', '/api/contas/' + nova.id + '/entrar', null, HC)).status === 404, 'não dá para entrar em conta de outra pessoa');
+  await req('POST', '/api/contas/u_admin/entrar', null, H);
+  est = JSON.parse((await req('GET', '/api/estado', null, H)).body);
+  ok(est.contaAtiva.id === 'u_admin' && !est.automacoes.some((a) => a.nome === 'Só da Imind'), 'voltar para a conta principal: cada conta com as suas automações');
+  const cliente = Object.values(_interno.usuarios.usuarios).find((x) => !x.admin);
+  _interno.comConta(cliente.id, () => { _interno.db.links[cliente.id.slice(2) + '.Antigo1'] = { a: '', c: '', u: 'https://antigo.com', em: Date.now(), cliques: 0 }; });
+  r = await req('GET', '/l/' + cliente.id.slice(2) + '.Antigo1', null, {});
+  ok(r.status === 302 && r.headers.location === 'https://antigo.com', 'links antigos (sem o "u_") continuam funcionando');
 
   await espera(500); // deixa o sistema terminar de salvar
   servidor.close(); fs.rmSync(dir, { recursive: true, force: true });

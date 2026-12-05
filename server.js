@@ -119,9 +119,29 @@ function carregarUsuarios() {
     fs.writeFileSync(ARQ_USUARIOS, JSON.stringify(u, null, 2));
   }
   u.usuarios ||= {}; u.sessoes ||= {}; u.indice ||= { ig: {}, wa: {} };
+  u.espacos ||= {}; // contas extras criadas por um usuário: id -> { id, nome, dono, criadoEm }
   return u;
 }
 let usuarios = carregarUsuarios();
+
+// ---------- Contas (perfis): um login pode cuidar de várias contas ----------
+// A conta principal de cada usuário tem o mesmo id do usuário; as extras começam com "c_".
+const espacoExiste = (id) => !!(usuarios.usuarios[id] || usuarios.espacos[id]);
+const todosEspacos = () => [...new Set([...Object.keys(usuarios.usuarios), ...Object.keys(usuarios.espacos)])];
+const donoDoEspaco = (id) => usuarios.espacos[id]?.dono || id;
+const contasDoUsuario = (u) => (u ? [u.id, ...(u.contas || []).filter((id) => usuarios.espacos[id]?.dono === u.id)] : []);
+function nomeDaConta(id) {
+  if (usuarios.espacos[id]) return usuarios.espacos[id].nome;
+  const u = usuarios.usuarios[id];
+  const ig = espaco(id).conta.username;
+  return u?.nomeConta || (ig ? '@' + ig : u?.nome || 'Minha conta');
+}
+function sessaoDoPedido(req) { return usuarios.sessoes[lerCookie(req, 'sessao')] || null; }
+// Em qual conta o usuário está mexendo agora (guardado na sessão; sem escolha = conta principal)
+function contaDaSessao(req, uid) {
+  const c = sessaoDoPedido(req)?.conta;
+  return c && contasDoUsuario(usuarios.usuarios[uid]).includes(c) ? c : uid;
+}
 
 // "db" continua funcionando em todo o código, mas agora aponta para o espaço do cliente atual
 const db = new Proxy({}, {
@@ -160,7 +180,7 @@ function fazerBackup() {
     if (!fs.existsSync(destino)) {
       fs.mkdirSync(path.join(destino, 'contas'), { recursive: true });
       fs.writeFileSync(path.join(destino, 'usuarios.json'), JSON.stringify(usuarios));
-      for (const uid of Object.keys(usuarios.usuarios)) fs.writeFileSync(path.join(destino, 'contas', uid + '.json'), JSON.stringify(espaco(uid)));
+      for (const uid of todosEspacos()) fs.writeFileSync(path.join(destino, 'contas', uid + '.json'), JSON.stringify(espaco(uid)));
     }
     const antigos = fs.readdirSync(pasta).filter((f) => /^(db-)?\d{4}-\d{2}-\d{2}(\.json)?$/.test(f)).sort((x, y) => x.replace('db-', '').localeCompare(y.replace('db-', ''))).slice(0, -7);
     for (const f of antigos) fs.rmSync(path.join(pasta, f), { recursive: true, force: true });
@@ -231,7 +251,7 @@ function emitirEvento(evento, contato, extras = {}) {
 const ORDEM_PLANOS = { gratis: 0, pro: 1, business: 2 };
 const NOME_PLANO = { gratis: 'Grátis', pro: 'Pro', business: 'Business' };
 function planoAtual() {
-  const u = usuarios.usuarios[uidAtual()];
+  const u = usuarios.usuarios[donoDoEspaco(uidAtual())];
   return !u ? 'gratis' : u.admin ? 'business' : ORDEM_PLANOS[u.plano] !== undefined ? u.plano : 'gratis';
 }
 const temPlano = (minimo) => ORDEM_PLANOS[planoAtual()] >= ORDEM_PLANOS[minimo];
@@ -300,7 +320,7 @@ const janelaAte = (c) => (c?.ultimaMensagem ? c.ultimaMensagem + JANELA_24H : 0)
 // ---------- Métricas de clique: o link do botão passa pelo servidor ----------
 function linkRastreado(url, automacaoId, contatoId, depois = '') {
   if (!url || !CFG.urlPublica || (!pode('metricas') && !depois)) return url; // com "depois do clique" o link precisa passar pelo servidor
-  const codigo = uidAtual().slice(2) + '.' + crypto.randomBytes(6).toString('base64url');
+  const codigo = uidAtual() + '.' + crypto.randomBytes(6).toString('base64url');
   db.links[codigo] = { a: automacaoId || '', c: contatoId || '', u: url, em: Date.now(), cliques: 0, ...(depois ? { d: depois } : {}) };
   const codigos = Object.keys(db.links);
   if (codigos.length > 20000) for (const k of codigos.slice(0, codigos.length - 20000)) delete db.links[k];
@@ -575,7 +595,7 @@ async function aoTocarBotaoDoFluxo(payload, contato, destino, tituloTocado) {
 // De minuto em minuto: manda os lembretes que venceram, em todas as contas
 async function cuidarDosLembretes() {
   const agora = Date.now();
-  for (const uid of Object.keys(usuarios.usuarios)) {
+  for (const uid of todosEspacos()) {
     await comConta(uid, async () => {
       const vencidos = db.lembretes.filter((l) => l.quando <= agora);
       if (!vencidos.length) return;
@@ -1088,7 +1108,7 @@ function donoDoAviso(corpo, entrada) {
     if (numero && usuarios.indice.wa[numero]) return usuarios.indice.wa[numero];
   } else if (usuarios.indice.ig[String(entrada.id)]) return usuarios.indice.ig[String(entrada.id)];
   // Enquanto só existe a conta do administrador, tudo vai para ela (como antes das contas de clientes)
-  return Object.keys(usuarios.usuarios).length === 1 ? ADMIN : '';
+  return todosEspacos().length === 1 ? ADMIN : '';
 }
 
 // Em quais posts a automação vale: vazio = todos; "__proximo__" = próximo post; ou até 3 posts escolhidos
@@ -1237,7 +1257,7 @@ async function rotas(req, res) {
     if (!loginDisponivel()) return paginaAviso(res, 'Falta configurar', 'Cadastre META_APP_ID, META_CONFIG_ID e APP_SECRET na Railway para usar este botão.', false);
     const estado = crypto.randomBytes(16).toString('hex');
     for (const [k, v] of estadosLogin) if (v.ate < Date.now()) estadosLogin.delete(k);
-    estadosLogin.set(estado, { ate: Date.now() + 15 * 60 * 1000, uid: quem });
+    estadosLogin.set(estado, { ate: Date.now() + 15 * 60 * 1000, uid: contaDaSessao(req, quem) });
     const destino = new URL('https://www.facebook.com/' + CFG.versaoGraph + '/dialog/oauth');
     destino.searchParams.set('client_id', CFG.metaAppId);
     destino.searchParams.set('config_id', CFG.configId);
@@ -1277,8 +1297,8 @@ async function rotas(req, res) {
   // --- Link rastreado: conta o clique e leva para o endereço de verdade ---
   const curto = p.match(/^\/l\/(?:([A-Za-z0-9_]{1,24})\.)?([A-Za-z0-9_-]{6,16})$/);
   if (curto) {
-    const dono = curto[1] ? 'u_' + curto[1] : ADMIN;
-    if (!usuarios.usuarios[dono]) return paginaAviso(res, 'Link não encontrado', 'Este link expirou ou não existe.', false);
+    const dono = !curto[1] ? ADMIN : /^[uc]_/.test(curto[1]) ? curto[1] : 'u_' + curto[1]; // links antigos não tinham o "u_"
+    if (!espacoExiste(dono)) return paginaAviso(res, 'Link não encontrado', 'Este link expirou ou não existe.', false);
     return comConta(dono, () => abrirLink(res, (curto[1] ? curto[1] + '.' : '') + curto[2]));
   }
 
@@ -1350,7 +1370,7 @@ async function rotas(req, res) {
   }
   const uidLogado = logado(req);
   if (!uidLogado) return json(res, 401, { erro: 'Faça login' });
-  return comConta(uidLogado, () => rotasDaConta(req, res, p, url, uidLogado));
+  return comConta(contaDaSessao(req, uidLogado), () => rotasDaConta(req, res, p, url, uidLogado));
 }
 
 // Tudo daqui para baixo roda dentro do espaço de dados do cliente logado
@@ -1359,6 +1379,54 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
   const corpo = ['POST', 'PUT'].includes(req.method) ? JSON.parse((await lerCorpo(req)).toString() || '{}') : {};
 
   if (p === '/api/logout') { fecharSessao(req); return json(res, 200, { ok: true }, { 'Set-Cookie': 'sessao=; Path=/; Max-Age=0' }); }
+
+  // --- Minhas contas ---
+  if (p === '/api/contas' || p.startsWith('/api/contas/')) {
+    const u = usuarios.usuarios[uidLogado];
+    const minhas = contasDoUsuario(u);
+    u.prefContas ||= {};
+    const resumo = (id) => {
+      const e = espaco(id), pref = u.prefContas[id] || {};
+      return { id, nome: nomeDaConta(id), instagram: e.conta.username || '', whatsapp: e.canais.whatsapp.numero || '', contatos: Object.keys(e.contatos).length, automacoes: e.automacoes.length, plano: comConta(id, planoAtual), principal: id === u.id, fixada: !!pref.fixada, oculta: !!pref.oculta, ativa: id === uidAtual(), criadaEm: usuarios.espacos[id]?.criadoEm || u.criadoEm || 0 };
+    };
+    if (p === '/api/contas' && req.method === 'GET') return json(res, 200, minhas.map(resumo).sort((a, b) => b.fixada - a.fixada || a.criadaEm - b.criadaEm));
+    if (p === '/api/contas' && req.method === 'POST') {
+      const nome = String(corpo.nome || '').trim().slice(0, 60);
+      if (!nome) return json(res, 400, { erro: 'Dê um nome para a conta' });
+      if (minhas.length >= 50) return json(res, 400, { erro: 'Limite de 50 contas' });
+      const id = 'c_' + crypto.randomBytes(6).toString('hex');
+      usuarios.espacos[id] = { id, nome, dono: u.id, criadoEm: Date.now() };
+      u.contas = [...(u.contas || []), id];
+      espacos.set(id, normalizarEspaco({}));
+      salvarConta(id);
+      const sessao = sessaoDoPedido(req);
+      if (sessao) sessao.conta = id; // já entra na conta nova
+      salvarUsuarios();
+      comConta(id, () => registrar('conta', '', 'Conta criada'));
+      return json(res, 200, comConta(id, () => resumo(id)));
+    }
+    const m = p.match(/^\/api\/contas\/([a-z0-9_]+)(\/entrar)?$/);
+    if (!m || !minhas.includes(m[1])) return json(res, 404, { erro: 'Conta não encontrada' });
+    const id = m[1];
+    if (m[2] && req.method === 'POST') {
+      const sessao = sessaoDoPedido(req);
+      if (!sessao) return json(res, 400, { erro: 'Entre de novo com e-mail e senha para trocar de conta' });
+      sessao.conta = id;
+      salvarUsuarios();
+      return json(res, 200, comConta(id, () => resumo(id)));
+    }
+    if (!m[2] && req.method === 'POST') {
+      if (typeof corpo.nome === 'string' && corpo.nome.trim()) {
+        if (usuarios.espacos[id]) usuarios.espacos[id].nome = corpo.nome.trim().slice(0, 60);
+        else u.nomeConta = corpo.nome.trim().slice(0, 60);
+      }
+      const pref = (u.prefContas[id] ||= {});
+      if (typeof corpo.fixada === 'boolean') pref.fixada = corpo.fixada;
+      if (typeof corpo.oculta === 'boolean') pref.oculta = corpo.oculta;
+      salvarUsuarios();
+      return json(res, 200, comConta(id, () => resumo(id)));
+    }
+  }
 
   // Zerar: números, histórico, contatos ou tudo (sempre guarda uma cópia antes)
   if (p === '/api/zerar' && req.method === 'POST') {
@@ -1474,6 +1542,8 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
         cliquesTotais: Object.values(db.links).reduce((s, l) => s + (l.cliques ? 1 : 0), 0),
       },
       usuario: usuarioPublico(usuarios.usuarios[uidLogado]),
+      contaAtiva: { id: uidAtual(), nome: nomeDaConta(uidAtual()), principal: uidAtual() === uidLogado },
+      totalContas: contasDoUsuario(usuarios.usuarios[uidLogado]).length,
       plano: planoAtual(),
       recursos: recursosLiberados(),
       perfilDirect: db.perfilDirect,
@@ -1719,7 +1789,7 @@ if (require.main === module) {
   }
   fazerBackup();
   setInterval(fazerBackup, 6 * 60 * 60 * 1000);
-  const cuidarDoToken = () => { for (const uid of Object.keys(usuarios.usuarios)) comConta(uid, () => { renovarTokenSeNecessario(); verificarToken(); }); };
+  const cuidarDoToken = () => { for (const uid of todosEspacos()) comConta(uid, () => { renovarTokenSeNecessario(); verificarToken(); }); };
   cuidarDoToken();
   setInterval(cuidarDoToken, 12 * 60 * 60 * 1000);
   setInterval(() => cuidarDosLembretes().catch((e) => console.error('Lembretes:', e)), 60 * 1000);
