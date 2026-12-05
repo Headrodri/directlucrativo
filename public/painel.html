@@ -394,8 +394,9 @@
       <div class="flt" id="filtrosConv">
         <button data-f="todas" class="ativo" onclick="filtrarConversas('todas')">Todas</button>
         <button data-f="precisa" onclick="filtrarConversas('precisa')">Precisa de você <b id="contaPrecisa" class="oculto"></b></button>
-        <button data-f="pausado" onclick="filtrarConversas('pausado')">Robô pausado</button>
+        <button data-f="instagram" onclick="filtrarConversas('instagram')">Instagram</button>
         <button data-f="whatsapp" onclick="filtrarConversas('whatsapp')">WhatsApp</button>
+        <button data-f="pausado" onclick="filtrarConversas('pausado')">Robô pausado</button>
       </div>
       <div class="card" style="padding:6px 16px"><div id="listaConv"></div></div>
     </section>
@@ -677,7 +678,7 @@ const NOMES = { comentario: 'Comentário', dm: 'Direct', story: 'Story', mencao:
 
 // ---- Conversas ----
 let conversas = [], filtroConv = 'todas', convAberta = null, convDados = null, timerConv = null;
-const inicial = (c) => ((c.username || c.nome || '?').replace(/^[@+]/, '')[0] || '?').toUpperCase();
+const inicial = (c) => (((c.username && !c.username.startsWith('+') ? c.username : c.nome || c.username) || '?').replace(/^[@+]/, '')[0] || '?').toUpperCase();
 const nomeContato = (c) => c.username ? (c.username.startsWith('+') ? c.username : c.username) : c.nome || c.id;
 function filtrarConversas(f) { filtroConv = f; document.querySelectorAll('#filtrosConv button').forEach((b) => b.classList.toggle('ativo', b.dataset.f === f)); desenharConversas(); }
 async function carregarConversas() { try { conversas = await api('/api/conversas'); desenharConversas(); } catch {} }
@@ -687,11 +688,11 @@ function previaMsg(m) {
   return pre + m.t;
 }
 function desenharConversas() {
-  const lista = conversas.filter((c) => filtroConv === 'todas' || (filtroConv === 'precisa' && c.precisaDeVoce) || (filtroConv === 'pausado' && c.roboPausado) || (filtroConv === 'whatsapp' && c.canal === 'whatsapp'));
+  const lista = conversas.filter((c) => filtroConv === 'todas' || (filtroConv === 'precisa' && c.precisaDeVoce) || (filtroConv === 'pausado' && c.roboPausado) || (filtroConv === 'whatsapp' && c.canal === 'whatsapp') || (filtroConv === 'instagram' && c.canal !== 'whatsapp'));
   const n = conversas.filter((c) => c.precisaDeVoce).length;
   $('contaPrecisa').textContent = n; $('contaPrecisa').classList.toggle('oculto', !n);
   marcarBadge(n);
-  const vazio = { todas: 'As conversas aparecem aqui quando alguém falar com você.', precisa: 'Ninguém esperando por você agora. 🙌', pausado: 'Nenhuma conversa com o robô pausado.', whatsapp: 'Nenhuma conversa no WhatsApp ainda.' }[filtroConv];
+  const vazio = { todas: 'As conversas aparecem aqui quando alguém falar com você.', precisa: 'Ninguém esperando por você agora. 🙌', pausado: 'Nenhuma conversa com o robô pausado.', instagram: 'Nenhuma conversa no Instagram ainda.', whatsapp: 'Nenhuma conversa no WhatsApp ainda.' }[filtroConv];
   $('listaConv').innerHTML = lista.length ? lista.map((c) => `<div class="cv ${c.naoLidas ? 'nova' : ''}" onclick="abrirConversa('${encodeURIComponent(c.id)}')">
     <span class="av ${c.canal === 'whatsapp' ? 'w' : ''}">${esc(inicial(c))}</span>
     <div class="m"><b><span class="u">${esc(nomeContato(c))}</span>${c.precisaDeVoce ? '<span class="tg r">precisa de você</span>' : c.roboPausado ? '<span class="tg">robô pausado</span>' : ''}${c.canal === 'whatsapp' ? '<span class="tg v">WhatsApp</span>' : ''}</b><p>${esc(previaMsg(c.ultima))}</p></div>
