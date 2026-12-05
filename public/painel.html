@@ -208,6 +208,32 @@
         <textarea id="bvMsg"></textarea>
         <div style="margin-top:12px"><button class="btn" onclick="salvarBoasVindas()">Salvar</button></div>
       </div>
+      <div class="card">
+        <h2>Perguntas e menu do direct</h2>
+        <div class="dica">As <b>perguntas de quebra-gelo</b> aparecem para quem abre o seu direct pela primeira vez (até 4). O <b>menu fixo</b> fica sempre disponível na conversa (até 5 itens). Cada item dispara uma automação, que pode ser de qualquer tipo (o que vale é a mensagem dela).</div>
+        <h3>Perguntas de quebra-gelo</h3>
+        <div id="listaQG"></div>
+        <h3>Menu fixo</h3>
+        <div id="listaMenu"></div>
+        <div style="margin-top:14px"><button class="btn" onclick="salvarPerfilDirect()">Salvar no Instagram</button></div>
+      </div>
+      <div class="card">
+        <h2>Links com código (ig.me)</h2>
+        <div class="dica">Quem entrar no direct por um desses links ganha a etiqueta com o código, e a planilha mostra a coluna "origem". Use um código por lugar: bio, anuncio-black, stories, site.</div>
+        <label>Código</label>
+        <input id="refCodigo" placeholder="bio" oninput="gerarLinkRef()">
+        <div class="linha" style="margin-top:10px"><input id="refLink" readonly style="flex:1;min-width:200px"><button class="btn sec" onclick="copiarLinkRef()">Copiar</button></div>
+      </div>
+      <div class="card">
+        <h2>Integrações (webhook)</h2>
+        <div class="dica">Manda os eventos do Direct Lucrativo para outro sistema (Make, Zapier, n8n, planilhas do Google por meio deles, CRM). Eventos: <b>contato.novo</b>, <b>contato.dado_coletado</b>, <b>contato.etiqueta</b>, <b>automacao.disparo</b> e <b>link.clique</b>.</div>
+        <label>Endereço que recebe os eventos</label>
+        <input id="intUrl" placeholder="https://hook.make.com/...">
+        <label>Chave secreta (para o outro sistema conferir que veio de você)</label>
+        <div class="linha"><input id="intSegredo" readonly style="flex:1;min-width:200px"><button class="btn sec" onclick="salvarIntegracao(true)">Gerar nova</button></div>
+        <div class="dica">Cada envio leva o cabeçalho <b>X-Direct-Lucrativo-Assinatura</b> (sha256 do corpo com esta chave).</div>
+        <div class="linha" style="margin-top:12px"><button class="btn" onclick="salvarIntegracao(false)">Salvar</button><button class="btn sec" onclick="testarIntegracao()">Enviar teste</button></div>
+      </div>
     </section>
   </main>
   <footer class="ndl">Direct Lucrativo · um produto <b>NDL</b> · Negócio Digital Lucrativo</footer>
@@ -232,7 +258,7 @@
 
     <div id="blocoPost">
       <label>Em qual post?</label>
-      <div class="linha"><button class="btn sec" onclick="carregarPosts()">Escolher post</button><span id="postEscolhido" class="dica">Todos os posts</span><button class="btn sec" id="limparPost" onclick="escolherPost('','')" style="display:none">Usar em todos</button></div>
+      <div class="linha"><button class="btn sec" onclick="carregarPosts()">Escolher post</button><span id="postEscolhido" class="dica">Todos os posts</span><button class="btn sec" id="limparPost" onclick="escolherPost('','')" style="display:none">Usar em todos</button><button class="btn sec" onclick="escolherPost('__proximo__','Próximo post que eu publicar')">Próximo post</button></div>
       <div id="gradePosts" class="posts"></div>
       <div class="dica">Com "Todos os posts", a automação vale também para comentários nas suas <b>Lives</b> (o direct só sai enquanto a Live estiver no ar).</div>
     </div>
@@ -347,14 +373,14 @@ async function carregar() {
   $('avisos').innerHTML = avisos.map((a) => `<div class="aviso">${a}</div>`).join('');
 
   const n = E.numeros;
-  $('numeros').innerHTML = [['Contatos', n.contatos], ['Disparos', n.disparosTotais], ['E-mails', n.emails], ['WhatsApps', n.whatsapps], ['Conversa aberta (24h)', n.janelaAberta]]
+  $('numeros').innerHTML = [['Contatos', n.contatos], ['Disparos', n.disparosTotais], ['E-mails', n.emails], ['WhatsApps', n.whatsapps], ['Cliques nos links', n.cliquesTotais], ['Conversa aberta (24h)', n.janelaAberta]]
     .map(([t, v]) => `<div class="num"><small>${t}</small><strong>${v}</strong></div>`).join('');
 
   $('listaAuto').innerHTML = E.automacoes.length ? E.automacoes.map((a) => `
     <div class="auto">
       <div style="cursor:pointer;flex:1" onclick="abrirEditor('${a.id}')">
         <div class="nome">${esc(a.nome)}</div>
-        <div class="info"><span class="pill cinza">${NOMES[a.gatilho]}</span>${a.qualquer ? 'qualquer texto' : esc(a.palavras.join(', ') || '—')}${a.postLegenda ? ' · post: ' + esc(a.postLegenda.slice(0, 40)) : ''}${a.coletar ? ' · pede ' + a.coletar : ''}${a.soSeguidores ? ' · só seguidores' : ''} · <b>${a.disparos || 0}</b> disparos</div>
+        <div class="info"><span class="pill cinza">${NOMES[a.gatilho]}</span>${a.qualquer ? 'qualquer texto' : esc(a.palavras.join(', ') || '—')}${a.postId === '__proximo__' ? ' · <b>aguardando o próximo post</b>' : a.postLegenda ? ' · post: ' + esc(a.postLegenda.slice(0, 40)) : ''}${a.coletar ? ' · pede ' + a.coletar : ''}${a.soSeguidores ? ' · só seguidores' : ''} · <b>${a.disparos || 0}</b> disparos${a.botaoLink ? ` · <b>${a.cliquesUnicos || 0}</b> cliques${a.disparos ? ' (' + Math.round(100 * (a.cliquesUnicos || 0) / a.disparos) + '%)' : ''}` : ''}</div>
       </div>
       <label class="sw" title="Ligar/desligar"><input type="checkbox" ${a.ativa ? 'checked' : ''} onchange="alternar('${a.id}', this.checked)"><span></span></label>
     </div>`).join('') : '<div class="vazio">Nenhuma automação ainda. Crie a primeira: alguém comenta “QUERO” e recebe o link no direct.</div>';
@@ -367,6 +393,9 @@ async function carregar() {
   $('infoToken').innerHTML = E.conta.temToken ? `Tipo de conexão: ${tipos[E.conta.tipoToken] || '—'}${validade ? ' · ' + validade : ''}.` : '';
   $('blocoLoginMeta').classList.toggle('oculto', !E.conta.loginDisponivel);
   $('bvAtiva').checked = E.boasVindas.ativa; $('bvMsg').value = E.boasVindas.mensagem;
+  if (!E.medeCliques) avisos.push('Métricas de clique desligadas: o endereço público do servidor não foi encontrado (PUBLIC_URL).');
+  $('avisos').innerHTML = avisos.map((a) => `<div class="aviso">${a}</div>`).join('');
+  if (!document.activeElement || !document.activeElement.closest('#app section[data-sec="ajustes"]')) desenharAjustesExtras();
   $('dTag').innerHTML = '<option value="">Todos com conversa aberta</option>' + E.tags.map((t) => `<option value="${esc(t)}">Etiqueta: ${esc(t)}</option>`).join('');
 }
 
@@ -431,7 +460,7 @@ async function carregarPosts() {
 }
 function escolherPost(id, legenda) {
   postSel = { id, legenda };
-  $('postEscolhido').textContent = id ? 'Post: ' + (legenda || id).slice(0, 50) : 'Todos os posts';
+  $('postEscolhido').textContent = id === '__proximo__' ? 'Próximo post que eu publicar' : id ? 'Post: ' + (legenda || id).slice(0, 50) : 'Todos os posts';
   $('limparPost').style.display = id ? '' : 'none';
   document.querySelectorAll('.post').forEach((el) => el.classList.toggle('sel', el.getAttribute('onclick').includes(JSON.stringify(id)) && !!id));
 }
@@ -478,6 +507,45 @@ async function disparar() {
   if (!confirm('Enviar agora?')) return;
   const r = await api('/api/disparo', { method: 'POST', body: { tag: $('dTag').value, mensagem: $('dMsg').value, botaoTexto: $('dBt').value, botaoLink: $('dLink').value.trim() } });
   toast(`Enviando para ${r.enviando} pessoa(s). Acompanhe no Histórico.`);
+}
+
+// ---- Perguntas e menu do direct, links ig.me e integrações ----
+function opcoesAutomacoes(sel) {
+  return '<option value="">— escolha a automação —</option>' + E.automacoes.map((a) => `<option value="${a.id}" ${a.id === sel ? 'selected' : ''}>${esc(a.nome)}</option>`).join('');
+}
+function desenharAjustesExtras() {
+  const qg = E.perfilDirect?.quebraGelos || [];
+  $('listaQG').innerHTML = [0, 1, 2, 3].map((i) => `<div class="linha" style="margin-top:8px">
+    <input class="qgPergunta" maxlength="80" placeholder="Pergunta ${i + 1} (ex.: Quero o material grátis)" value="${esc(qg[i]?.pergunta || '')}" style="flex:2;min-width:180px">
+    <select class="qgAuto" style="flex:1;min-width:160px">${opcoesAutomacoes(qg[i]?.automacaoId)}</select></div>`).join('');
+  const menu = E.perfilDirect?.menu || [];
+  $('listaMenu').innerHTML = [0, 1, 2, 3, 4].map((i) => `<div class="linha" style="margin-top:8px">
+    <input class="mnTitulo" maxlength="30" placeholder="Item ${i + 1} (ex.: Ver o curso)" value="${esc(menu[i]?.titulo || '')}" style="flex:2;min-width:150px">
+    <select class="mnTipo" style="flex:1;min-width:110px" onchange="this.parentNode.querySelector('.mnAuto').style.display=this.value==='link'?'none':'';this.parentNode.querySelector('.mnUrl').style.display=this.value==='link'?'':'none'">
+      <option value="automacao" ${menu[i]?.tipo !== 'link' ? 'selected' : ''}>Automação</option><option value="link" ${menu[i]?.tipo === 'link' ? 'selected' : ''}>Link</option></select>
+    <select class="mnAuto" style="flex:2;min-width:160px;${menu[i]?.tipo === 'link' ? 'display:none' : ''}">${opcoesAutomacoes(menu[i]?.automacaoId)}</select>
+    <input class="mnUrl" placeholder="https://..." value="${esc(menu[i]?.url || '')}" style="flex:2;min-width:160px;${menu[i]?.tipo === 'link' ? '' : 'display:none'}"></div>`).join('');
+  $('intUrl').value = E.integracao?.url || ''; $('intSegredo').value = E.integracao?.segredo || '';
+  gerarLinkRef();
+}
+async function salvarPerfilDirect() {
+  const quebraGelos = [...document.querySelectorAll('#listaQG .linha')].map((l) => ({ pergunta: l.querySelector('.qgPergunta').value, automacaoId: l.querySelector('.qgAuto').value })).filter((q) => q.pergunta.trim());
+  const menu = [...document.querySelectorAll('#listaMenu .linha')].map((l) => ({ titulo: l.querySelector('.mnTitulo').value, tipo: l.querySelector('.mnTipo').value, automacaoId: l.querySelector('.mnAuto').value, url: l.querySelector('.mnUrl').value.trim() })).filter((m) => m.titulo.trim());
+  if (quebraGelos.some((q) => !q.automacaoId) || menu.some((m) => (m.tipo === 'link' ? !/^https?:\/\//.test(m.url) : !m.automacaoId))) return toast('Escolha a automação (ou o link com https://) de cada item preenchido');
+  try { const r = await api('/api/perfil-direct', { method: 'POST', body: { quebraGelos, menu } }); E.perfilDirect = r; toast('Salvo no Instagram'); }
+  catch (e) { toast(e.message); }
+}
+function gerarLinkRef() {
+  const codigo = ($('refCodigo').value || '').toLowerCase().replace(/[^a-z0-9_=-]+/g, '-');
+  $('refLink').value = E?.conta?.username && codigo ? `https://ig.me/m/${E.conta.username}?ref=${codigo}` : '';
+}
+function copiarLinkRef() { if (!$('refLink').value) return toast('Digite um código'); navigator.clipboard.writeText($('refLink').value).then(() => toast('Link copiado')); }
+async function salvarIntegracao(novoSegredo) {
+  try { const r = await api('/api/integracao', { method: 'POST', body: { url: $('intUrl').value.trim(), novoSegredo } }); E.integracao = r; $('intSegredo').value = r.segredo; toast(novoSegredo ? 'Nova chave gerada' : 'Integração salva'); }
+  catch (e) { toast(e.message); }
+}
+async function testarIntegracao() {
+  try { await api('/api/integracao/teste', { method: 'POST' }); toast('Teste enviado com sucesso'); } catch (e) { toast(e.message); }
 }
 
 // ---- Ajustes ----

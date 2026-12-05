@@ -21,6 +21,10 @@ Automação do Instagram para a sua conta, sem mensalidade de ferramenta. Você 
 | **Disparo em massa** | Manda uma mensagem para quem falou com você nas últimas 24h, com filtro por etiqueta. |
 | **Boas-vindas** | Resposta automática na primeira mensagem de alguém. |
 | **Histórico e testador** | Mostra o que foi disparado e os erros, e testa se uma palavra-chave funciona antes de postar. |
+| **Métricas de clique** | O link do botão passa pelo servidor (`/l/código`) e o painel mostra, em cada automação, quantas pessoas clicaram e a taxa de clique. |
+| **Próximo post** | No editor de comentário, o botão "Próximo post" faz a automação valer só para o primeiro post publicado depois de salva. |
+| **Perguntas e menu do direct** | Em Ajustes: até 4 perguntas de quebra-gelo e até 5 itens de menu fixo, cada um disparando uma automação (ou abrindo um link). |
+| **Integrações** | Em Ajustes: manda os eventos (contato novo, dado coletado, etiqueta, disparo, clique) para Make, Zapier, n8n ou outro sistema, com assinatura de segurança. |
 | **Só para seguidores** | Opção em cada automação: quem já te segue recebe o link; quem não segue recebe "me segue e toca no botão" e o sistema confere de novo. No comentário, a primeira mensagem sempre vai com o botão (a Meta só deixa conferir depois do toque). |
 | **Lives** | Automações de comentário com "Todos os posts" também valem nos comentários das suas Lives (o direct só sai enquanto a Live está no ar). |
 | **Menções** | Quando alguém marca você num post ou comentário de outra pessoa, o sistema responde em público (a Meta não permite direct nesse caso). |

@@ -55,6 +55,16 @@ O endereço da Railway (directlucrativo-production.up.railway.app) continua func
 - **Próximos (aprovados):** site principal em headrodri.com.br (falta: nome no site, frase, contato, se pode mostrar razão social/CNPJ) e painel em direct.headrodri.com.br. Tudo continua hospedado na Railway.
 - **Novidades já no ar:** Lives, resposta a menções e origem por link ig.me.
 
+## Evolução do produto (plano combinado em 05/12)
+
+1. ✅ **Pacote 1 (Instagram):** métricas de clique, próximo post, quebra-gelos e menu fixo, links ig.me, integrações (webhook).
+2. **Fundação multicanal** (preparar para vários canais e, depois, vários clientes).
+3. **Facebook Messenger.**
+4. **WhatsApp** (precisa de um número dedicado, modelos aprovados e tem custo por conversa).
+5. **Pacote 2:** conversas com etapas (fluxos com botões, condições, espera, lembrete em 24h, campos personalizados).
+6. **Pacote 3:** respostas com IA e caixa de entrada.
+7. **Status de parceiro:** Provedor de Tecnologia (Tech Provider) da Meta para WhatsApp e contas de clientes; depois, Meta Business Partner.
+
 ## Próximos passos
 
 1. Webhook: campos assinados (comments, live_comments, mentions, messages, messaging_postbacks, messaging_referral). Conferir se **live_comments** ficou "Assinado".

@@ -54,6 +54,9 @@ const DB_PADRAO = {
   contatos: {},
   historico: [],
   comentariosProcessados: [],
+  links: {}, // código curto -> { a: automação, c: contato, u: endereço, em, cliques }
+  integracao: { url: '', segredo: '' }, // envio de eventos para outros sistemas (webhook)
+  perfilDirect: { quebraGelos: [], menu: [] }, // perguntas de quebra-gelo e menu fixo do direct
 };
 let db = lerDb();
 let timerSalvar = null;
@@ -125,6 +128,28 @@ function bateGatilho(auto, texto) {
   });
 }
 
+// ---------- Integrações: avisa outro sistema (Make, Zapier, n8n, planilha...) ----------
+let ultimoErroIntegracao = 0;
+function contatoPublico(c) {
+  return c ? { id: c.id, usuario: c.username, nome: c.nome, email: c.email, whatsapp: c.whatsapp, etiquetas: c.tags, origem: c.origem } : null;
+}
+function emitirEvento(evento, contato, extras = {}) {
+  const destino = db.integracao?.url;
+  if (!destino) return;
+  const corpo = JSON.stringify({ evento, em: new Date().toISOString(), conta: db.conta.username, contato: contatoPublico(contato), ...extras });
+  const headers = { 'Content-Type': 'application/json', 'User-Agent': 'DirectLucrativo/1.0' };
+  if (db.integracao.segredo) headers['X-Direct-Lucrativo-Assinatura'] = 'sha256=' + crypto.createHmac('sha256', db.integracao.segredo).update(corpo).digest('hex');
+  const ctrl = new AbortController();
+  const tempo = setTimeout(() => ctrl.abort(), 8000);
+  return fetch(destino, { method: 'POST', headers, body: corpo, signal: ctrl.signal })
+    .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return true; })
+    .catch((e) => {
+      if (Date.now() - ultimoErroIntegracao > 10 * 60 * 1000) { ultimoErroIntegracao = Date.now(); registrar('erro', '', 'Integração (webhook): ' + e.message); }
+      return false;
+    })
+    .finally(() => clearTimeout(tempo));
+}
+
 function upsertContato(id, extras = {}) {
   const agora = Date.now();
   let c = db.contatos[id];
@@ -133,10 +158,22 @@ function upsertContato(id, extras = {}) {
   for (const [k, v] of Object.entries(extras)) if (v) c[k] = v;
   c.ultimaInteracao = agora;
   salvar();
+  if (novo) emitirEvento('contato.novo', c);
   return { contato: c, novo };
 }
 function adicionarTag(c, tag) {
-  if (tag && !c.tags.includes(tag)) { c.tags.push(tag); salvar(); }
+  if (tag && !c.tags.includes(tag)) { c.tags.push(tag); salvar(); emitirEvento('contato.etiqueta', c, { etiqueta: tag }); }
+}
+
+// ---------- Métricas de clique: o link do botão passa pelo servidor ----------
+function linkRastreado(url, automacaoId, contatoId) {
+  if (!url || !CFG.urlPublica) return url;
+  const codigo = crypto.randomBytes(6).toString('base64url');
+  db.links[codigo] = { a: automacaoId || '', c: contatoId || '', u: url, em: Date.now(), cliques: 0 };
+  const codigos = Object.keys(db.links);
+  if (codigos.length > 20000) for (const k of codigos.slice(0, codigos.length - 20000)) delete db.links[k];
+  salvar();
+  return `${CFG.urlPublica}/l/${codigo}`;
 }
 
 // ---------- API do Instagram ----------
@@ -202,6 +239,7 @@ const COLETA = {
 const SEGUIR_PADRAO = 'Oi {nome}! Pra receber, é só me seguir (se ainda não segue) e tocar no botão abaixo 👇';
 const SEGUIR_AINDA_NAO = 'Ainda não te encontrei nos meus seguidores 😅 Me segue e toca de novo no botão 👇';
 const PAYLOAD_SEGUIR = 'DL_SEGUIR:';
+const PAYLOAD_AUTOMACAO = 'DL_AUTO:'; // quebra-gelo ou item do menu fixo que dispara uma automação
 
 // Mensagem com um botão de resposta (a pessoa toca e o sistema recebe o aviso "messaging_postbacks")
 async function enviarBotaoResposta(destino, texto, titulo, payload) {
@@ -254,11 +292,35 @@ async function dispararAutomacao(auto, contato, destino) {
     await enviar(destino, { texto: preencher(auto.perguntaColeta || (auto.coletar === 'email' ? 'Me passa seu melhor e-mail que eu já te mando 👇' : 'Me passa seu WhatsApp com DDD que eu já te mando 👇'), contato) });
     contato.estado = { coletar: auto.coletar, automacaoId: auto.id, tentativas: 0 };
   } else {
-    await enviar(destino, { texto: preencher(auto.mensagem, contato), botaoTexto: auto.botaoTexto, botaoLink: auto.botaoLink });
+    await enviar(destino, { texto: preencher(auto.mensagem, contato), botaoTexto: auto.botaoTexto, botaoLink: linkRastreado(auto.botaoLink, auto.id, contato.id) });
   }
   adicionarTag(contato, auto.tag);
   auto.disparos = (auto.disparos || 0) + 1;
   salvar();
+  emitirEvento('automacao.disparo', contato, { automacao: { id: auto.id, nome: auto.nome } });
+}
+
+// "Próximo post que eu publicar": a automação se prende ao primeiro post publicado depois de salva
+const POST_PROXIMO = '__proximo__';
+const dataDoPost = new Map();
+async function automacaoDoProximoPost(mediaId, texto) {
+  const candidatas = db.automacoes.filter((a) => a.ativa && a.gatilho === 'comentario' && a.postId === POST_PROXIMO && bateGatilho(a, texto));
+  if (!candidatas.length || !mediaId) return null;
+  let info = dataDoPost.get(mediaId);
+  if (!info) {
+    try {
+      const m = await graph('GET', `/${mediaId}`, null, { fields: 'timestamp,caption' });
+      info = { quando: Date.parse(m.timestamp) || 0, legenda: m.caption || '' };
+      dataDoPost.set(mediaId, info);
+    } catch (e) { registrar('erro', '', 'Próximo post: não consegui ler o post: ' + e.message); return null; }
+  }
+  const auto = candidatas.find((a) => info.quando >= (a.proximoDesde || a.criadaEm || 0));
+  if (!auto) return null;
+  auto.postId = mediaId;
+  auto.postLegenda = (info.legenda || 'Post novo').slice(0, 120);
+  salvar();
+  registrar('próximo post', '', `A automação agora vale para o post "${auto.postLegenda.slice(0, 60)}"`, auto.nome);
+  return auto;
 }
 
 async function aoComentar(valor) {
@@ -271,7 +333,8 @@ async function aoComentar(valor) {
   db.comentariosProcessados.length = Math.min(db.comentariosProcessados.length, 2000);
 
   const mediaId = valor.media?.id || '';
-  const auto = db.automacoes.find((a) => a.ativa && a.gatilho === 'comentario' && (!a.postId || a.postId === mediaId) && bateGatilho(a, valor.text));
+  let auto = db.automacoes.find((a) => a.ativa && a.gatilho === 'comentario' && a.postId !== POST_PROXIMO && (!a.postId || a.postId === mediaId) && bateGatilho(a, valor.text));
+  if (!auto) auto = await automacaoDoProximoPost(mediaId, valor.text);
   if (!auto) return;
 
   const { contato } = upsertContato(autor.id, { username: autor.username });
@@ -327,6 +390,13 @@ async function aoReceberMensagem(ev) {
   // 0) Resposta ao pedido de "me segue"
   const payload = ev.postback?.payload || ev.message?.quick_reply?.payload || '';
   const digitouQueSegue = contato.estado?.seguir && /^(ja segui|segui|pronto|ja sigo|sigo|ok)[ !.✅]*$/.test(normalizar(texto));
+  if (payload.startsWith(PAYLOAD_AUTOMACAO)) {
+    const auto = db.automacoes.find((a) => a.id === payload.slice(PAYLOAD_AUTOMACAO.length));
+    if (!auto) { registrar('direct', contato.username, ev.postback?.title || texto, '— botão de uma automação que não existe mais'); return; }
+    registrar(ev.postback?.title ? 'botão' : 'direct', contato.username, ev.postback?.title || '', auto.nome);
+    try { await iniciarAutomacao(auto, contato, destino); } catch (e) { registrar('erro', contato.username, e.message, auto.nome); }
+    return;
+  }
   if (payload.startsWith(PAYLOAD_SEGUIR) || digitouQueSegue) {
     const auto = db.automacoes.find((a) => a.id === (payload.startsWith(PAYLOAD_SEGUIR) ? payload.slice(PAYLOAD_SEGUIR.length) : contato.estado.seguir));
     if (!auto) return;
@@ -348,7 +418,8 @@ async function aoReceberMensagem(ev) {
       contato[contato.estado.coletar] = regra.limpa(texto);
       contato.estado = null;
       registrar('coletado', contato.username, `${auto?.coletar}: ${texto}`, auto?.nome);
-      if (auto) await enviar(destino, { texto: preencher(auto.mensagem, contato), botaoTexto: auto.botaoTexto, botaoLink: auto.botaoLink });
+      emitirEvento('contato.dado_coletado', contato, { campo: auto?.coletar, valor: contato[auto?.coletar], automacao: auto ? { id: auto.id, nome: auto.nome } : null });
+      if (auto) await enviar(destino, { texto: preencher(auto.mensagem, contato), botaoTexto: auto.botaoTexto, botaoLink: linkRastreado(auto.botaoLink, auto.id, contato.id) });
       salvar();
       return;
     }
@@ -573,6 +644,7 @@ function limparAutomacao(a) {
     exata: !!a.exata,
     mencao: !!a.mencao,
     postId: String(a.postId || ''),
+    proximoDesde: Number(a.proximoDesde || 0),
     postLegenda: String(a.postLegenda || '').slice(0, 120),
     respostasPublicas: (Array.isArray(a.respostasPublicas) ? a.respostasPublicas : String(a.respostasPublicas || '').split('\n')).map((s) => s.trim()).filter(Boolean),
     mensagem: String(a.mensagem || ''),
@@ -684,6 +756,26 @@ async function rotas(req, res) {
     }
   }
 
+  // --- Link rastreado: conta o clique e leva para o endereço de verdade ---
+  const curto = p.match(/^\/l\/([A-Za-z0-9_-]{6,16})$/);
+  if (curto) {
+    const L = db.links[curto[1]];
+    if (!L) return paginaAviso(res, 'Link não encontrado', 'Este link expirou ou não existe.', false);
+    const primeiro = !L.cliques;
+    L.cliques = (L.cliques || 0) + 1;
+    const auto = db.automacoes.find((a) => a.id === L.a);
+    const contato = db.contatos[L.c];
+    if (auto) { auto.cliques = (auto.cliques || 0) + 1; if (primeiro) auto.cliquesUnicos = (auto.cliquesUnicos || 0) + 1; }
+    if (contato) contato.ultimoClique = Date.now();
+    salvar();
+    let site = '';
+    try { site = new URL(L.u).hostname; } catch { /* endereço estranho: só leva */ }
+    registrar('clique', contato?.username || '', site, auto?.nome || (L.a === 'disparo' ? 'mensagem em massa' : ''));
+    emitirEvento('link.clique', contato, { link: L.u, automacao: auto ? { id: auto.id, nome: auto.nome } : null });
+    res.writeHead(302, { Location: L.u, 'Cache-Control': 'no-store' });
+    return res.end();
+  }
+
   // --- Arquivos da marca (logo, ícones e fontes) ---
   if (p === '/favicon.ico') return arquivoPublico(res, 'marca/favicon.ico');
   if (p === '/site.webmanifest') return json(res, 200, MANIFESTO, { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'public, max-age=86400' });
@@ -737,7 +829,11 @@ async function rotas(req, res) {
         whatsapps: contatos.filter((c) => c.whatsapp).length,
         janelaAberta: contatos.filter((c) => agora - c.ultimaMensagem < JANELA_24H).length,
         disparosTotais: db.automacoes.reduce((s, a) => s + (a.disparos || 0), 0),
+        cliquesTotais: Object.values(db.links).reduce((s, l) => s + (l.cliques ? 1 : 0), 0),
       },
+      perfilDirect: db.perfilDirect,
+      integracao: db.integracao,
+      medeCliques: !!CFG.urlPublica,
       tags: [...new Set(contatos.flatMap((c) => c.tags))].sort(),
       historico: db.historico.slice(0, 80),
     });
@@ -765,7 +861,9 @@ async function rotas(req, res) {
   if (p === '/api/automacoes' && req.method === 'POST') {
     const a = limparAutomacao(corpo);
     const i = db.automacoes.findIndex((x) => x.id === a.id);
-    if (i >= 0) db.automacoes[i] = { ...a, disparos: db.automacoes[i].disparos, criadaEm: db.automacoes[i].criadaEm };
+    const antiga = i >= 0 ? db.automacoes[i] : null;
+    if (a.postId === POST_PROXIMO) a.proximoDesde = antiga?.postId === POST_PROXIMO && antiga.proximoDesde ? antiga.proximoDesde : Date.now();
+    if (antiga) db.automacoes[i] = { ...a, disparos: antiga.disparos, cliques: antiga.cliques || 0, cliquesUnicos: antiga.cliquesUnicos || 0, criadaEm: antiga.criadaEm };
     else db.automacoes.unshift(a);
     salvar();
     return json(res, 200, a);
@@ -774,6 +872,45 @@ async function rotas(req, res) {
     db.automacoes = db.automacoes.filter((a) => a.id !== p.split('/').pop());
     salvar();
     return json(res, 200, { ok: true });
+  }
+
+  // Quebra-gelos (até 4 perguntas) e menu fixo do direct: cada item dispara uma automação ou abre um link
+  if (p === '/api/perfil-direct' && req.method === 'POST') {
+    const quebraGelos = (Array.isArray(corpo.quebraGelos) ? corpo.quebraGelos : [])
+      .map((q) => ({ pergunta: String(q.pergunta || '').trim().slice(0, 80), automacaoId: String(q.automacaoId || '') }))
+      .filter((q) => q.pergunta && db.automacoes.some((a) => a.id === q.automacaoId)).slice(0, 4);
+    const menu = (Array.isArray(corpo.menu) ? corpo.menu : [])
+      .map((m) => ({ titulo: String(m.titulo || '').trim().slice(0, 30), tipo: m.tipo === 'link' ? 'link' : 'automacao', url: /^https?:\/\//.test(m.url || '') ? m.url : '', automacaoId: String(m.automacaoId || '') }))
+      .filter((m) => m.titulo && (m.tipo === 'link' ? m.url : db.automacoes.some((a) => a.id === m.automacaoId))).slice(0, 5);
+    try {
+      const alvo = `/${idConta()}/messenger_profile`;
+      const apagar = [];
+      if (quebraGelos.length) await graph('POST', alvo, { platform: 'instagram', ice_breakers: [{ locale: 'default', call_to_actions: quebraGelos.map((q) => ({ question: q.pergunta, payload: PAYLOAD_AUTOMACAO + q.automacaoId })) }] });
+      else apagar.push('ice_breakers');
+      if (menu.length) await graph('POST', alvo, { platform: 'instagram', persistent_menu: [{ locale: 'default', composer_input_disabled: false, call_to_actions: menu.map((m) => (m.tipo === 'link' ? { type: 'web_url', title: m.titulo, url: m.url } : { type: 'postback', title: m.titulo, payload: PAYLOAD_AUTOMACAO + m.automacaoId })) }] });
+      else apagar.push('persistent_menu');
+      if (apagar.length) await graph('DELETE', alvo, { platform: 'instagram', fields: apagar });
+    } catch (e) { return json(res, 400, { erro: 'A Meta recusou: ' + e.message }); }
+    db.perfilDirect = { quebraGelos, menu };
+    salvar();
+    registrar('ajuste', '', `Direct atualizado: ${quebraGelos.length} pergunta(s) de quebra-gelo e ${menu.length} item(ns) no menu`);
+    return json(res, 200, db.perfilDirect);
+  }
+
+  // Integração com outros sistemas (webhook de saída)
+  if (p === '/api/integracao' && req.method === 'POST') {
+    const url = String(corpo.url || '').trim();
+    if (url && !/^https:\/\//.test(url)) return json(res, 400, { erro: 'O endereço precisa começar com https://' });
+    db.integracao = { url, segredo: db.integracao?.segredo || crypto.randomBytes(16).toString('hex') };
+    if (corpo.novoSegredo) db.integracao.segredo = crypto.randomBytes(16).toString('hex');
+    salvar();
+    return json(res, 200, db.integracao);
+  }
+  if (p === '/api/integracao/teste' && req.method === 'POST') {
+    if (!db.integracao?.url) return json(res, 400, { erro: 'Cadastre o endereço primeiro' });
+    const exemplo = { id: 'teste', username: 'contato.exemplo', nome: 'Contato', email: 'exemplo@email.com', whatsapp: '', tags: ['teste'], origem: 'bio' };
+    const ok = await emitirEvento('teste', exemplo, { mensagem: 'Teste do Direct Lucrativo' });
+    return ok ? json(res, 200, { ok: true }) : json(res, 400, { erro: 'O endereço não respondeu com sucesso. Veja o Histórico.' });
   }
 
   if (p === '/api/boas-vindas' && req.method === 'POST') {
@@ -813,7 +950,7 @@ async function rotas(req, res) {
     json(res, 200, { enviando: alvos.length });
     let ok = 0;
     for (const c of alvos) {
-      try { await enviar({ id: c.id }, { texto: preencher(corpo.mensagem, c), botaoTexto: corpo.botaoTexto, botaoLink: corpo.botaoLink }); ok++; }
+      try { await enviar({ id: c.id }, { texto: preencher(corpo.mensagem, c), botaoTexto: corpo.botaoTexto, botaoLink: linkRastreado(corpo.botaoLink, 'disparo', c.id) }); ok++; }
       catch (e) { registrar('erro', c.username, 'Disparo: ' + e.message); }
       await esperar(400);
     }

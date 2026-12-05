@@ -8,7 +8,7 @@ const seguidores = new Set(); // quem "segue" a conta na Meta de mentira
 let tokenAtual = 'EAAunificado';
 global.fetch = async (url, op = {}) => {
   const u = new URL(url); const corpo = op.body ? JSON.parse(op.body) : null;
-  chamadas.push({ m: op.method || 'GET', host: u.host, p: u.pathname, q: Object.fromEntries(u.searchParams), corpo });
+  chamadas.push({ m: op.method || 'GET', host: u.host, p: u.pathname, q: Object.fromEntries(u.searchParams), corpo, headers: op.headers || {} });
   const r = (d) => ({ ok: true, status: 200, json: async () => d });
   if (u.pathname.endsWith('/me/assigned_instagram_accounts')) return r({ data: [{ id: '178414', username: 'head_rodri' }] });
   if (u.pathname.endsWith('/subscribed_apps')) return r({ success: true });
@@ -21,11 +21,16 @@ global.fetch = async (url, op = {}) => {
   if (/\/\d+$/.test(u.pathname) && (u.searchParams.get('fields') || '').startsWith('mentioned_comment')) return r({ mentioned_comment: { text: 'Olha o @head_rodri aqui', media: { username: 'loja.amiga' } } });
   if (/\/\d+$/.test(u.pathname) && (u.searchParams.get('fields') || '').startsWith('mentioned_media')) return r({ mentioned_media: { caption: 'Aula incrível com head_rodri', username: 'aluna.bia' } });
   if (u.pathname.endsWith('/mentions')) return r({ id: 'c77' });
+  if (u.pathname.endsWith('/messenger_profile')) return r({ result: 'success' });
+  if (u.host === 'hook.exemplo') return { ok: true, status: 200, json: async () => ({}) };
+  if (/\/(NOVO|VELHO)\d*$/.test(u.pathname) && (u.searchParams.get('fields') || '').includes('timestamp')) return r({ timestamp: u.pathname.includes('NOVO') ? new Date(Date.now() + 60000).toISOString() : '2020-01-01T00:00:00+0000', caption: u.pathname.includes('NOVO') ? 'Reels novo do lançamento' : 'post antigo' });
   if (/\/\d+$/.test(u.pathname) && (u.searchParams.get('fields') || '').includes('is_user_follow_business')) { const id = u.pathname.split('/').pop(); return r({ is_user_follow_business: seguidores.has(id), name: 'Pessoa ' + id, username: 'pessoa' + id }); }
   if (/\/\d+$/.test(u.pathname)) return r({ name: 'Ana Souza', username: 'ana.souza' });
   return { ok: false, status: 404, json: async () => ({ error: { message: 'rota não simulada ' + u.pathname } }) };
 };
 const { servidor, _interno } = require(path.join(__dirname, '..', 'server.js'));
+// O link do botão passa pelo servidor (/l/código) para contar o clique: descobre para onde ele leva
+const destinoReal = (u) => { const m = String(u || '').match(/\/l\/([A-Za-z0-9_-]+)$/); return m ? _interno.db.links[m[1]]?.u : u; };
 const ok = (cond, msg) => { console.log((cond ? '✅ ' : '❌ ') + msg); if (!cond) process.exitCode = 1; };
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 servidor.listen(0, async () => {
@@ -62,7 +67,7 @@ servidor.listen(0, async () => {
   const resp = chamadas.find((c) => c.p === '/v27.0/C123/replies');
   ok(resp && resp.corpo.message === 'Te mandei no direct!', 'respondeu o comentário em público');
   const dm = chamadas.find((c) => c.p === '/v27.0/178414/messages');
-  ok(dm && dm.corpo.recipient.comment_id === 'C123' && dm.corpo.message.attachment.payload.buttons[0].url === 'https://exemplo.com', 'mandou o direct com botão para quem comentou');
+  ok(dm && dm.corpo.recipient.comment_id === 'C123' && destinoReal(dm.corpo.message.attachment.payload.buttons[0].url) === 'https://exemplo.com', 'mandou o direct com botão para quem comentou');
   ok(chamadas.every((c) => c.host === 'graph.facebook.com'), 'tudo via graph.facebook.com');
 
   console.log('\n— 3. Mensagem no direct (formato novo)');
@@ -209,7 +214,7 @@ servidor.listen(0, async () => {
   // a) quem já segue recebe direto
   seguidores.add('701'); chamadas.length = 0;
   await envia(dmVip('701', { message: { mid: 'v1', text: 'vip' } }));
-  ok(msgsPara('701').some((c) => c.corpo.message.attachment?.payload.buttons[0].url === 'https://vip.com'), 'quem já segue recebe o link na hora');
+  ok(msgsPara('701').some((c) => destinoReal(c.corpo.message.attachment?.payload.buttons[0].url) === 'https://vip.com'), 'quem já segue recebe o link na hora');
   // b) quem não segue recebe o pedido com botão
   chamadas.length = 0;
   await envia(dmVip('702', { message: { mid: 'v2', text: 'vip' } }));
@@ -224,13 +229,13 @@ servidor.listen(0, async () => {
   // d) seguiu e tocou: recebe o link
   seguidores.add('702'); chamadas.length = 0;
   await envia(dmVip('702', { postback: { mid: 'p2', title: 'Já segui ✅', payload: payloadSeguir } }));
-  ok(msgsPara('702').some((c) => c.corpo.message.attachment?.payload.buttons[0].url === 'https://vip.com'), 'seguiu e tocou: recebe o link');
+  ok(msgsPara('702').some((c) => destinoReal(c.corpo.message.attachment?.payload.buttons[0].url) === 'https://vip.com'), 'seguiu e tocou: recebe o link');
   // e) digitou "já segui" em vez de tocar
   chamadas.length = 0;
   await envia(dmVip('703', { message: { mid: 'v3', text: 'vip' } }));
   seguidores.add('703'); chamadas.length = 0;
   await envia(dmVip('703', { message: { mid: 'v4', text: 'Já segui!' } }));
-  ok(msgsPara('703').some((c) => c.corpo.message.attachment?.payload.buttons[0].url === 'https://vip.com'), 'quem digita "já segui" também recebe o link');
+  ok(msgsPara('703').some((c) => destinoReal(c.corpo.message.attachment?.payload.buttons[0].url) === 'https://vip.com'), 'quem digita "já segui" também recebe o link');
   // f) comentário: primeiro sempre o botão (a Meta só deixa conferir depois do toque)
   await req('POST', '/api/automacoes', { nome: 'Seguidores comentário', gatilho: 'comentario', palavras: 'eu quero vip', mensagem: 'Link VIP 👇', botaoLink: 'https://vip.com', soSeguidores: true }, H);
   seguidores.add('704'); chamadas.length = 0;
@@ -240,7 +245,70 @@ servidor.listen(0, async () => {
   ok(priv && priv.corpo.message.attachment.payload.buttons[0].type === 'postback' && priv.corpo.message.attachment.payload.buttons[0].title === 'Quero receber', 'comentário: a resposta privada vai com o botão "Quero receber" (sem link ainda)');
   chamadas.length = 0;
   await envia(dmVip('704', { postback: { mid: 'p3', title: 'Quero receber', payload: priv.corpo.message.attachment.payload.buttons[0].payload } }));
-  ok(msgsPara('704').some((c) => c.corpo.message.attachment?.payload.buttons[0].url === 'https://vip.com'), 'quem comentou, segue e tocou no botão recebe o link');
+  ok(msgsPara('704').some((c) => destinoReal(c.corpo.message.attachment?.payload.buttons[0].url) === 'https://vip.com'), 'quem comentou, segue e tocou no botão recebe o link');
+
+  console.log('\n— 16. Métricas de clique');
+  chamadas.length = 0;
+  await req('POST', '/api/automacoes', { nome: 'Clique', gatilho: 'dm', palavras: 'clique', mensagem: 'Toma 👇', botaoTexto: 'Abrir', botaoLink: 'https://loja.com/oferta' }, H);
+  await envia(dmVip('720', { message: { mid: 'k1', text: 'clique' } }));
+  const btn = msgsPara('720')[0].corpo.message.attachment.payload.buttons[0];
+  ok(btn.url.startsWith('https://exemplo.up.railway.app/l/') && destinoReal(btn.url) === 'https://loja.com/oferta', 'o botão leva para um link do servidor que aponta para a oferta');
+  const caminho = new URL(btn.url).pathname;
+  r = await req('GET', caminho);
+  ok(r.status === 302 && r.headers.location === 'https://loja.com/oferta', 'ao clicar, a pessoa vai para a oferta');
+  await req('GET', caminho);
+  est = JSON.parse((await req('GET', '/api/estado', null, H)).body);
+  const aClique = est.automacoes.find((a) => a.nome === 'Clique');
+  ok(aClique.cliques === 2 && aClique.cliquesUnicos === 1 && aClique.disparos === 1, 'a automação conta 1 pessoa que clicou (2 cliques no total)');
+  ok(est.historico.some((h) => h.tipo === 'clique' && h.texto === 'loja.com'), 'o Histórico mostra o clique');
+  r = await req('GET', '/l/naoexiste123');
+  ok(r.status === 400, 'link inexistente mostra aviso, sem erro');
+  await req('POST', '/api/automacoes', { ...aClique, nome: 'Clique editada' }, H);
+  est = JSON.parse((await req('GET', '/api/estado', null, H)).body);
+  ok(est.automacoes.find((a) => a.id === aClique.id).cliquesUnicos === 1, 'editar a automação não zera os cliques');
+
+  console.log('\n— 17. Gatilho "próximo post que eu publicar"');
+  await req('POST', '/api/automacoes', { nome: 'Lançamento', gatilho: 'comentario', palavras: 'lancamento', postId: '__proximo__', mensagem: 'Lista de espera 👇', botaoLink: 'https://lista.com' }, H);
+  chamadas.length = 0;
+  const comPost = (id, media) => JSON.stringify({ object: 'instagram', entry: [{ id: '178414', changes: [{ field: 'comments', value: { from: { id: '730', username: 'fa' }, comment_id: id, text: 'lancamento', media: { id: media } } }] }] });
+  await envia(comPost('P1', 'VELHO1'));
+  ok(!chamadas.some((c) => c.p.endsWith('/messages')), 'comentário num post antigo não dispara');
+  await envia(comPost('P2', 'NOVO1'));
+  ok(chamadas.some((c) => c.p.endsWith('/messages') && c.corpo.recipient.comment_id === 'P2'), 'comentário no primeiro post publicado depois dispara');
+  est = JSON.parse((await req('GET', '/api/estado', null, H)).body);
+  const lanc = est.automacoes.find((a) => a.nome === 'Lançamento');
+  ok(lanc.postId === 'NOVO1' && lanc.postLegenda === 'Reels novo do lançamento', 'a automação passa a valer só para esse post');
+
+  console.log('\n— 18. Perguntas de quebra-gelo e menu fixo');
+  chamadas.length = 0;
+  r = await req('POST', '/api/perfil-direct', { quebraGelos: [{ pergunta: 'Quero o material', automacaoId: aClique.id }, { pergunta: 'Sem automação', automacaoId: 'xxx' }], menu: [{ titulo: 'Site', tipo: 'link', url: 'https://headrodri.com.br' }] }, H);
+  const perfilPost = chamadas.filter((c) => c.p === '/v27.0/178414/messenger_profile' && c.m === 'POST');
+  const qgEnv = perfilPost.find((c) => c.corpo.ice_breakers)?.corpo.ice_breakers[0].call_to_actions;
+  ok(r.status === 200 && qgEnv?.length === 1 && qgEnv[0].question === 'Quero o material' && qgEnv[0].payload === 'DL_AUTO:' + aClique.id, 'grava no Instagram só a pergunta com automação válida');
+  ok(perfilPost.some((c) => c.corpo.persistent_menu?.[0].call_to_actions[0].url === 'https://headrodri.com.br'), 'grava o menu fixo com o link');
+  chamadas.length = 0;
+  await envia(dmVip('740', { postback: { mid: 'q1', title: 'Quero o material', payload: 'DL_AUTO:' + aClique.id } }));
+  ok(msgsPara('740').some((c) => destinoReal(c.corpo.message.attachment?.payload.buttons[0].url) === 'https://loja.com/oferta'), 'tocar na pergunta dispara a automação');
+  chamadas.length = 0;
+  await req('POST', '/api/perfil-direct', { quebraGelos: [], menu: [] }, H);
+  ok(chamadas.some((c) => c.m === 'DELETE' && c.p.endsWith('/messenger_profile') && c.corpo.fields.includes('ice_breakers')), 'tirar tudo apaga as perguntas e o menu no Instagram');
+
+  console.log('\n— 19. Integração (webhook de saída)');
+  r = await req('POST', '/api/integracao', { url: 'http://inseguro.com' }, H);
+  ok(r.status === 400, 'recusa endereço sem https');
+  r = await req('POST', '/api/integracao', { url: 'https://hook.exemplo/recebe' }, H);
+  const segredo = JSON.parse(r.body).segredo;
+  ok(r.status === 200 && /^[0-9a-f]{32}$/.test(segredo), 'salva o endereço e cria a chave secreta');
+  chamadas.length = 0;
+  await envia(dmVip('750', { message: { mid: 'w1', text: 'clique' } }));
+  const evs = chamadas.filter((c) => c.host === 'hook.exemplo');
+  const evNovo = evs.find((c) => c.corpo.evento === 'contato.novo');
+  ok(evNovo && evNovo.corpo.contato.id === '750', 'avisou "contato.novo"');
+  ok(evs.some((c) => c.corpo.evento === 'automacao.disparo' && c.corpo.automacao.nome === 'Clique editada'), 'avisou "automacao.disparo"');
+  const corpoBruto = JSON.stringify(evNovo.corpo);
+  ok(evNovo.headers['X-Direct-Lucrativo-Assinatura'] === 'sha256=' + crypto.createHmac('sha256', segredo).update(corpoBruto).digest('hex'), 'a assinatura confere com a chave secreta');
+  r = await req('POST', '/api/integracao/teste', {}, H);
+  ok(r.status === 200, 'o botão "Enviar teste" funciona');
 
   await espera(500); // deixa o sistema terminar de salvar
   servidor.close(); fs.rmSync(dir, { recursive: true, force: true });
