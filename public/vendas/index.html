@@ -172,7 +172,27 @@ p{margin:0}
 .passo p{color:var(--suave)}
 .acoes-c{margin-top:28px}
 
-/* 7. Oferta */
+/* 7. Oferta (planos) */
+.centro{text-align:center;margin-left:auto;margin-right:auto}
+.planos{display:grid;gap:14px;max-width:1040px;margin:0 auto}
+.plano{background:var(--p);border:1.5px solid var(--g);border-radius:24px;padding:28px 24px;display:flex;flex-direction:column}
+.plano.destaque{background:var(--g);color:var(--p);border-color:var(--g)}
+.selo-plano{align-self:flex-start;font:600 12px var(--c);text-transform:uppercase;letter-spacing:.12em;background:var(--v);color:var(--g);padding:5px 10px;border-radius:8px;margin-bottom:14px}
+.plano h3{font-size:28px}
+.plano .para{color:var(--suave);margin:6px 0 18px;font-size:15px}
+.plano.destaque .para,.plano.destaque .cond{color:var(--suave-e)}
+.plano .preco{margin:0;color:inherit;font-size:48px}
+.plano.destaque .preco{color:var(--v)}
+.plano .preco small{font:600 16px var(--c);letter-spacing:0;margin-left:4px}
+.plano .cond{font-size:14px;color:var(--suave);margin-top:6px}
+.plano .bt{width:100%;margin:22px 0 4px}
+.plano ul{list-style:none;padding:18px 0 0;margin:18px 0 0;border-top:1px solid rgba(14,16,13,.18);display:grid;gap:10px;font-size:15px}
+.plano.destaque ul{border-top-color:#2B3027}
+.plano li{display:flex;gap:10px}
+.plano li::before{content:"✓";flex:none;width:20px;height:20px;border-radius:6px;background:var(--g);color:var(--v);display:grid;place-items:center;font:800 12px var(--t)}
+.plano.destaque li::before{background:var(--v);color:var(--g)}
+.obs-planos{font-size:14px;margin-top:22px;max-width:40em}
+/* 7b. Caixa (reserva) */
 .oferta{padding:72px 0}
 .caixa{max-width:560px;margin:0 auto;background:var(--g);color:var(--p);border-radius:28px;padding:36px 26px;text-align:center}
 .caixa h2{font-size:36px;line-height:1.02}
@@ -210,6 +230,7 @@ p{margin:0}
   .grade{grid-template-columns:repeat(5,1fr)}
   .passos{grid-template-columns:repeat(3,1fr)}
   .caixa{padding:52px 44px}
+  .planos{grid-template-columns:repeat(3,1fr);align-items:stretch}
   .caixa h2{font-size:48px}
   .preco{font-size:56px}
   .rodape .wrap{grid-template-columns:auto 1fr auto;align-items:center;gap:28px}
@@ -425,13 +446,36 @@ p{margin:0}
 <!-- 7. OFERTA -->
 <section class="verde oferta" id="oferta">
   <div class="wrap">
-    <div class="caixa">
-      <h2>Comece a responder todo mundo hoje</h2>
-      <p class="preco">[PREENCHER: valor]</p>
-      <p class="cond">[PREENCHER: por mês, pagamento único ou parcelado]</p>
-      <a class="bt bt-v" href="#">Quero meu Direct Lucrativo</a>
-      <p class="obs">[PREENCHER: prazo de reembolso]</p>
+    <h2 class="titulo-sec centro">Comece a responder todo mundo hoje</h2>
+    <p class="sub-sec centro">Comece grátis. Mude de plano quando o seu direct crescer.</p>
+    <div class="planos">
+      <div class="plano">
+        <h3>Grátis</h3>
+        <p class="para">Para testar com uma palavra e um post.</p>
+        <p class="preco">R$ 0</p>
+        <p class="cond">para sempre</p>
+        <a class="bt bt-cg" href="#">Começar grátis</a>
+        <ul><li>Até 25 contatos ativos por mês</li><li>Comentário vira direct com link</li><li>Palavra-chave no direct</li><li>Resposta pública no comentário</li></ul>
+      </div>
+      <div class="plano destaque">
+        <span class="selo-plano">Recomendado</span>
+        <h3>Pro</h3>
+        <p class="para">Para vender todo dia pelo direct.</p>
+        <p class="preco">R$ 39<small>/mês</small></p>
+        <p class="cond">ou R$ 29/mês no plano anual</p>
+        <a class="bt bt-v" href="#">Testar 14 dias grátis</a>
+        <ul><li>Até 2.500 contatos ativos por mês</li><li>Tudo do Grátis, mais:</li><li>Coleta de e-mail ou WhatsApp</li><li>Story, menções e Lives</li><li>Etiquetas e planilha</li><li>Métricas de clique</li></ul>
+      </div>
+      <div class="plano">
+        <h3>Business</h3>
+        <p class="para">Para quem já tem muito movimento.</p>
+        <p class="preco">R$ 69<small>/mês</small></p>
+        <p class="cond">a partir de</p>
+        <a class="bt bt-g" href="#">Assinar Business</a>
+        <ul><li>Mais contatos ativos</li><li>Tudo do Pro, mais:</li><li>WhatsApp</li><li>Mensagem em massa</li><li>Integrações (Make, Zapier, n8n)</li></ul>
+      </div>
     </div>
+    <p class="obs-planos centro">Cancele quando quiser. Contato ativo é quem trocou mensagem com você no mês.</p>
   </div>
 </section>
 
@@ -446,7 +490,7 @@ p{margin:0}
       <details><summary>Usa uma conexão oficial?</summary><p>Sim. O Direct Lucrativo se conecta pela API oficial da Meta.</p></details>
       <details><summary>Consigo pegar o e-mail ou o WhatsApp de quem pediu?</summary><p>Sim. Você pode pedir o dado antes de entregar o link, e ele fica salvo na sua lista de contatos.</p></details>
       <details><summary>Posso mandar uma mensagem para todos os contatos de uma vez?</summary><p>Pode, para quem falou com você nas últimas 24 horas. Depois disso, o Instagram não permite.</p></details>
-      <details><summary>Como recebo o acesso?</summary><p>[PREENCHER: como o comprador recebe o acesso e quanto tempo leva]</p></details>
+      <details><summary>Como recebo o acesso?</summary><p>Na hora. Você cria a sua conta, conecta o Instagram pela conexão oficial da Meta e já pode criar a primeira automação.</p></details>
     </div>
   </div>
 </section>
