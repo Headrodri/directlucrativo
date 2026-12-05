@@ -401,6 +401,48 @@ servidor.listen(0, async () => {
   ok(!JSON.parse((await req('GET', '/api/contatos', null, H)).body).some((c) => c.msgs), 'a lista de contatos não carrega as conversas inteiras');
   await req('DELETE', '/api/automacoes/' + ac.id, null, H);
 
+  console.log('\n— 17f. Vendas pela Cakto (Pacote C)');
+  await req('POST', '/api/cakto', { segredo: 'segredo-cakto', obrigado: 'Obrigado pela compra, {nome}! 🎉', carrinho: { ativo: true, minutos: 30, texto: 'Ficou alguma dúvida?', link: 'https://pay.cakto.com.br/abc' } }, H);
+  const dmC = (id, text) => JSON.stringify({ object: 'instagram', entry: [{ id: '178414', messaging: [{ sender: { id }, recipient: { id: '178414' }, message: { mid: 'k' + Math.random(), text } }] }] });
+  await envia(dmC('800', 'oi')); _interno.db.contatos['800'].email = 'comprador@teste.com';
+  await envia(dmC('801', 'oi')); _interno.db.contatos['801'].whatsapp = '71984473342';
+  const cakto = (corpo) => req('POST', '/cakto/u_admin', corpo, {});
+  ok((await cakto({ secret: 'errado', event: 'purchase_approved', data: {} })).status === 401, 'aviso com chave secreta errada é recusado');
+  chamadas.length = 0;
+  r = await cakto({ secret: 'segredo-cakto', event: 'purchase_approved', data: { id: 'V1', customer: { name: 'Ana', email: 'Comprador@teste.com', phone: '' }, offer: { id: 'of1', name: 'Mentoria', price: 497 }, amount: 497 } });
+  let c800 = _interno.db.contatos['800'];
+  ok(r.status === 200 && c800.cliente && c800.tags.includes('cliente') && c800.msgs.some((m) => m.t.startsWith('Compra aprovada: Mentoria')), 'compra aprovada: acha o contato pelo e-mail, marca como cliente e anota na conversa');
+  ok(msgsPara('800').some((c) => c.corpo.message.text?.startsWith('Obrigado pela compra')), 'manda o obrigado (conversa aberta)');
+  r = await cakto({ secret: 'segredo-cakto', event: 'purchase_approved', data: { id: 'V1', customer: { email: 'comprador@teste.com' } } });
+  ok(JSON.parse(r.body).resultado === 'repetido', 'aviso repetido da Cakto não conta duas vezes');
+  // Carrinho abandonado (formato do aviso de abandono: campos soltos), achando pelo telefone com 55 e sem o 9
+  r = await cakto({ secret: 'segredo-cakto', event: 'checkout_abandonment', data: { customerName: 'Bia', customerEmail: 'bia@x.com', customerCellphone: '+55 71 8447-3342', offer: { id: 'of1', name: 'Mentoria' }, checkoutUrl: 'https://pay.cakto.com.br/xyz', createdAt: new Date().toISOString() } });
+  const ag = _interno.db.agendados.find((x) => x.c === '801');
+  ok(ag && ag.link === 'https://pay.cakto.com.br/xyz', 'carrinho abandonado: acha pelo telefone e agenda o lembrete com o link do checkout');
+  ag.quando = Date.now() - 1; chamadas.length = 0;
+  await _interno.cuidarDosLembretes();
+  const lemb = msgsPara('801').at(-1);
+  ok(lemb?.corpo.message.attachment?.payload.text === 'Ficou alguma dúvida?' && destinoReal(lemb.corpo.message.attachment.payload.buttons[0].url) === 'https://pay.cakto.com.br/xyz', 'manda o lembrete do carrinho com o botão "Finalizar compra"');
+  await cakto({ secret: 'segredo-cakto', event: 'checkout_abandonment', data: { customerEmail: 'comprador@teste.com', offer: { id: 'of2' }, createdAt: '2026-01-01T00:00:00Z' } });
+  ok(!_interno.db.agendados.some((x) => x.c === '800'), 'quem já é cliente não recebe lembrete de carrinho');
+  // Automação que pula clientes
+  r = await req('POST', '/api/automacoes', { nome: 'Oferta só p/ quem não comprou', gatilho: 'dm', palavras: ['promo'], mensagem: 'Promo!', pularClientes: true }, H);
+  const ap = JSON.parse(r.body); chamadas.length = 0;
+  await envia(dmC('800', 'promo')); await envia(dmC('801', 'promo'));
+  ok(!msgsPara('800').some((c) => c.corpo.message.text === 'Promo!') && msgsPara('801').some((c) => c.corpo.message.text === 'Promo!'), '"pular quem já comprou": cliente não recebe a oferta, os outros sim');
+  await req('DELETE', '/api/automacoes/' + ap.id, null, H);
+  // Compra de quem ainda não é contato: liga depois, quando a pessoa passar o e-mail
+  await cakto({ secret: 'segredo-cakto', event: 'purchase_approved', data: { id: 'V2', customer: { email: 'depois@teste.com' }, offer: { name: 'Curso' }, amount: 97 } });
+  r = await req('POST', '/api/automacoes', { nome: 'Pede email', gatilho: 'dm', palavras: ['material'], blocos: [{ id: 'e1', coletar: 'email', texto: 'Seu e-mail?' }] }, H);
+  const apE = JSON.parse(r.body);
+  await envia(dmC('802', 'material')); await envia(dmC('802', 'depois@teste.com'));
+  ok(_interno.db.contatos['802'].cliente && _interno.db.vendas.find((v) => v.id === 'V2').contato === '802', 'compra antiga é ligada ao contato quando ele passa o e-mail');
+  await req('DELETE', '/api/automacoes/' + apE.id, null, H);
+  await cakto({ secret: 'segredo-cakto', event: 'refund', data: { id: 'V1', customer: { email: 'comprador@teste.com' } } });
+  ok(!_interno.db.contatos['800'].cliente && _interno.db.contatos['800'].tags.includes('reembolso') && !_interno.db.contatos['800'].tags.includes('cliente'), 'reembolso: deixa de ser cliente e ganha a etiqueta "reembolso"');
+  est = JSON.parse((await req('GET', '/api/estado', null, H)).body);
+  ok(est.cakto.temSegredo && est.cakto.segredo === undefined && est.cakto.url.endsWith('/cakto/u_admin') && est.cakto.vendas.length >= 3, 'painel mostra o endereço e as vendas, sem mostrar a chave secreta');
+
   console.log('\n— 18. Perguntas de quebra-gelo e menu fixo');
   chamadas.length = 0;
   r = await req('POST', '/api/perfil-direct', { quebraGelos: [{ pergunta: 'Quero o material', automacaoId: aClique.id }, { pergunta: 'Sem automação', automacaoId: 'xxx' }], menu: [{ titulo: 'Site', tipo: 'link', url: 'https://headrodri.com.br' }] }, H);

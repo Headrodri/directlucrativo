@@ -62,6 +62,11 @@ const DB_PADRAO = {
   // Botão no fim de todo fluxo: a pessoa pede atendimento, o robô pausa e a conversa vai para "Precisa de você"
   falarComPessoa: { ativo: true, botao: 'Falar com uma pessoa', resposta: 'Certo! Já já eu te respondo por aqui 🙌' },
   respostasProntas: [], // { titulo, texto }
+  // Vendas pela Cakto: quem compra vira cliente; quem abandona o checkout recebe um lembrete
+  cakto: { segredo: '', tagCliente: 'cliente', obrigado: '', carrinho: { ativo: true, minutos: 30, texto: 'Oi {nome}! Vi que você começou a compra e não finalizou. Ficou alguma dúvida? O link continua aqui 👇', link: '' } },
+  vendas: [], // últimas vendas e eventos da Cakto
+  vendasIds: [], // avisos já processados (a Cakto pode mandar de novo)
+  agendados: [], // { tipo: 'carrinho', c, quando, link, produto, email, telefone }
   midsEnviados: [], // ids das mensagens que o sistema mandou (para não duplicar quando a Meta devolve a cópia)
   automacoes: [],
   contatos: {},
@@ -85,7 +90,7 @@ const timersSalvar = new Map();
 let timerUsuarios = null;
 
 function normalizarEspaco(dados) {
-  return { ...structuredClone(DB_PADRAO), ...dados, conta: { ...DB_PADRAO.conta, ...dados.conta }, canais: { whatsapp: { ...DB_PADRAO.canais.whatsapp, ...dados.canais?.whatsapp } } };
+  return { ...structuredClone(DB_PADRAO), ...dados, conta: { ...DB_PADRAO.conta, ...dados.conta }, canais: { whatsapp: { ...DB_PADRAO.canais.whatsapp, ...dados.canais?.whatsapp } }, cakto: { ...DB_PADRAO.cakto, ...dados.cakto, carrinho: { ...DB_PADRAO.cakto.carrinho, ...dados.cakto?.carrinho } } };
 }
 const arquivoConta = (uid) => path.join(PASTA_CONTAS, uid + '.json');
 function lerJson(arquivo, padrao) {
@@ -462,6 +467,7 @@ async function pedirParaSeguir(auto, contato, destino, primeiraVez) {
 async function iniciarAutomacao(auto, contato, destino) {
   destino.fluxo = destino.fluxo || auto.nome;
   if (contato.roboPausado && !destino.manual) return; // você está atendendo essa pessoa
+  if (auto.pularClientes && contato.cliente && !destino.manual) { registrar('pulado', contato.username, 'Já é cliente: a automação não manda para quem já comprou', auto.nome); return; }
   if (!auto.soSeguidores || !pode('seguidores')) return dispararAutomacao(auto, contato, destino);
   if (destino.commentId) return pedirParaSeguir(auto, contato, destino, true); // no comentário ainda não dá para conferir
   let segue;
@@ -597,6 +603,7 @@ async function cuidarDosLembretes() {
   const agora = Date.now();
   for (const uid of todosEspacos()) {
     await comConta(uid, async () => {
+      await cuidarDosCarrinhos(agora).catch((e) => console.error('Carrinhos:', e));
       const vencidos = db.lembretes.filter((l) => l.quando <= agora);
       if (!vencidos.length) return;
       db.lembretes = db.lembretes.filter((l) => l.quando > agora);
@@ -612,6 +619,98 @@ async function cuidarDosLembretes() {
         } catch (e) { registrar('erro', contato.username, 'Lembrete: ' + e.message, auto.nome); }
       }
     });
+  }
+}
+
+// ---------- Vendas pela Cakto ----------
+// O aviso traz { secret, event, data }. Os nomes dos campos variam um pouco entre os tipos de aviso.
+function lerAvisoCakto(corpo) {
+  let d = corpo.data;
+  if (Array.isArray(d)) d = d[0];
+  d = d && typeof d === 'object' ? d : {};
+  const c = d.customer || {};
+  const link = [d.checkoutUrl, d.checkout_url, d.checkoutLink].find((u) => /^https?:\/\//.test(u || '')) || '';
+  return {
+    evento: String(corpo.event || '').trim(),
+    id: String(d.id || d.refId || ''),
+    nome: String(c.name || d.customerName || '').trim().slice(0, 80),
+    email: String(c.email || d.customerEmail || '').trim().toLowerCase().slice(0, 120),
+    telefone: String(c.phone || c.cellphone || d.customerCellphone || d.customerPhone || '').replace(/\D/g, '').slice(0, 15),
+    produto: String(d.product?.name || d.offer?.name || d.productName || '').slice(0, 80),
+    oferta: String(d.offer?.id || ''),
+    valor: Number(d.amount ?? d.baseAmount ?? d.offer?.price ?? 0) || 0,
+    link,
+    quando: Date.parse(d.paidAt || d.createdAt || '') || Date.now(),
+  };
+}
+// Telefone para comparar: DDD + últimos 8 números (ignora o 55 e o 9 a mais)
+const chaveTelefone = (n) => { let d = String(n || '').replace(/\D/g, ''); if (d.startsWith('55') && d.length >= 12) d = d.slice(2); return d.length >= 10 ? d.slice(0, 2) + d.slice(-8) : ''; };
+function contatoDaVenda(v) {
+  const tel = chaveTelefone(v.telefone);
+  return Object.values(db.contatos).find((c) => (v.email && c.email === v.email) || (tel && (chaveTelefone(c.whatsapp) === tel || (ehWhatsApp(c.id) && chaveTelefone(c.id.replace(PREFIXO_WA, '')) === tel)))) || null;
+}
+const NOME_EVENTO_CAKTO = { purchase_approved: 'Compra aprovada', purchase_refused: 'Compra recusada', refund: 'Reembolso', chargeback: 'Chargeback', checkout_abandonment: 'Carrinho abandonado', subscription_canceled: 'Assinatura cancelada', subscription_renewed: 'Assinatura renovada', pix_gerado: 'Pix gerado', boleto_gerado: 'Boleto gerado', picpay_gerado: 'PicPay gerado' };
+const reais = (v) => (v ? ' (R$ ' + Number(v).toFixed(2).replace('.', ',') + ')' : '');
+function virouCliente(c, v) {
+  c.cliente = true;
+  adicionarTag(c, db.cakto.tagCliente || 'cliente');
+  db.agendados = db.agendados.filter((a) => !(a.tipo === 'carrinho' && a.c === c.id)); // comprou: não lembra do carrinho
+}
+async function aoReceberCakto(corpo) {
+  const v = lerAvisoCakto(corpo);
+  const chave = v.evento + ':' + (v.id || `${v.email}:${v.oferta}:${v.quando}`);
+  if (db.vendasIds.includes(chave)) return 'repetido';
+  db.vendasIds.push(chave); if (db.vendasIds.length > 1000) db.vendasIds.splice(0, db.vendasIds.length - 1000);
+  const c = contatoDaVenda(v);
+  db.vendas.unshift({ ...v, contato: c?.id || '', em: Date.now() });
+  db.vendas.length = Math.min(db.vendas.length, 300);
+  const nomeEv = NOME_EVENTO_CAKTO[v.evento] || v.evento;
+  registrar('venda', c?.username || v.email || v.nome, `${nomeEv}: ${v.produto}${reais(v.valor)}`);
+  if (c) anotar(c.id, 'evento', `${nomeEv}: ${v.produto || 'produto'}${reais(v.valor)}`);
+  if (v.evento === 'purchase_approved' || v.evento === 'subscription_renewed') {
+    if (c) {
+      virouCliente(c, v);
+      const janelaAberta = Date.now() < janelaAte(c);
+      if (db.cakto.obrigado && janelaAberta && !c.roboPausado && v.evento === 'purchase_approved') {
+        try { await enviar({ id: c.id, fluxo: 'Cakto' }, { texto: preencher(db.cakto.obrigado, c) }); } catch (e) { registrar('erro', c.username, 'Obrigado da compra: ' + e.message); }
+      }
+    }
+  } else if (v.evento === 'checkout_abandonment') {
+    const ca = db.cakto.carrinho;
+    if (c && ca.ativo && !c.cliente) {
+      db.agendados = db.agendados.filter((a) => !(a.tipo === 'carrinho' && a.c === c.id));
+      db.agendados.push({ tipo: 'carrinho', c: c.id, quando: Date.now() + Math.max(5, Number(ca.minutos) || 30) * 60e3, link: v.link || ca.link || '', produto: v.produto });
+    }
+  } else if (['refund', 'chargeback', 'subscription_canceled'].includes(v.evento) && c) {
+    adicionarTag(c, { refund: 'reembolso', chargeback: 'chargeback', subscription_canceled: 'assinatura-cancelada' }[v.evento]);
+    if (v.evento !== 'subscription_canceled') { c.cliente = false; c.tags = c.tags.filter((x) => x !== (db.cakto.tagCliente || 'cliente')); }
+  }
+  salvar();
+  return c ? 'ok' : 'sem contato';
+}
+// Contato passou e-mail/WhatsApp depois de comprar: liga a compra a ele
+function conferirComprasAntigas(c) {
+  for (const v of db.vendas) {
+    if (v.contato || (v.evento !== 'purchase_approved' && v.evento !== 'subscription_renewed')) continue;
+    if ((v.email && v.email === c.email) || (chaveTelefone(v.telefone) && chaveTelefone(v.telefone) === chaveTelefone(c.whatsapp))) {
+      v.contato = c.id; virouCliente(c, v);
+      anotar(c.id, 'evento', `Compra encontrada: ${v.produto || 'produto'}${reais(v.valor)}`);
+    }
+  }
+}
+async function cuidarDosCarrinhos(agora) {
+  const vencidos = db.agendados.filter((a) => a.quando <= agora);
+  if (!vencidos.length) return;
+  db.agendados = db.agendados.filter((a) => a.quando > agora);
+  salvar();
+  for (const a of vencidos) {
+    const c = db.contatos[a.c];
+    if (!c || c.cliente || c.roboPausado || !db.cakto.carrinho.ativo) continue;
+    if (agora > janelaAte(c) - 60e3) { registrar('carrinho', c.username, 'Lembrete não enviado: passou das 24h da última mensagem'); continue; }
+    try {
+      await enviar({ id: c.id, fluxo: 'Cakto' }, { texto: preencher(db.cakto.carrinho.texto, c), botaoTexto: 'Finalizar compra', botaoLink: a.link ? linkRastreado(a.link, 'cakto', c.id) : '' });
+      registrar('carrinho', c.username, 'Lembrete do carrinho enviado' + (a.produto ? ': ' + a.produto : ''));
+    } catch (e) { registrar('erro', c.username, 'Lembrete do carrinho: ' + e.message); }
   }
 }
 
@@ -777,6 +876,7 @@ async function aoReceberMensagem(ev) {
       const blocoColeta = blocoPorId(auto, estadoColeta.blocoId);
       registrar('coletado', contato.username, `${campo}: ${texto}`, auto?.nome);
       anotar(contato.id, 'evento', `Passou o ${campo === 'email' ? 'e-mail' : 'WhatsApp'}`);
+      conferirComprasAntigas(contato);
       emitirEvento('contato.dado_coletado', contato, { campo, valor: contato[campo], automacao: auto ? { id: auto.id, nome: auto.nome } : null });
       if (auto && blocoColeta) {
         cancelarLembretes(contato.id, auto.id);
@@ -1172,6 +1272,7 @@ function limparAutomacao(a) {
     coletar: ['email', 'whatsapp'].includes(a.coletar) ? a.coletar : '',
     perguntaColeta: String(a.perguntaColeta || ''),
     soSeguidores: !!a.soSeguidores,
+    pularClientes: !!a.pularClientes,
     mensagemSeguir: String(a.mensagemSeguir || '').slice(0, 640),
     botaoSeguir: String(a.botaoSeguir || '').slice(0, 20),
     tag: String(a.tag || '').trim().slice(0, 40),
@@ -1249,6 +1350,21 @@ async function rotas(req, res) {
   }
 
   if (p === '/saude') return json(res, 200, { ok: true });
+
+  // --- Aviso de venda da Cakto: /cakto/<conta> ---
+  const avisoCakto = p.match(/^\/cakto\/([uc]_[a-z0-9]+)$/);
+  if (avisoCakto && req.method === 'POST') {
+    const conta = avisoCakto[1];
+    if (!espacoExiste(conta)) return json(res, 404, { erro: 'conta não encontrada' });
+    let corpo = {};
+    try { corpo = JSON.parse((await lerCorpo(req)).toString() || '{}'); } catch { return json(res, 400, { erro: 'JSON inválido' }); }
+    return comConta(conta, async () => {
+      const segredo = db.cakto.segredo;
+      if (!segredo || !iguais(String(corpo.secret || ''), segredo)) { registrar('erro', '', 'Aviso da Cakto recusado: chave secreta não confere'); return json(res, 401, { erro: 'chave secreta não confere' }); }
+      try { return json(res, 200, { ok: true, resultado: await aoReceberCakto(corpo) }); }
+      catch (e) { console.error('Cakto:', e); return json(res, 200, { ok: false }); }
+    });
+  }
 
   // --- Login unificado: ida para a Meta (só para quem está logado no painel) ---
   if (p === '/conectar' && req.method === 'GET') {
@@ -1530,6 +1646,7 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
       },
       boasVindas: db.boasVindas,
       falarComPessoa: db.falarComPessoa,
+      cakto: { ...db.cakto, segredo: undefined, temSegredo: !!db.cakto.segredo, url: (CFG.urlPublica || '') + '/cakto/' + uidAtual(), vendas: db.vendas.slice(0, 15).map((v) => ({ ...v, contatoNome: db.contatos[v.contato]?.username || '' })) },
       respostasProntas: db.respostasProntas,
       precisaDeVoce: Object.values(db.contatos).filter((c) => c.precisaDeVoce).length,
       automacoes: db.automacoes,
@@ -1722,6 +1839,16 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
     db.respostasProntas = (Array.isArray(corpo.lista) ? corpo.lista : []).slice(0, 50).map((r) => ({ titulo: String(r.titulo || '').trim().slice(0, 40), texto: String(r.texto || '').trim().slice(0, 1000) })).filter((r) => r.texto);
     salvar();
     return json(res, 200, db.respostasProntas);
+  }
+  if (p === '/api/cakto' && req.method === 'POST') {
+    const ca = db.cakto;
+    if (typeof corpo.segredo === 'string' && corpo.segredo.trim()) ca.segredo = corpo.segredo.trim().slice(0, 200);
+    if (corpo.apagarSegredo) ca.segredo = '';
+    if (typeof corpo.tagCliente === 'string') ca.tagCliente = corpo.tagCliente.trim().toLowerCase().replace(/\s+/g, '-').slice(0, 40) || 'cliente';
+    if (typeof corpo.obrigado === 'string') ca.obrigado = corpo.obrigado.slice(0, 640);
+    if (corpo.carrinho) ca.carrinho = { ativo: corpo.carrinho.ativo !== false, minutos: Math.min(1380, Math.max(5, Number(corpo.carrinho.minutos) || 30)), texto: String(corpo.carrinho.texto || '').slice(0, 640) || DB_PADRAO.cakto.carrinho.texto, link: /^https?:\/\//.test(corpo.carrinho.link || '') ? String(corpo.carrinho.link).trim() : '' };
+    salvar();
+    return json(res, 200, { ok: true });
   }
   if (p === '/api/falar-com-pessoa' && req.method === 'POST') {
     db.falarComPessoa = { ativo: corpo.ativo !== false, botao: String(corpo.botao || 'Falar com uma pessoa').trim().slice(0, 20) || 'Falar com uma pessoa', resposta: String(corpo.resposta || '').trim().slice(0, 640) || 'Certo! Já já eu te respondo por aqui 🙌' };

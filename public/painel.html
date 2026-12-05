@@ -184,6 +184,17 @@
   .ndl b { font:800 12px var(--titulo); color:var(--texto); letter-spacing:.04em; }
   footer.ndl { padding:10px 20px 30px; }
   .oculto { display:none !important; }
+  /* ---------- Cakto ---------- */
+  .passos { background:var(--campo); border:1px solid var(--linha); border-radius:14px; padding:12px 14px; margin-top:12px; font-size:14px; }
+  .passos ol { margin:8px 0 0; padding-left:20px; }
+  .passos li { margin:6px 0; }
+  .venda { display:flex; justify-content:space-between; gap:12px; padding:10px 0; border-top:1px solid var(--linha); font-size:14px; }
+  .venda:first-child { border-top:0; }
+  .venda b { display:block; }
+  .venda small { color:var(--suave); }
+  .venda .v { text-align:right; flex:none; }
+  .pill.cliente { background:rgba(37,211,102,.16); color:#128C4A; }
+
   /* ---------- Minhas contas ---------- */
   .topo-esq { display:flex; align-items:center; gap:12px; min-width:0; }
   .conta-chip { display:flex; align-items:center; gap:8px; max-width:260px; background:var(--card); border:1px solid var(--linha); border-radius:99px; padding:4px 12px 4px 4px; color:var(--texto); font:600 14px var(--corpo); cursor:pointer; min-width:0; }
@@ -536,6 +547,34 @@
         <div class="linha"><input id="wlLink" readonly placeholder="Preencha o número" style="flex:1;min-width:200px"><button class="btn" onclick="copiarLinkWa()">Copiar</button></div>
         <div class="dica">Para entregar na hora: crie uma automação "Alguém mandar mensagem", canal WhatsApp, com uma palavra dessa mensagem (por exemplo, <b>bônus</b>). Disponível no plano Business.</div>
       </div>
+      <div class="card" id="cardCakto">
+        <h2>Vendas com a Cakto</h2>
+        <div class="dica" style="margin-top:0">Quando alguém compra, a Cakto avisa o Direct Lucrativo. Quem comprou vira <b>cliente</b> (etiqueta) e quem abandonou o checkout recebe um lembrete no direct. A pessoa é encontrada pelo <b>e-mail</b> ou <b>WhatsApp</b> que ela passou numa automação.</div>
+        <div id="caktoPassos" class="passos">
+          <b>Como ligar (uma vez só):</b>
+          <ol>
+            <li>Na Cakto: <b>Integrações → Webhooks → Adicionar</b>.</li>
+            <li>Cole este endereço:<div class="linha" style="margin-top:6px;flex-wrap:nowrap"><input id="caktoUrl" readonly><button class="btn sec" onclick="copiarCampo('caktoUrl')">Copiar</button></div></li>
+            <li>Marque os eventos: <b>Compra aprovada, Abandono de carrinho, Reembolso, Chargeback</b> e, se vender assinatura, <b>Assinatura cancelada/renovada</b>. Escolha os produtos.</li>
+            <li>A Cakto mostra uma <b>chave secreta</b> do webhook. Copie e cole aqui embaixo.</li>
+          </ol>
+        </div>
+        <label>Chave secreta do webhook (fica guardada no servidor)</label>
+        <div class="linha" style="flex-wrap:nowrap"><input id="caktoSegredo" type="password" autocomplete="off" placeholder="Cole a chave da Cakto"><span class="pill" id="caktoStatus" style="flex:none"></span></div>
+        <label>Etiqueta para quem compra</label><input id="caktoTag" maxlength="40" placeholder="cliente">
+        <label>Mensagem de obrigado (opcional)</label><textarea id="caktoObrigado" maxlength="640" placeholder="Obrigado pela compra, {nome}! 🎉 Qualquer dúvida, é só me chamar aqui."></textarea>
+        <div class="dica">Vai no direct logo depois da compra, se a conversa estiver aberta (até 24h da última mensagem da pessoa).</div>
+        <div class="lem-box">
+          <label class="check"><input type="checkbox" id="caktoCarrinhoAtivo"> ⏰ Lembrar quem abandonou o checkout</label>
+          <select id="caktoMinutos" style="margin-top:8px"><option value="15">Depois de 15 minutos</option><option value="30">Depois de 30 minutos</option><option value="60">Depois de 1 hora</option><option value="120">Depois de 2 horas</option><option value="240">Depois de 4 horas</option></select>
+          <textarea id="caktoCarrinhoTexto" maxlength="640" style="margin-top:8px" placeholder="Oi {nome}! Vi que você começou a compra e não finalizou..."></textarea>
+          <input id="caktoCarrinhoLink" style="margin-top:8px" placeholder="Link do checkout (usado se a Cakto não mandar o link)" inputmode="url">
+          <div class="dica">Vai com o botão "Finalizar compra". Se a pessoa comprar antes, o lembrete é cancelado.</div>
+        </div>
+        <div style="margin-top:12px"><button class="btn" onclick="salvarCakto()">Salvar</button></div>
+        <h3>Últimas vendas</h3>
+        <div id="caktoVendas"></div>
+      </div>
       <div class="card">
         <h2>Falar com uma pessoa</h2>
         <div class="dica" style="margin-top:0">Um botão no fim de todo fluxo. Quem tocar nele fica com o robô pausado e aparece em <b>Conversas → Precisa de você</b>.</div>
@@ -671,6 +710,7 @@
       <div class="et-topo"><span class="et-num"></span><h3>Organização</h3></div>
       <label style="margin-top:4px">Etiqueta para quem passar por aqui (opcional)</label>
       <input id="edTag" placeholder="produto-lucrativo">
+      <label class="check"><input type="checkbox" id="edPularClientes"> Não mandar para quem já comprou (cliente pela Cakto)</label>
       <label class="check"><input type="checkbox" id="edAtiva" checked> Automação ligada</label>
     </div>
 
@@ -724,6 +764,31 @@ let E = null, contatos = [], editando = null, postModo = 'todos', postsSel = [],
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const NOMES = { comentario: 'Comentário', dm: 'Direct', story: 'Story', mencao: 'Menção' };
+
+// ---- Cakto ----
+const EVENTO_CAKTO = { purchase_approved: ['Compra aprovada', ''], purchase_refused: ['Compra recusada', 'off'], refund: ['Reembolso', 'off'], chargeback: ['Chargeback', 'off'], checkout_abandonment: ['Carrinho abandonado', 'cinza'], subscription_canceled: ['Assinatura cancelada', 'off'], subscription_renewed: ['Assinatura renovada', ''], pix_gerado: ['Pix gerado', 'cinza'], boleto_gerado: ['Boleto gerado', 'cinza'] };
+function desenharCakto() {
+  const ca = E.cakto || {};
+  $('caktoUrl').value = ca.url || '';
+  $('caktoSegredo').value = ''; $('caktoSegredo').placeholder = ca.temSegredo ? '•••••••• (já guardada; cole outra para trocar)' : 'Cole a chave da Cakto';
+  $('caktoStatus').textContent = ca.temSegredo ? 'ligado' : 'falta a chave'; $('caktoStatus').className = 'pill' + (ca.temSegredo ? '' : ' off');
+  $('caktoPassos').open = !ca.temSegredo;
+  $('caktoTag').value = ca.tagCliente || 'cliente';
+  $('caktoObrigado').value = ca.obrigado || '';
+  const car = ca.carrinho || {};
+  $('caktoCarrinhoAtivo').checked = car.ativo !== false;
+  $('caktoMinutos').value = String([15, 30, 60, 120, 240].includes(car.minutos) ? car.minutos : 30);
+  $('caktoCarrinhoTexto').value = car.texto || ''; $('caktoCarrinhoLink').value = car.link || '';
+  const vs = ca.vendas || [];
+  $('caktoVendas').innerHTML = vs.length ? vs.map((v) => { const [nome, cls] = EVENTO_CAKTO[v.evento] || [v.evento, 'cinza']; return `<div class="venda"><div><b>${esc(v.produto || 'Produto')}</b><small>${esc(v.nome || v.email || v.telefone || '—')} · ${v.contato ? `<a href="#" onclick="event.preventDefault();abrirFicha('${String(v.contato).replace(/'/g, '')}')">${v.contatoNome ? '@' + esc(v.contatoNome) : 'ver contato'}</a>` : 'sem contato no direct'} · ${quando(v.em)}</small></div><div class="v"><span class="pill ${cls}" style="margin:0">${nome}</span>${v.valor ? `<small style="display:block;margin-top:4px">R$ ${Number(v.valor).toFixed(2).replace('.', ',')}</small>` : ''}</div></div>`; }).join('') : '<div class="dica">As vendas aparecem aqui quando a Cakto mandar o primeiro aviso.</div>';
+}
+async function salvarCakto() {
+  try {
+    await api('/api/cakto', { method: 'POST', body: { segredo: $('caktoSegredo').value, tagCliente: $('caktoTag').value, obrigado: $('caktoObrigado').value, carrinho: { ativo: $('caktoCarrinhoAtivo').checked, minutos: Number($('caktoMinutos').value), texto: $('caktoCarrinhoTexto').value, link: $('caktoCarrinhoLink').value.trim() } } });
+    toast('Cakto salva'); carregar();
+  } catch (e) { toast(e.message); }
+}
+async function copiarCampo(id) { try { await navigator.clipboard.writeText($(id).value); toast('Copiado'); } catch { $(id).select(); toast('Selecionado: é só copiar'); } }
 
 // ---- Minhas contas ----
 let contasLista = [], verOcultas = false;
@@ -898,7 +963,7 @@ function fecharFicha() { $('folhaFicha').classList.remove('aberta'); if (!convAb
 function desenharFicha() {
   const c = fichaDados;
   const eventos = (c.msgs || []).filter((m) => m.de === 'evento').slice(-30);
-  $('fcCorpo').innerHTML = `<div class="perfil"><span class="av ${c.canal === 'whatsapp' ? 'w' : ''}">${esc(inicial(c))}</span><div><b>${esc(c.nome || nomeContato(c))}</b><small>${c.username ? esc(c.username.startsWith('+') ? c.username : '@' + c.username) + ' · ' : ''}desde ${new Date(c.primeiroContato || Date.now()).toLocaleDateString('pt-BR')}</small></div></div>
+  $('fcCorpo').innerHTML = `<div class="perfil"><span class="av ${c.canal === 'whatsapp' ? 'w' : ''}">${esc(inicial(c))}</span><div><b>${esc(c.nome || nomeContato(c))} ${c.cliente ? '<span class="pill cliente" style="vertical-align:4px">cliente</span>' : ''}</b><small>${c.username ? esc(c.username.startsWith('+') ? c.username : '@' + c.username) + ' · ' : ''}desde ${new Date(c.primeiroContato || Date.now()).toLocaleDateString('pt-BR')}</small></div></div>
     <div class="bloco-ficha"><h4>Dados</h4>
       <label>E-mail</label><input id="fcEmail" type="email" value="${esc(c.email)}" placeholder="—" onchange="salvarFicha({ email: this.value }, 'E-mail salvo')">
       <label>WhatsApp</label><input id="fcWa" inputmode="tel" value="${esc(c.whatsapp)}" placeholder="—" onchange="salvarFicha({ whatsapp: this.value }, 'WhatsApp salvo')">
@@ -1047,7 +1112,7 @@ async function carregar() {
   $('blocoLoginMeta').classList.toggle('oculto', !E.conta.loginDisponivel);
   aplicarPlano();
   marcarBadge(E.precisaDeVoce || 0);
-  if (!document.activeElement || !document.activeElement.closest('#app section[data-sec="ajustes"]')) desenharAjustesConversa();
+  if (!document.activeElement || !document.activeElement.closest('#app section[data-sec="ajustes"]')) { desenharAjustesConversa(); desenharCakto(); }
   $('bvAtiva').checked = E.boasVindas.ativa; $('bvMsg').value = E.boasVindas.mensagem;
   if (!E.medeCliques) avisos.push('Métricas de clique desligadas: o endereço público do servidor não foi encontrado (PUBLIC_URL).');
   $('avisos').innerHTML = avisos.map((a) => `<div class="aviso">${a}</div>`).join('');
@@ -1070,7 +1135,7 @@ function abrirEditor(id) {
   definirPublicas(a.respostasPublicas || []);
   $('edCanal').value = a.canal || 'instagram';
   blocos = blocosDaAutomacao(a); blocoAberto = id ? -1 : 0;
-  $('edTag').value = a.tag || ''; $('edAtiva').checked = a.ativa !== false;
+  $('edTag').value = a.tag || ''; $('edAtiva').checked = a.ativa !== false; $('edPularClientes').checked = !!a.pularClientes;
   $('edSeguidores').checked = !!a.soSeguidores; $('edMsgSeguir').value = a.mensagemSeguir || ''; $('edBtSeguir').value = a.botaoSeguir || '';
   $('edExcluir').style.display = id ? '' : 'none';
   $('edZerar').style.display = id ? '' : 'none';
@@ -1346,7 +1411,7 @@ async function salvarAuto() {
     respostasPublicas: lerPublicas(),
     blocos: $('edGatilho').value === 'mencao' ? [] : blocos.map((b) => ({ ...b, texto: b.texto.trim(), botoes: b.botoes.map((x) => ({ ...x, titulo: x.titulo.trim(), url: x.url.trim() })) })),
     soSeguidores: $('edSeguidores').checked, mensagemSeguir: $('edMsgSeguir').value, botaoSeguir: $('edBtSeguir').value,
-    tag: $('edTag').value, ativa: $('edAtiva').checked, canal: $('edCanal').value,
+    tag: $('edTag').value, ativa: $('edAtiva').checked, canal: $('edCanal').value, pularClientes: $('edPularClientes').checked,
   };
   if (!corpo.qualquer && !corpo.palavras.length && !(corpo.gatilho === 'story' && corpo.mencao)) return toast('Coloque pelo menos uma palavra-chave');
   if (corpo.gatilho === 'comentario' && postModo === 'escolher' && !postsSel.length) return toast('Escolha pelo menos 1 post, ou use "Todos os posts"');
