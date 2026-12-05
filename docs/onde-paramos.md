@@ -84,4 +84,4 @@ O endereço da Railway (directlucrativo-production.up.railway.app) continua func
 ## Pendências fora da Meta
 
 - Revogar o token do GitHub colado no chat no início: https://github.com/settings/personal-access-tokens
-- Página de vendas: ✅ no ar em https://directlucrativo-production.up.railway.app/vendas. Botões dos planos apontam para "#" até haver forma de pagamento.
+- Página de vendas: ✅ no ar em https://directlucrativo-production.up.railway.app/vendas, com "Planos" no menu. Pagamento pela **Cakto**: Essencial (30 dias grátis, depois R$ 37) → https://pay.cakto.com.br/3f64t2v_1416570 · Pro (R$ 67) → https://pay.cakto.com.br/32bbefx · Business (R$ 97) → https://pay.cakto.com.br/53gmfp7. Falta: liberar o acesso de quem paga (manual por enquanto; automático junto com as contas de clientes, via aviso da Cakto).
