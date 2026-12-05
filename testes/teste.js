@@ -697,6 +697,16 @@ servidor.listen(0, async () => {
   r = await req('GET', '/l/' + cliente.id.slice(2) + '.Antigo1', null, {});
   ok(r.status === 302 && r.headers.location === 'https://antigo.com', 'links antigos (sem o "u_") continuam funcionando');
 
+  console.log('\n— 35. Foto de perfil');
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  r = await req('POST', '/api/perfil/foto', { foto: png }, H);
+  ok(r.status === 200 && JSON.parse(r.body).fotoEm > 0, 'salva a foto de perfil');
+  r = await req('GET', '/api/perfil/foto', null, H);
+  ok(r.status === 200 && r.headers['content-type'] === 'image/png', 'mostra a foto');
+  ok((await req('POST', '/api/perfil/foto', { foto: 'data:text/html;base64,PHNjcmlwdD4=' }, H)).status === 400, 'recusa arquivo que não é imagem');
+  r = await req('POST', '/api/perfil/foto', { foto: '' }, H);
+  ok(JSON.parse(r.body).fotoEm === 0 && (await req('GET', '/api/perfil/foto', null, H)).status === 404, 'remove a foto');
+
   await espera(500); // deixa o sistema terminar de salvar
   servidor.close(); fs.rmSync(dir, { recursive: true, force: true });
   console.log(process.exitCode ? '\nAlgum teste falhou.' : '\nTodos os testes passaram.');

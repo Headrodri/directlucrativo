@@ -186,6 +186,11 @@
   .ndl b { font:800 12px var(--titulo); color:var(--texto); letter-spacing:.04em; }
   footer.ndl { padding:10px 20px 30px; }
   .oculto { display:none !important; }
+  .foto-perfil { display:flex; align-items:center; gap:16px; margin:4px 0 6px; }
+  .av.foto-grande { width:84px; height:84px; font-size:32px; }
+  .av img { width:100%; height:100%; border-radius:50%; object-fit:cover; display:block; }
+  .av:has(img) { background:var(--cinza); overflow:hidden; }
+
   /* ---------- Início e jornada ---------- */
   .ola { font:800 32px/1.1 var(--titulo); letter-spacing:-.025em; margin:10px 2px 4px; }
   .ola-sub { color:var(--suave); margin:0 2px 18px; font-size:16px; }
@@ -599,19 +604,25 @@
       <div id="ajMenu"></div>
       <div id="ajTopo" class="oculto"><button class="lnk voltar-aj" onclick="abrirAjuste('')">‹ Ajustes</button></div>
       <div data-aj="perfil" class="card">
-        <h2>Aparência</h2>
-        <div class="seg" id="segTema" style="grid-template-columns:1fr 1fr"><button type="button" data-t="claro" onclick="definirTema('claro')">☀️ Claro</button><button type="button" data-t="escuro" onclick="definirTema('escuro')">🌙 Escuro</button></div>
-        <button class="btn sec" style="margin-top:14px;width:100%" onclick="abrirContas()">Minhas contas</button>
-        <a class="btn sec" style="margin-top:10px;width:100%" href="/vendas#planos" target="_blank" rel="noopener" id="perfilPlano">Ver planos</a>
-      </div>
-      <div data-aj="perfil" class="card">
         <h2>Minha conta</h2>
+        <div class="foto-perfil">
+          <span class="av foto-grande" id="fotoGrande"></span>
+          <div><div class="linha" style="gap:8px"><label class="btn sec mini" for="arqFoto" style="margin:0;cursor:pointer">Trocar foto</label><button class="btn sec mini oculto" id="btRemoverFoto" onclick="removerFoto()">Remover</button></div>
+          <div class="dica">Aparece no topo do app. Use uma foto quadrada ou de rosto.</div></div>
+          <input type="file" id="arqFoto" accept="image/*" class="oculto" onchange="escolherFoto(this)">
+        </div>
         <div id="avisoSenha" class="aviso oculto">Crie o seu e-mail e uma senha. Depois disso, a senha antiga do painel deixa de valer.</div>
         <label>Nome</label><input id="mcNome" autocomplete="name">
         <label>E-mail</label><input id="mcEmail" type="email" autocomplete="email">
         <div id="blocoSenhaAtual"><label>Senha atual</label><input id="mcSenhaAtual" type="password" autocomplete="current-password"></div>
         <label>Nova senha (mínimo 8 caracteres)</label><input id="mcNovaSenha" type="password" autocomplete="new-password" placeholder="Deixe em branco para não trocar">
         <div style="margin-top:12px"><button class="btn" onclick="salvarMinhaConta()">Salvar</button></div>
+      </div>
+      <div data-aj="perfil" class="card">
+        <h2>Aparência</h2>
+        <div class="seg" id="segTema" style="grid-template-columns:1fr 1fr"><button type="button" data-t="claro" onclick="definirTema('claro')">☀️ Claro</button><button type="button" data-t="escuro" onclick="definirTema('escuro')">🌙 Escuro</button></div>
+        <button class="btn sec" style="margin-top:14px;width:100%" onclick="abrirContas()">Minhas contas</button>
+        <a class="btn sec" style="margin-top:10px;width:100%" href="/vendas#planos" target="_blank" rel="noopener" id="perfilPlano">Ver planos</a>
       </div>
       <div data-aj="clientes" class="card oculto" id="cardClientes">
         <div class="entre"><h2 style="margin:0">Clientes</h2><button class="btn sec" onclick="carregarClientes()">Atualizar</button></div>
@@ -982,7 +993,7 @@ function abrirAjuste(k) {
   document.querySelectorAll('[data-aj]').forEach((el) => el.classList.toggle('aj-fora', el.dataset.aj !== k));
   if (!k) desenharAjMenu();
   if (k === 'clientes') carregarClientes();
-  if (k === 'perfil') marcarTema();
+  if (k === 'perfil') { marcarTema(); desenharFotoPerfil(); }
   const nomes = { perfil: 'Meu perfil e aparência', clientes: 'Clientes', instagram: 'Instagram', whatsapp: 'WhatsApp', cakto: 'Vendas (Cakto)', boasvindas: 'Boas-vindas e menu', humano: 'Falar com uma pessoa', respostas: 'Respostas prontas', links: 'Links', integracoes: 'Integrações', zerar: 'Zerar e recomeçar' };
   $('tituloAba').textContent = 'Ajustes';
   $('tituloAba').classList.toggle('oculto', !!k);
@@ -1048,6 +1059,37 @@ async function salvarCakto() {
 }
 async function copiarCampo(id) { try { await navigator.clipboard.writeText($(id).value); toast('Copiado'); } catch { $(id).select(); toast('Selecionado: é só copiar'); } }
 
+// ---- Foto de perfil ----
+const urlFoto = () => (E?.usuario?.fotoEm ? '/api/perfil/foto?v=' + E.usuario.fotoEm : '');
+function avatarDe(letra, comFoto) { return comFoto && urlFoto() ? `<img src="${urlFoto()}" alt="">` : esc(letra); }
+function desenharFotoPerfil() {
+  const nome = E.usuario?.nome || '?';
+  $('fotoGrande').innerHTML = avatarDe((nome[0] || '?').toUpperCase(), true);
+  $('btRemoverFoto').classList.toggle('oculto', !E.usuario?.fotoEm);
+}
+function escolherFoto(input) {
+  const arq = input.files && input.files[0];
+  input.value = '';
+  if (!arq) return;
+  if (!/^image\//.test(arq.type)) return toast('Escolha uma imagem');
+  const img = new Image();
+  img.onload = async () => {
+    // recorta o quadrado do meio e reduz para 320 px: fica leve e nítida
+    const lado = Math.min(img.width, img.height), tam = 320;
+    const tela = document.createElement('canvas'); tela.width = tela.height = tam;
+    tela.getContext('2d').drawImage(img, (img.width - lado) / 2, (img.height - lado) / 2, lado, lado, 0, 0, tam, tam);
+    URL.revokeObjectURL(img.src);
+    try { E.usuario = await api('/api/perfil/foto', { method: 'POST', body: { foto: tela.toDataURL('image/jpeg', 0.85) } }); desenharFotoPerfil(); desenharContaTopo(); toast('Foto atualizada'); }
+    catch (e) { toast(e.message); }
+  };
+  img.onerror = () => toast('Não consegui abrir essa imagem');
+  img.src = URL.createObjectURL(arq);
+}
+async function removerFoto() {
+  try { E.usuario = await api('/api/perfil/foto', { method: 'POST', body: { foto: '' } }); desenharFotoPerfil(); desenharContaTopo(); toast('Foto removida'); }
+  catch (e) { toast(e.message); }
+}
+
 // ---- Minhas contas ----
 let contasLista = [], verOcultas = false;
 async function abrirContas(primeiraVez) {
@@ -1064,7 +1106,7 @@ function desenharContas() {
   const ocultas = contasLista.filter((c) => c.oculta).length;
   const lista = contasLista.filter((c) => (verOcultas || !c.oculta) && (!q || (c.nome + ' ' + c.instagram).toLowerCase().includes(q)));
   $('listaContas').innerHTML = lista.map((c) => `<div class="ct ${c.ativa ? 'ativa' : ''} ${c.oculta ? 'oculta' : ''}" onclick="entrarNaConta('${c.id}')">
-    <span class="av">${esc((c.nome.replace(/^@/, '')[0] || '?').toUpperCase())}</span>
+    <span class="av">${avatarDe((c.nome.replace(/^@/, '')[0] || '?').toUpperCase(), c.principal)}</span>
     <div class="info"><b><span>${esc(c.nome)}</span><span class="pill" style="margin:0">${PLANO_CURTO[c.plano] || ''}</span>${c.ativa ? '<span class="tg">aberta agora</span>' : ''}</b>
       <small>${c.instagram ? '@' + esc(c.instagram) : 'Instagram não conectado'}${c.whatsapp ? ' · WhatsApp ' + esc(c.whatsapp) : ''}</small></div>
     <div class="nums"><div>${c.contatos}<small>contatos</small></div><div>${c.automacoes}<small>automações</small></div></div>
@@ -1101,7 +1143,7 @@ async function novaConta() {
 function desenharContaTopo() {
   const c = E.contaAtiva || {};
   $('contaChipNome').textContent = c.nome || 'Minha conta';
-  $('contaChipAv').textContent = ((c.nome || '?').replace(/^@/, '')[0] || '?').toUpperCase();
+  $('contaChipAv').innerHTML = avatarDe(((c.nome || '?').replace(/^@/, '')[0] || '?').toUpperCase(), c.principal);
   if (E.totalContas > 1 && !sessionStorage.getItem('contaEscolhida')) abrirContas(true);
   if (sessionStorage.getItem('contaNova')) { sessionStorage.removeItem('contaNova'); irPara('ajustes'); abrirAjuste('instagram'); toast('Conta criada! Agora conecte o Instagram dela.'); }
 }

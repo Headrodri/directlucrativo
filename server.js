@@ -1193,7 +1193,7 @@ function iguais(a, b) {
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
 const usuarioPorEmail = (email) => Object.values(usuarios.usuarios).find((u) => u.email && u.email === String(email || '').trim().toLowerCase());
-const usuarioPublico = (u) => (u ? { id: u.id, nome: u.nome, email: u.email, plano: u.plano, admin: !!u.admin, temSenha: !!u.senha } : null);
+const usuarioPublico = (u) => (u ? { id: u.id, nome: u.nome, email: u.email, plano: u.plano, admin: !!u.admin, temSenha: !!u.senha, fotoEm: u.foto ? u.fotoEm || 1 : 0 } : null);
 const EMAIL_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 function json(res, status, dados, headers = {}) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', ...headers });
@@ -1637,6 +1637,21 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
 
   // Minha conta: nome, e-mail e senha
   if (p === '/api/eu') return json(res, 200, usuarioPublico(usuarios.usuarios[uidLogado]));
+  // Foto de perfil (o painel já manda reduzida, quadrada)
+  if (p === '/api/perfil/foto') {
+    const u = usuarios.usuarios[uidLogado];
+    if (req.method === 'POST') {
+      const foto = String(corpo.foto || '');
+      if (foto && (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(foto) || foto.length > 400000)) return json(res, 400, { erro: 'Imagem inválida ou grande demais' });
+      if (foto) { u.foto = foto; u.fotoEm = Date.now(); } else { delete u.foto; delete u.fotoEm; }
+      salvarUsuarios();
+      return json(res, 200, usuarioPublico(u));
+    }
+    if (!u.foto) { res.writeHead(404); return res.end(); }
+    const [, tipo, dados] = u.foto.match(/^data:(image\/[a-z]+);base64,(.+)$/);
+    res.writeHead(200, { 'Content-Type': tipo, 'Cache-Control': 'private, max-age=31536000' });
+    return res.end(Buffer.from(dados, 'base64'));
+  }
   if (p === '/api/minha-conta' && req.method === 'POST') {
     const u = usuarios.usuarios[uidLogado];
     if (u.senha && !senhaConfere(corpo.senhaAtual || '', u.senha)) return json(res, 400, { erro: 'A senha atual não confere' });
