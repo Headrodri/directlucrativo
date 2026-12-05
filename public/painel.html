@@ -184,6 +184,27 @@
   .ndl b { font:800 12px var(--titulo); color:var(--texto); letter-spacing:.04em; }
   footer.ndl { padding:10px 20px 30px; }
   .oculto { display:none !important; }
+  /* ---------- Resultados por post e modelos ---------- */
+  #cardPosts .entre { flex-wrap:nowrap; } #cardPosts .entre > .btn { width:auto; margin-top:0; }
+  .rp { display:flex; gap:12px; padding:14px 0; border-top:1px solid var(--linha); }
+  .rp:first-child { border-top:0; }
+  .rp img, .rp .sem-img { width:62px; height:62px; border-radius:12px; object-fit:cover; flex:none; background:var(--cinza); display:grid; place-items:center; font-size:22px; }
+  .rp .corpo { flex:1; min-width:0; }
+  .rp .leg { font-size:14px; font-weight:600; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .funil { display:grid; grid-template-columns:repeat(5, 1fr); gap:6px; margin-top:8px; }
+  .funil div { background:var(--campo); border:1px solid var(--linha); border-radius:10px; padding:6px 4px; text-align:center; }
+  .funil b { display:block; font:800 17px var(--titulo); }
+  .funil small { display:block; font-size:10.5px; color:var(--suave); line-height:1.2; }
+  .funil em { display:block; font-style:normal; font-size:10.5px; color:var(--destaque); margin-top:2px; }
+  .funil .venda-ok { border-color:var(--destaque); }
+  .top { font:600 11px var(--corpo); border-radius:99px; padding:2px 8px; background:var(--realce); color:var(--destaque); margin-left:6px; vertical-align:2px; }
+  .md { display:flex; gap:12px; align-items:flex-start; padding:14px; margin-bottom:10px; background:var(--card); border:1px solid var(--linha); border-radius:16px; cursor:pointer; }
+  .md:hover { border-color:var(--destaque); }
+  .md .em { font-size:26px; line-height:1; flex:none; width:40px; text-align:center; }
+  .md b { display:block; font:800 16px var(--titulo); }
+  .md p { margin:4px 0 0; color:var(--suave); font-size:13.5px; }
+  .md .passos-md { margin-top:6px; font-size:12px; color:var(--destaque); font-weight:600; }
+
   /* ---------- Cakto ---------- */
   .passos { background:var(--campo); border:1px solid var(--linha); border-radius:14px; padding:12px 14px; margin-top:12px; font-size:14px; }
   .passos ol { margin:8px 0 0; padding-left:20px; }
@@ -425,8 +446,13 @@
     <section data-sec="automacoes">
       <div class="grade" id="numeros"></div>
       <div class="card">
-        <div class="entre"><h2 style="margin:0">Suas automações</h2><div class="linha" style="gap:8px"><button class="btn sec" onclick="irPara('historico')">Histórico</button><button class="btn" onclick="abrirEditor()">+ Nova automação</button></div></div>
+        <div class="entre"><h2 style="margin:0">Suas automações</h2><div class="linha" style="gap:8px"><button class="btn sec" onclick="irPara('historico')">Histórico</button><button class="btn" onclick="abrirModelos('nova')">+ Nova automação</button></div></div>
         <div id="listaAuto" style="margin-top:8px"></div>
+      </div>
+      <div class="card" id="cardPosts">
+        <div class="entre"><h2 style="margin:0">Resultados por post</h2><button class="btn sec mini" onclick="carregarResultadosPosts(true)">Atualizar</button></div>
+        <div class="dica" style="margin-top:4px">Do comentário até a venda: qual conteúdo traz contatos e vende. Cliques, dados e vendas contam para o post onde a pessoa comentou primeiro.</div>
+        <div id="listaPosts"></div>
       </div>
       <div class="card">
         <h2>Testar palavra-chave</h2>
@@ -699,7 +725,7 @@
       <input id="edBtSeguir" maxlength="20" placeholder="Quero receber">
       <div class="dica">Quem já te segue recebe na hora. Quem não segue recebe esta mensagem com o botão e, ao tocar, o sistema confere de novo. No <b>comentário</b>, todo mundo recebe primeiro esta mensagem: a Meta só deixa conferir depois que a pessoa toca no botão.</div>
     </div>
-    <div class="entre fluxo-topo"><span class="dica" id="fluxoResumo" style="margin:0"></span><button type="button" class="btn sec mini" onclick="usarModelo()">Usar modelo pronto</button></div>
+    <div class="entre fluxo-topo"><span class="dica" id="fluxoResumo" style="margin:0"></span><button type="button" class="btn sec mini" onclick="abrirModelos('blocos')">Usar modelo pronto</button></div>
     <div class="dica" style="margin-top:4px">A conversa em blocos. Cada bloco tem uma mensagem e até 3 botões: o botão leva para outro bloco ou abre um link.</div>
     <div id="avisoFluxo" class="aviso oculto" style="margin:12px 0 0"></div>
     <div id="listaBlocos"></div>
@@ -728,6 +754,13 @@
     <input id="tcBusca" placeholder="Pesquisar conta…" oninput="desenharContas()">
     <div id="listaContas"></div>
     <button class="lnk" id="tcOcultas" style="margin-top:12px" onclick="verOcultas=!verOcultas;desenharContas()"></button>
+  </div>
+</div>
+
+<div class="folha" id="folhaModelos">
+  <div class="folha-card ficha">
+    <div class="conv-topo"><button class="voltar" onclick="fecharModelos()" aria-label="Voltar">‹</button><b style="font:800 17px var(--titulo)" id="mdTitulo">Nova automação</b></div>
+    <div class="ficha-corpo"><div class="dica" style="margin:0 2px 10px">Escolha um modelo pronto e só troque os textos e os links. Dá para mudar tudo depois.</div><div id="listaModelos"></div></div>
   </div>
 </div>
 
@@ -765,8 +798,38 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const NOMES = { comentario: 'Comentário', dm: 'Direct', story: 'Story', mencao: 'Menção' };
 
+// ---- Resultados por post ----
+let postsInfo = null;
+async function carregarResultadosPosts(forcar) {
+  if (forcar || !postsInfo) { try { postsInfo = await api('/api/posts'); } catch { postsInfo = postsInfo || []; } }
+  desenharResultadosPosts();
+}
+function desenharResultadosPosts() {
+  const est = E.estatPosts || {};
+  const legendas = {};
+  (E.automacoes || []).forEach((a) => (a.postIds || []).forEach((id, i) => (legendas[id] = (a.postLegendas || [])[i] || legendas[id])));
+  const lista = Object.entries(est).sort((a, b) => (b[1].ultimo || 0) - (a[1].ultimo || 0));
+  if (!lista.length) { $('listaPosts').innerHTML = '<div class="vazio">Os resultados aparecem aqui quando alguém comentar nos seus posts.</div>'; return; }
+  const melhor = lista.reduce((m, x) => (x[1].vendas > (m?.[1].vendas || 0) || (x[1].vendas === (m?.[1].vendas || 0) && x[1].contatos > (m?.[1].contatos || 0)) ? x : m), null);
+  const pct = (a, b) => (b ? Math.round((100 * a) / b) + '%' : '');
+  $('listaPosts').innerHTML = lista.slice(0, 20).map(([id, e]) => {
+    const info = (postsInfo || []).find((p) => p.id === id) || {};
+    const leg = info.caption || legendas[id] || 'Post ' + id.slice(-6);
+    const img = info.thumbnail_url || info.media_url;
+    return `<div class="rp">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : '<span class="sem-img">📷</span>'}<div class="corpo">
+      <div class="leg">${esc(leg.slice(0, 120))}${melhor && melhor[0] === id && (e.vendas || e.contatos) ? `<span class="top">🏆 ${e.vendas ? 'o que mais vende' : 'o que mais traz contatos'}</span>` : ''}</div>
+      <div class="funil">
+        <div><b>${e.comentarios || 0}</b><small>comentários</small></div>
+        <div><b>${e.directs || 0}</b><small>directs</small><em>${pct(e.directs, e.comentarios)}</em></div>
+        <div><b>${e.cliques || 0}</b><small>cliques</small><em>${pct(e.cliques, e.directs)}</em></div>
+        <div><b>${e.dados || 0}</b><small>e-mails / whats</small><em>${pct(e.dados, e.directs)}</em></div>
+        <div class="${e.vendas ? 'venda-ok' : ''}"><b>${e.vendas || 0}</b><small>vendas${e.valor ? '<br>R$ ' + Number(e.valor).toFixed(2).replace('.', ',') : ''}</small></div>
+      </div></div></div>`;
+  }).join('');
+}
+
 // ---- Cakto ----
-const EVENTO_CAKTO = { purchase_approved: ['Compra aprovada', ''], purchase_refused: ['Compra recusada', 'off'], refund: ['Reembolso', 'off'], chargeback: ['Chargeback', 'off'], checkout_abandonment: ['Carrinho abandonado', 'cinza'], subscription_canceled: ['Assinatura cancelada', 'off'], subscription_renewed: ['Assinatura renovada', ''], pix_gerado: ['Pix gerado', 'cinza'], boleto_gerado: ['Boleto gerado', 'cinza'] };
+const EVENTO_CAKTO = { purchase_approved: ['Compra aprovada', ''], purchase_refused: ['Compra recusada', 'off'], refund: ['Reembolso', 'off'], chargeback: ['Chargeback', 'off'], checkout_abandonment: ['Carrinho abandonado', 'cinza'], subscription_canceled: ['Assinatura cancelada', 'off'], subscription_renewed: ['Assinatura renovada', ''], subscription_created: ['Assinatura criada', ''], subscription_paused: ['Assinatura pausada', 'cinza'], subscription_reactivated: ['Assinatura reativada', ''], subscription_renewal_refused: ['Renovação recusada', 'off'], refund_requested: ['Pedido de reembolso', 'off'], pix_gerado: ['Pix gerado', 'cinza'], boleto_gerado: ['Boleto gerado', 'cinza'] };
 function desenharCakto() {
   const ca = E.cakto || {};
   $('caktoUrl').value = ca.url || '';
@@ -1112,6 +1175,7 @@ async function carregar() {
   $('blocoLoginMeta').classList.toggle('oculto', !E.conta.loginDisponivel);
   aplicarPlano();
   marcarBadge(E.precisaDeVoce || 0);
+  carregarResultadosPosts(false);
   if (!document.activeElement || !document.activeElement.closest('#app section[data-sec="ajustes"]')) { desenharAjustesConversa(); desenharCakto(); }
   $('bvAtiva').checked = E.boasVindas.ativa; $('bvMsg').value = E.boasVindas.mensagem;
   if (!E.medeCliques) avisos.push('Métricas de clique desligadas: o endereço público do servidor não foi encontrado (PUBLIC_URL).');
@@ -1335,27 +1399,76 @@ function avisarFluxo() {
   $('avisoFluxo').classList.toggle('oculto', !precisa);
   $('avisoFluxo').innerHTML = 'No comentário, a Meta só deixa mandar <b>1 mensagem</b> até a pessoa responder. Coloque no bloco 1 um botão <b>"Ir para outro bloco"</b> (ex.: "Quero meu presente") para a conversa continuar.';
 }
-// Modelo pronto: presente → pergunta → grupo VIP
-function usarModelo() {
-  if (blocos.some((b) => b.texto.trim()) && !confirm('Trocar os blocos atuais pelo modelo "Presente → pergunta → grupo VIP"?')) return;
-  const [b1, b2, b3, b4, b5] = ['Abertura', 'Pergunta', 'Já vende', 'Começando', 'Grupo VIP'].map((n) => blocoVazio(n));
-  b1.texto = 'Oi {nome}! Separei seu presente 🎁 Toca no botão que eu te mando 👇';
-  b1.botoes = [{ titulo: 'Quero meu presente', tipo: 'bloco', bloco: b2.id, url: '', depois: '' }];
-  b2.texto = 'Antes, me conta rapidinho: você já vende no digital?';
-  b2.botoes = [{ titulo: 'Já vendo', tipo: 'bloco', bloco: b3.id, url: '', depois: '' }, { titulo: 'Estou começando', tipo: 'bloco', bloco: b4.id, url: '', depois: '' }];
-  b3.texto = 'Perfeito! Seu presente está aqui 👇';
-  b3.botoes = [{ titulo: 'Pegar presente', tipo: 'link', url: '', bloco: '', depois: b5.id }];
-  b4.texto = 'Massa! Separei um material para quem está começando 👇';
-  b4.botoes = [{ titulo: 'Pegar presente', tipo: 'link', url: '', bloco: '', depois: b5.id }];
-  b5.texto = 'Quer receber as próximas dicas antes de todo mundo? Entra no grupo VIP 💚';
-  b5.botoes = [{ titulo: 'Entrar no grupo', tipo: 'link', url: '', bloco: '', depois: '' }];
-  if (libera('etiquetas')) { b3.tag = 'ja-vende'; b4.tag = 'iniciante'; }
-  if (libera('lembretes')) [b3, b4].forEach((b) => (b.lembrete = { horas: 2, texto: 'Seu presente continua aqui 👇' }));
-  blocos = libera('fluxoLongo') ? [b1, b2, b3, b4, b5] : [b1, { ...b5, nome: 'Presente', texto: 'Aqui está o seu presente 👇', botoes: [{ titulo: 'Pegar presente', tipo: 'link', url: '', bloco: '', depois: '' }] }];
-  if (!libera('fluxoLongo')) b1.botoes[0].bloco = blocos[1].id;
-  blocoAberto = -1; desenharBlocos();
-  toast('Modelo aplicado: troque os textos e coloque os links');
+// ---- Modelos prontos ----
+const bt = (titulo, tipo, alvo, depois = '') => ({ titulo, tipo, bloco: tipo === 'bloco' ? alvo : '', url: tipo === 'link' ? '' : '', depois });
+const MODELOS = [
+  { id: 'presente', em: '🎁', nome: 'Presente → pergunta → grupo VIP', desc: 'Entrega um presente, descobre se a pessoa já vende e leva para o grupo VIP.', passos: 'Abertura · Pergunta · Já vende · Começando · Grupo VIP', palavras: ['quero', 'presente'],
+    blocos() {
+      const [b1, b2, b3, b4, b5] = ['Abertura', 'Pergunta', 'Já vende', 'Começando', 'Grupo VIP'].map((n) => blocoVazio(n));
+      b1.texto = 'Oi {nome}! Separei seu presente 🎁 Toca no botão que eu te mando 👇'; b1.botoes = [bt('Quero meu presente', 'bloco', b2.id)];
+      b2.texto = 'Antes, me conta rapidinho: você já vende no digital?'; b2.botoes = [bt('Já vendo', 'bloco', b3.id), bt('Estou começando', 'bloco', b4.id)];
+      b3.texto = 'Perfeito! Seu presente está aqui 👇'; b3.botoes = [bt('Pegar presente', 'link', '', b5.id)]; b3.tag = 'ja-vende'; b3.lembrete = { horas: 2, texto: 'Seu presente continua aqui 👇' };
+      b4.texto = 'Massa! Separei um material para quem está começando 👇'; b4.botoes = [bt('Pegar presente', 'link', '', b5.id)]; b4.tag = 'iniciante'; b4.lembrete = { horas: 2, texto: 'Seu presente continua aqui 👇' };
+      b5.texto = 'Quer receber as próximas dicas antes de todo mundo? Entra no grupo VIP 💚'; b5.botoes = [bt('Entrar no grupo', 'link', '')];
+      return [b1, b2, b3, b4, b5];
+    } },
+  { id: 'venda', em: '💰', nome: 'Venda direta', desc: 'Manda a oferta com o botão de compra. Quem tiver dúvida fala com você.', passos: 'Oferta · Dúvida', palavras: ['quero', 'preço', 'link'], publicas: ['Te mandei a oferta no direct! 📩', 'Corre no direct 👀', 'Mandei no seu direct 😉'],
+    blocos() {
+      const [b1, b2] = ['Oferta', 'Dúvida'].map((n) => blocoVazio(n));
+      b1.texto = 'Oi {nome}! Aqui está a oferta que você pediu 👇'; b1.botoes = [bt('Quero comprar', 'link', ''), bt('Tenho uma dúvida', 'bloco', b2.id)]; b1.lembrete = { horas: 2, texto: 'A oferta continua aqui, {nome} 👇' };
+      b2.texto = 'Claro! Me conta sua dúvida aqui que eu te respondo pessoalmente 😉'; b2.tag = 'duvida';
+      return [b1, b2];
+    } },
+  { id: 'lista', em: '🚀', nome: 'Lista de espera (lançamento)', desc: 'Pega o e-mail de quem quer ser avisado primeiro e leva para o grupo do lançamento.', passos: 'Convite · Pede e-mail · Grupo', palavras: ['lista', 'quero'],
+    blocos() {
+      const [b1, b2, b3] = ['Convite', 'Pede e-mail', 'Grupo do lançamento'].map((n) => blocoVazio(n));
+      b1.texto = 'Oi {nome}! Quer entrar na lista de espera e saber primeiro quando abrir? 👇'; b1.botoes = [bt('Quero entrar', 'bloco', b2.id)];
+      b2.coletar = 'email'; b2.texto = 'Me passa seu melhor e-mail 👇'; b2.seguir = b3.id; b2.lembrete = { horas: 2, texto: 'Ainda quer entrar na lista? É só me mandar seu e-mail 👇' };
+      b3.texto = 'Pronto, você está na lista! 🎉 Entra no grupo para receber os avisos 👇'; b3.botoes = [bt('Entrar no grupo', 'link', '')]; b3.tag = 'lista-espera';
+      return [b1, b2, b3];
+    } },
+  { id: 'material', em: '📚', nome: 'Material grátis + e-mail', desc: 'Pede o e-mail antes de entregar o material. Bom para montar sua lista.', passos: 'Abertura · Pede e-mail · Entrega', palavras: ['material', 'quero'],
+    blocos() {
+      const [b1, b2, b3] = ['Abertura', 'Pede e-mail', 'Entrega'].map((n) => blocoVazio(n));
+      b1.texto = 'Oi {nome}! Te mando o material agora 🎁'; b1.botoes = [bt('Quero o material', 'bloco', b2.id)];
+      b2.coletar = 'email'; b2.texto = 'Me passa seu melhor e-mail que eu já te mando 👇'; b2.seguir = b3.id;
+      b3.texto = 'Aqui está o seu material 👇'; b3.botoes = [bt('Baixar material', 'link', '')]; b3.tag = 'material';
+      return [b1, b2, b3];
+    } },
+  { id: 'whatsapp', em: '📲', nome: 'Levar para o WhatsApp', desc: 'Entrega o bônus pelo WhatsApp: a pessoa escreve primeiro e você responde de graça.', passos: 'Abertura · Botão do WhatsApp', palavras: ['bonus', 'quero'],
+    blocos() {
+      const [b1, b2] = ['Abertura', 'Botão do WhatsApp'].map((n) => blocoVazio(n));
+      b1.texto = 'Oi {nome}! O bônus eu mando pelo WhatsApp 📲'; b1.botoes = [bt('Quero no WhatsApp', 'bloco', b2.id)];
+      b2.texto = 'Toca no botão, aperta enviar e eu já te mando por lá 👇'; b2.botoes = [bt('Abrir WhatsApp', 'link', '')]; b2.tag = 'whatsapp';
+      return [b1, b2];
+    } },
+];
+let modoModelos = 'nova';
+function abrirModelos(modo) {
+  modoModelos = modo;
+  $('mdTitulo').textContent = modo === 'nova' ? 'Nova automação' : 'Usar modelo pronto';
+  $('listaModelos').innerHTML = (modo === 'nova' ? `<div class="md" onclick="fecharModelos();abrirEditor()"><span class="em">✏️</span><div><b>Começar do zero</b><p>Uma automação em branco, do seu jeito.</p></div></div>` : '')
+    + MODELOS.map((m) => `<div class="md" onclick="escolherModelo('${m.id}')"><span class="em">${m.em}</span><div><b>${esc(m.nome)}</b><p>${esc(m.desc)}</p><div class="passos-md">${esc(m.passos)}</div></div></div>`).join('');
+  $('folhaModelos').classList.add('aberta'); document.body.style.overflow = 'hidden';
 }
+function fecharModelos() { $('folhaModelos').classList.remove('aberta'); if (!$('modal').classList.contains('aberto')) document.body.style.overflow = ''; }
+function escolherModelo(id) {
+  const m = MODELOS.find((x) => x.id === id);
+  if (modoModelos === 'blocos' && blocos.some((b) => b.texto.trim()) && !confirm(`Trocar os blocos atuais pelo modelo "${m.nome}"?`)) return;
+  fecharModelos();
+  if (modoModelos === 'nova') {
+    abrirEditor();
+    $('edNome').value = m.nome;
+    palavrasSel = [...m.palavras]; desenharChips();
+    if (m.publicas) definirPublicas(m.publicas);
+  }
+  blocos = m.blocos();
+  if (!libera('etiquetas')) blocos.forEach((b) => (b.tag = ''));
+  if (!libera('coleta')) blocos.forEach((b) => { if (b.coletar) { b.coletar = ''; b.texto = b.texto || 'Aqui 👇'; } });
+  blocoAberto = -1; desenharBlocos();
+  toast('Modelo aplicado: troque os textos e coloque os links dos botões');
+}
+const usarModelo = () => abrirModelos('blocos');
 function conferirFluxo() {
   for (const [i, b] of blocos.entries()) {
     const n = 'Bloco ' + (i + 1);

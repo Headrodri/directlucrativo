@@ -443,6 +443,23 @@ servidor.listen(0, async () => {
   est = JSON.parse((await req('GET', '/api/estado', null, H)).body);
   ok(est.cakto.temSegredo && est.cakto.segredo === undefined && est.cakto.url.endsWith('/cakto/u_admin') && est.cakto.vendas.length >= 3, 'painel mostra o endereço e as vendas, sem mostrar a chave secreta');
 
+  console.log('\n— 17g. Resultados por post (Pacote D)');
+  r = await req('POST', '/api/automacoes', { nome: 'Funil', gatilho: 'comentario', palavras: ['funil'], postIds: ['POSTF'], blocos: [{ id: 'f1', texto: 'Seu e-mail?', coletar: 'email', seguir: 'f2' }, { id: 'f2', texto: 'Aqui 👇', botoes: [{ titulo: 'Abrir', tipo: 'link', url: 'https://funil.com' }] }] }, H);
+  const af = JSON.parse(r.body);
+  const comF = (cid, from, text) => JSON.stringify({ object: 'instagram', entry: [{ id: '178414', changes: [{ field: 'comments', value: { from: { id: from, username: 'u' + from }, comment_id: cid, text, media: { id: 'POSTF' } } }] }] });
+  await envia(comF('PF1', '850', 'funil')); await envia(comF('PF2', '851', 'que legal')); await envia(comF('PF3', '852', 'funil'));
+  await envia(JSON.stringify({ object: 'instagram', entry: [{ id: '178414', messaging: [{ sender: { id: '850' }, recipient: { id: '178414' }, message: { mid: 'fe1', text: 'funil850@teste.com' } }] }] }));
+  await espera(1500);
+  const linkF = msgsPara('850').map((c) => c.corpo.message.attachment?.payload.buttons?.[0]?.url).find(Boolean);
+  await req('GET', new URL(linkF).pathname, null, {});
+  await req('POST', '/cakto/u_admin', { secret: 'segredo-cakto', event: 'purchase_approved', data: { id: 'VF', customer: { email: 'funil850@teste.com' }, offer: { name: 'Mentoria' }, amount: 200 } }, {});
+  const ep = _interno.db.estatPosts.POSTF;
+  ok(ep.comentarios === 3 && ep.gatilhos === 2 && ep.directs === 2 && ep.contatos === 2, 'conta comentários, palavras-chave, directs e contatos novos do post');
+  ok(ep.dados === 1 && ep.cliques === 1 && ep.vendas === 1 && ep.valor === 200, 'e-mail, clique e venda contam para o post onde a pessoa comentou');
+  est = JSON.parse((await req('GET', '/api/estado', null, H)).body);
+  ok(est.estatPosts.POSTF.vendas === 1, 'o painel recebe os resultados por post');
+  await req('DELETE', '/api/automacoes/' + af.id, null, H);
+
   console.log('\n— 18. Perguntas de quebra-gelo e menu fixo');
   chamadas.length = 0;
   r = await req('POST', '/api/perfil-direct', { quebraGelos: [{ pergunta: 'Quero o material', automacaoId: aClique.id }, { pergunta: 'Sem automação', automacaoId: 'xxx' }], menu: [{ titulo: 'Site', tipo: 'link', url: 'https://headrodri.com.br' }] }, H);

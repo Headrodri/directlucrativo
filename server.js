@@ -67,6 +67,7 @@ const DB_PADRAO = {
   vendas: [], // últimas vendas e eventos da Cakto
   vendasIds: [], // avisos já processados (a Cakto pode mandar de novo)
   agendados: [], // { tipo: 'carrinho', c, quando, link, produto, email, telefone }
+  estatPosts: {}, // resultados por post: mediaId -> { comentarios, gatilhos, directs, contatos, dados, cliques, vendas, valor, ultimo }
   midsEnviados: [], // ids das mensagens que o sistema mandou (para não duplicar quando a Meta devolve a cópia)
   automacoes: [],
   contatos: {},
@@ -622,6 +623,16 @@ async function cuidarDosLembretes() {
   }
 }
 
+// ---------- Resultados por post ----------
+// Cada contato guarda o post em que comentou primeiro (origemPost); cliques, dados e vendas dele contam para esse post.
+function contarNoPost(mediaId, campo, quanto = 1) {
+  if (!mediaId) return;
+  const e = (db.estatPosts[mediaId] ||= { comentarios: 0, gatilhos: 0, directs: 0, contatos: 0, dados: 0, cliques: 0, vendas: 0, valor: 0, ultimo: 0 });
+  e[campo] = (e[campo] || 0) + quanto;
+  e.ultimo = Date.now();
+  salvar();
+}
+
 // ---------- Vendas pela Cakto ----------
 // O aviso traz { secret, event, data }. Os nomes dos campos variam um pouco entre os tipos de aviso.
 function lerAvisoCakto(corpo) {
@@ -649,9 +660,10 @@ function contatoDaVenda(v) {
   const tel = chaveTelefone(v.telefone);
   return Object.values(db.contatos).find((c) => (v.email && c.email === v.email) || (tel && (chaveTelefone(c.whatsapp) === tel || (ehWhatsApp(c.id) && chaveTelefone(c.id.replace(PREFIXO_WA, '')) === tel)))) || null;
 }
-const NOME_EVENTO_CAKTO = { purchase_approved: 'Compra aprovada', purchase_refused: 'Compra recusada', refund: 'Reembolso', chargeback: 'Chargeback', checkout_abandonment: 'Carrinho abandonado', subscription_canceled: 'Assinatura cancelada', subscription_renewed: 'Assinatura renovada', pix_gerado: 'Pix gerado', boleto_gerado: 'Boleto gerado', picpay_gerado: 'PicPay gerado' };
+const NOME_EVENTO_CAKTO = { purchase_approved: 'Compra aprovada', purchase_refused: 'Compra recusada', refund: 'Reembolso', chargeback: 'Chargeback', checkout_abandonment: 'Carrinho abandonado', subscription_canceled: 'Assinatura cancelada', subscription_renewed: 'Assinatura renovada', subscription_created: 'Assinatura criada', subscription_paused: 'Assinatura pausada', subscription_reactivated: 'Assinatura reativada', subscription_renewal_refused: 'Renovação recusada', refund_requested: 'Pedido de reembolso', pix_gerado: 'Pix gerado', boleto_gerado: 'Boleto gerado', picpay_gerado: 'PicPay gerado' };
 const reais = (v) => (v ? ' (R$ ' + Number(v).toFixed(2).replace('.', ',') + ')' : '');
 function virouCliente(c, v) {
+  if (!c.cliente && c.origemPost && v) { contarNoPost(c.origemPost, 'vendas'); contarNoPost(c.origemPost, 'valor', Number(v.valor) || 0); }
   c.cliente = true;
   adicionarTag(c, db.cakto.tagCliente || 'cliente');
   db.agendados = db.agendados.filter((a) => !(a.tipo === 'carrinho' && a.c === c.id)); // comprou: não lembra do carrinho
@@ -750,11 +762,14 @@ async function aoComentar(valor) {
   db.comentariosProcessados.length = Math.min(db.comentariosProcessados.length, 2000);
 
   const mediaId = valor.media?.id || '';
+  contarNoPost(mediaId, 'comentarios');
   let auto = db.automacoes.find((a) => a.ativa && a.gatilho === 'comentario' && a.postId !== POST_PROXIMO && valeNoPost(a, mediaId) && bateGatilho(a, valor.text));
   if (!auto) auto = await automacaoDoProximoPost(mediaId, valor.text);
   if (!auto) return;
+  contarNoPost(mediaId, 'gatilhos');
 
-  const { contato } = upsertContato(autor.id, { username: autor.username });
+  const { contato, novo: contatoNovo } = upsertContato(autor.id, { username: autor.username });
+  if (!contato.origemPost && mediaId) { contato.origemPost = mediaId; if (contatoNovo) contarNoPost(mediaId, 'contatos'); }
   registrar('comentário', autor.username, valor.text, auto.nome);
   anotar(autor.id, 'evento', `Comentou "${String(valor.text || '').slice(0, 120)}"`);
 
@@ -764,7 +779,7 @@ async function aoComentar(valor) {
     catch (e) { registrar('erro', autor.username, 'Resposta pública: ' + e.message, auto.nome); }
   }
   if (contato.roboPausado) { registrar('comentário', autor.username, 'Robô pausado para essa pessoa: direct não enviado', auto.nome); return; }
-  try { await iniciarAutomacao(auto, contato, { commentId, id: autor.id }); registrar('enviado', autor.username, auto.soSeguidores ? 'Direct enviado (pedindo para seguir)' : 'Direct enviado', auto.nome); }
+  try { await iniciarAutomacao(auto, contato, { commentId, id: autor.id }); contarNoPost(mediaId, 'directs'); registrar('enviado', autor.username, auto.soSeguidores ? 'Direct enviado (pedindo para seguir)' : 'Direct enviado', auto.nome); }
   catch (e) { registrar('erro', autor.username, 'Direct: ' + e.message, auto.nome); }
 }
 
@@ -876,6 +891,7 @@ async function aoReceberMensagem(ev) {
       const blocoColeta = blocoPorId(auto, estadoColeta.blocoId);
       registrar('coletado', contato.username, `${campo}: ${texto}`, auto?.nome);
       anotar(contato.id, 'evento', `Passou o ${campo === 'email' ? 'e-mail' : 'WhatsApp'}`);
+      if (contato.origemPost) contarNoPost(contato.origemPost, 'dados');
       conferirComprasAntigas(contato);
       emitirEvento('contato.dado_coletado', contato, { campo, valor: contato[campo], automacao: auto ? { id: auto.id, nome: auto.nome } : null });
       if (auto && blocoColeta) {
@@ -1105,6 +1121,7 @@ function abrirLink(res, codigo) {
   try { site = new URL(L.u).hostname; } catch { /* endereço estranho: só leva */ }
   registrar('clique', contato?.username || '', site, auto?.nome || (L.a === 'disparo' ? 'mensagem em massa' : ''));
   if (contato) anotar(contato.id, 'evento', `Abriu o link ${site}`);
+  if (contato?.origemPost && primeiro) contarNoPost(contato.origemPost, 'cliques');
   emitirEvento('link.clique', contato, { link: L.u, automacao: auto ? { id: auto.id, nome: auto.nome } : null });
   if (primeiro && L.d && auto?.ativa && contato) {
     cancelarLembretes(contato.id, auto.id);
@@ -1562,6 +1579,7 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
       if (corpo.automacaoId && !alvo.length) return json(res, 404, { erro: 'Automação não encontrada' });
       alvo.forEach(zerarNumeros);
       for (const L of Object.values(db.links)) if (!corpo.automacaoId || L.a === corpo.automacaoId) L.cliques = 0; // os links continuam funcionando
+      if (!corpo.automacaoId) db.estatPosts = {};
       registrar('zerado', '', corpo.automacaoId ? `Números da automação "${alvo[0].nome}" zerados` : 'Números de todas as automações zerados');
     }
     if (oQue === 'historico') db.historico = [];
@@ -1569,7 +1587,7 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
     if (oQue === 'tudo') {
       // Começar do zero: apaga automações, contatos, histórico, números e lembretes.
       // Fica: login, conexão do Instagram e do WhatsApp e os demais ajustes.
-      db.automacoes = []; db.contatos = {}; db.historico = []; db.lembretes = []; db.links = {};
+      db.automacoes = []; db.contatos = {}; db.historico = []; db.lembretes = []; db.links = {}; db.estatPosts = {};
       registrar('zerado', '', 'Tudo zerado: começando do zero');
     }
     salvar();
@@ -1646,6 +1664,7 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
       },
       boasVindas: db.boasVindas,
       falarComPessoa: db.falarComPessoa,
+      estatPosts: db.estatPosts,
       cakto: { ...db.cakto, segredo: undefined, temSegredo: !!db.cakto.segredo, url: (CFG.urlPublica || '') + '/cakto/' + uidAtual(), vendas: db.vendas.slice(0, 15).map((v) => ({ ...v, contatoNome: db.contatos[v.contato]?.username || '' })) },
       respostasProntas: db.respostasProntas,
       precisaDeVoce: Object.values(db.contatos).filter((c) => c.precisaDeVoce).length,
