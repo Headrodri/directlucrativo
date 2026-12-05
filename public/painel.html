@@ -116,7 +116,7 @@
 <div id="app" class="oculto">
   <header>
     <a class="marca" href="/" aria-label="Direct Lucrativo"><img src="/marca/logo-linha-escuro.svg" alt="Direct Lucrativo"></a>
-    <div class="linha"><span id="contaTopo" class="pill cinza">—</span><button class="btn sec" onclick="sair()">Sair</button></div>
+    <div class="linha"><span id="usuarioTopo" class="dica" style="margin:0"></span><span id="contaTopo" class="pill cinza">—</span><button class="btn sec" onclick="sair()">Sair</button></div>
   </header>
   <nav>
     <button data-aba="automacoes" class="ativo">Automações</button>
@@ -186,6 +186,15 @@
 
     <!-- AJUSTES -->
     <section data-sec="ajustes" class="oculto">
+      <div class="card">
+        <h2>Minha conta</h2>
+        <div id="avisoSenha" class="aviso oculto">Crie o seu e-mail e uma senha. Depois disso, a senha antiga do painel deixa de valer.</div>
+        <label>Nome</label><input id="mcNome" autocomplete="name">
+        <label>E-mail</label><input id="mcEmail" type="email" autocomplete="email">
+        <div id="blocoSenhaAtual"><label>Senha atual</label><input id="mcSenhaAtual" type="password" autocomplete="current-password"></div>
+        <label>Nova senha (mínimo 8 caracteres)</label><input id="mcNovaSenha" type="password" autocomplete="new-password" placeholder="Deixe em branco para não trocar">
+        <div style="margin-top:12px"><button class="btn" onclick="salvarMinhaConta()">Salvar</button></div>
+      </div>
       <div class="card">
         <h2>Conta do Instagram</h2>
         <div id="statusConta" class="dica"></div>
@@ -362,12 +371,12 @@ function quando(ms) {
   return new Date(ms).toLocaleDateString('pt-BR');
 }
 
-function mostrarLogin() { $('login').classList.remove('oculto'); $('app').classList.add('oculto'); }
+function mostrarLogin() { location.href = '/entrar'; }
 async function entrar() {
   try { await api('/api/login', { method: 'POST', body: { senha: $('senha').value } }); $('login').classList.add('oculto'); $('app').classList.remove('oculto'); carregar(); }
   catch (e) { toast(e.message); }
 }
-async function sair() { await api('/api/logout', { method: 'POST' }).catch(() => {}); mostrarLogin(); }
+async function sair() { await api('/api/logout', { method: 'POST' }).catch(() => {}); location.href = '/entrar'; }
 
 document.querySelectorAll('nav button').forEach((b) => b.onclick = () => {
   document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('ativo', x === b));
@@ -408,6 +417,11 @@ async function carregar() {
 
   $('tabHist').innerHTML = E.historico.length ? E.historico.map((h) => `<tr><td>${quando(h.em)}</td><td><span class="pill ${h.tipo === 'erro' ? 'off' : 'cinza'}">${esc(h.tipo)}</span></td><td>${h.contato ? (h.contato.startsWith('+') ? esc(h.contato) : '@' + esc(h.contato)) : ''}</td><td>${esc(h.texto)}</td><td>${esc(h.automacao)}</td></tr>`).join('') : '<tr><td colspan="5" class="vazio">Nada ainda.</td></tr>';
 
+  const u = E.usuario || {};
+  $('usuarioTopo').textContent = u.nome ? u.nome + (u.admin && u.nome !== 'Administrador' ? ' · administrador' : '') : '';
+  if (!document.activeElement || !document.activeElement.id.startsWith('mc')) { $('mcNome').value = u.nome || ''; $('mcEmail').value = u.email || ''; }
+  $('avisoSenha').classList.toggle('oculto', !!u.temSenha);
+  $('blocoSenhaAtual').style.display = u.temSenha ? '' : 'none';
   $('statusConta').innerHTML = E.conta.conectada ? `Conectado como <b>@${esc(E.conta.username)}</b> desde ${E.conta.tokenAtualizadoEm ? new Date(E.conta.tokenAtualizadoEm).toLocaleDateString('pt-BR') : '—'}.` : 'Nenhuma conta conectada.';
   const tipos = { unificado: 'login unificado da Meta', instagram: 'login do Instagram (renovado sozinho a cada 20 dias)' };
   const validade = E.conta.expiraEm === 0 ? 'não vence' : E.conta.expiraEm ? 'vence em ' + new Date(E.conta.expiraEm).toLocaleDateString('pt-BR') : '';
@@ -589,6 +603,14 @@ async function salvarIntegracao(novoSegredo) {
 }
 async function testarIntegracao() {
   try { await api('/api/integracao/teste', { method: 'POST' }); toast('Teste enviado com sucesso'); } catch (e) { toast(e.message); }
+}
+
+// ---- Minha conta ----
+async function salvarMinhaConta() {
+  try {
+    await api('/api/minha-conta', { method: 'POST', body: { nome: $('mcNome').value, email: $('mcEmail').value, senhaAtual: $('mcSenhaAtual').value, novaSenha: $('mcNovaSenha').value } });
+    $('mcSenhaAtual').value = ''; $('mcNovaSenha').value = ''; toast('Conta atualizada'); carregar();
+  } catch (e) { toast(e.message); }
 }
 
 // ---- Ajustes ----

@@ -10,7 +10,7 @@ global.fetch = async (url, op = {}) => {
   const u = new URL(url); const corpo = op.body ? JSON.parse(op.body) : null;
   chamadas.push({ m: op.method || 'GET', host: u.host, p: u.pathname, q: Object.fromEntries(u.searchParams), corpo, headers: op.headers || {} });
   const r = (d) => ({ ok: true, status: 200, json: async () => d });
-  if (u.pathname.endsWith('/me/assigned_instagram_accounts')) return r({ data: [{ id: '178414', username: 'head_rodri' }] });
+  if (u.pathname.endsWith('/me/assigned_instagram_accounts')) return r({ data: u.searchParams.get('access_token') === 'EAAclienteB' ? [{ id: '200200', username: 'cliente.b' }] : [{ id: '178414', username: 'head_rodri' }] });
   if (u.pathname.endsWith('/subscribed_apps')) return r({ success: true });
   if (u.pathname.endsWith('/debug_token')) return r({ data: { is_valid: true, expires_at: 0, scopes: ['instagram_basic', 'instagram_manage_comments', 'instagram_manage_messages', 'pages_show_list'] } });
   if (u.pathname.endsWith('/oauth/access_token')) return r({ access_token: 'EAAdoLogin', token_type: 'bearer' });
@@ -31,7 +31,7 @@ global.fetch = async (url, op = {}) => {
 };
 const { servidor, _interno } = require(path.join(__dirname, '..', 'server.js'));
 // O link do botão passa pelo servidor (/l/código) para contar o clique: descobre para onde ele leva
-const destinoReal = (u) => { const m = String(u || '').match(/\/l\/([A-Za-z0-9_-]+)$/); return m ? _interno.db.links[m[1]]?.u : u; };
+const destinoReal = (u) => { const m = String(u || '').match(/\/l\/([A-Za-z0-9_.-]+)$/); return m ? _interno.db.links[m[1]]?.u : u; };
 const ok = (cond, msg) => { console.log((cond ? '✅ ' : '❌ ') + msg); if (!cond) process.exitCode = 1; };
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 servidor.listen(0, async () => {
@@ -92,7 +92,7 @@ servidor.listen(0, async () => {
 
   console.log('\n— 5. Botão "Conectar com Facebook / Instagram"');
   r = await req('GET', '/conectar', null, {});
-  ok(r.status === 302 && r.headers.location === '/', 'sem login no painel, volta para a tela de senha');
+  ok(r.status === 302 && r.headers.location === '/entrar', 'sem login, leva para a página de entrada');
   r = await req('GET', '/conectar', null, H);
   const ida = new URL(r.headers.location);
   ok(ida.host === 'www.facebook.com' && ida.searchParams.get('config_id') === '222' && ida.searchParams.get('client_id') === '111' && ida.searchParams.get('redirect_uri') === 'https://exemplo.up.railway.app/conectar/retorno', 'leva para o login oficial da Meta com app, configuração e endereço de retorno certos');
@@ -146,7 +146,7 @@ servidor.listen(0, async () => {
   console.log('\n— 10. Backup');
   _interno.fazerBackup();
   const backups = fs.readdirSync(path.join(dir, 'backups'));
-  ok(backups.length === 1 && /^db-\d{4}-\d{2}-\d{2}\.json$/.test(backups[0]), 'cópia de segurança do dia criada');
+  ok(backups.length === 1 && /^\d{4}-\d{2}-\d{2}$/.test(backups[0]) && fs.existsSync(path.join(dir, 'backups', backups[0], 'usuarios.json')) && fs.existsSync(path.join(dir, 'backups', backups[0], 'contas', 'u_admin.json')), 'cópia de segurança do dia criada (usuários e todas as contas)');
 
   console.log('\n— 11. Comentário em Live');
   await req('POST', '/api/token', { token: 'EAAunificado' }, H);
@@ -366,6 +366,70 @@ servidor.listen(0, async () => {
   ok(r.status === 200 && tpl.corpo.type === 'template' && tpl.corpo.template.name === 'hello_world' && tpl.corpo.to === '5511988887777', 'o teste manda o modelo hello_world para o número digitado');
   const planilha2 = (await req('GET', '/api/contatos.csv', null, H)).body;
   ok(planilha2.replace(/^\uFEFF/, '').split('\n')[0].startsWith('canal,') && planilha2.includes('"whatsapp"'), 'a planilha tem a coluna canal');
+
+  console.log('\n— 26. Contas de clientes: criar conta e entrar');
+  r = await req('POST', '/api/cadastro', { nome: 'Bia Cliente', email: 'Bia@Email.com', senha: '123' });
+  ok(r.status === 400 && /8 caracteres/.test(r.body), 'senha curta é recusada');
+  r = await req('POST', '/api/cadastro', { nome: 'Bia Cliente', email: 'bia@email', senha: 'senhaforte1' });
+  ok(r.status === 400, 'e-mail inválido é recusado');
+  r = await req('POST', '/api/cadastro', { nome: 'Bia Cliente', email: 'Bia@Email.com', senha: 'senhaforte1' });
+  const HB = { cookie: r.headers['set-cookie'][0].split(';')[0] };
+  ok(r.status === 200 && /HttpOnly/.test(r.headers['set-cookie'][0]) && JSON.parse(r.body).usuario.plano === 'gratis', 'conta criada no plano grátis, já logada');
+  ok(!JSON.stringify(_interno.usuarios).includes('senhaforte1'), 'a senha não fica guardada (só um resumo)');
+  r = await req('POST', '/api/cadastro', { nome: 'Outra', email: 'bia@email.com', senha: 'outrasenha1' });
+  ok(r.status === 400 && /Já existe/.test(r.body), 'não deixa duas contas com o mesmo e-mail');
+  r = await req('POST', '/api/login', { email: 'bia@email.com', senha: 'errada123' });
+  ok(r.status === 401, 'senha errada não entra');
+  r = await req('POST', '/api/login', { email: 'BIA@email.com ', senha: 'senhaforte1' });
+  ok(r.status === 200, 'entra com e-mail (sem diferença de maiúsculas) e senha');
+  const eu = JSON.parse((await req('GET', '/api/eu', null, HB)).body);
+  ok(eu.nome === 'Bia Cliente' && eu.email === 'bia@email.com' && !eu.admin, '"Minha conta" mostra os dados certos');
+
+  console.log('\n— 27. Cada cliente vê só os próprios dados');
+  let estB = JSON.parse((await req('GET', '/api/estado', null, HB)).body);
+  let estA = JSON.parse((await req('GET', '/api/estado', null, H)).body);
+  ok(estB.automacoes.length === 0 && estB.numeros.contatos === 0 && !estB.conta.conectada, 'a conta nova começa vazia');
+  ok(estA.automacoes.length > 5 && estA.numeros.contatos > 5, 'a conta do administrador continua com tudo');
+  await req('POST', '/api/automacoes', { nome: 'Da Bia', gatilho: 'dm', palavras: 'bia', mensagem: 'Oi da Bia 👇', botaoLink: 'https://bia.com' }, HB);
+  estA = JSON.parse((await req('GET', '/api/estado', null, H)).body);
+  ok(!estA.automacoes.some((a) => a.nome === 'Da Bia'), 'a automação da Bia não aparece para o administrador');
+  r = await req('GET', '/api/contatos', null, HB);
+  ok(JSON.parse(r.body).length === 0, 'a Bia não vê os contatos do administrador');
+
+  console.log('\n— 28. Avisos da Meta vão para o dono da conta');
+  r = await req('POST', '/api/token', { token: 'EAAclienteB' }, HB);
+  ok(r.status === 200 && JSON.parse(r.body).username === 'cliente.b', 'a Bia conecta o Instagram dela');
+  ok(_interno.usuarios.indice.ig['200200'] !== 'u_admin' && _interno.usuarios.indice.ig['178414'] === 'u_admin', 'o sistema sabe de quem é cada Instagram');
+  chamadas.length = 0;
+  const paraB = JSON.stringify({ object: 'instagram', entry: [{ id: '200200', messaging: [{ sender: { id: '901' }, recipient: { id: '200200' }, message: { mid: 'b1', text: 'bia' } }] }] });
+  await envia(paraB);
+  const envB = chamadas.find((c) => c.p === '/v27.0/200200/messages');
+  ok(envB && envB.q.access_token === 'EAAclienteB' && /Oi da Bia/.test(envB.corpo.message.attachment.payload.text), 'mensagem para o Instagram da Bia é respondida pela automação dela, com o token dela');
+  ok(!chamadas.some((c) => c.p === '/v27.0/178414/messages'), 'o Instagram do administrador não responde no lugar dela');
+  estB = JSON.parse((await req('GET', '/api/estado', null, HB)).body);
+  ok(estB.numeros.contatos === 1 && estB.historico.some((h) => h.automacao === 'Da Bia'), 'o contato e o histórico ficam na conta da Bia');
+  chamadas.length = 0;
+  await envia(JSON.stringify({ object: 'instagram', entry: [{ id: '999999', messaging: [{ sender: { id: '902' }, recipient: { id: '999999' }, message: { mid: 'x1', text: 'bia' } }] }] }));
+  ok(!chamadas.some((c) => c.p.endsWith('/messages')), 'aviso de uma conta que não está no sistema é ignorado');
+
+  console.log('\n— 29. Links de clique de cada cliente');
+  const linkB = new URL(envB.corpo.message.attachment.payload.buttons[0].url).pathname;
+  ok(/^\/l\/[0-9a-f]{12}\./.test(linkB), 'o link da Bia leva a "etiqueta" da conta dela');
+  r = await req('GET', linkB);
+  estB = JSON.parse((await req('GET', '/api/estado', null, HB)).body);
+  ok(r.status === 302 && r.headers.location === 'https://bia.com' && estB.automacoes.find((a) => a.nome === 'Da Bia').cliquesUnicos === 1, 'o clique leva ao site e conta na automação da Bia');
+  r = await req('GET', '/l/naoexiste.abcdefgh');
+  ok(r.status === 400, 'link de uma conta inexistente só mostra aviso');
+
+  console.log('\n— 30. Minha conta e sair');
+  r = await req('POST', '/api/minha-conta', { senhaAtual: 'errada', novaSenha: 'novasenha99' }, HB);
+  ok(r.status === 400, 'trocar a senha exige a senha atual');
+  r = await req('POST', '/api/minha-conta', { senhaAtual: 'senhaforte1', novaSenha: 'novasenha99' }, HB);
+  ok(r.status === 200 && (await req('POST', '/api/login', { email: 'bia@email.com', senha: 'novasenha99' })).status === 200, 'troca a senha e entra com a nova');
+  r = await req('POST', '/api/minha-conta', { email: 'admin@direct.com', novaSenha: 'senhaadmin1' }, H);
+  ok(r.status === 200 && (await req('POST', '/api/login', { senha: 'senha' })).status === 401 && (await req('POST', '/api/login', { email: 'admin@direct.com', senha: 'senhaadmin1' })).status === 200, 'o administrador cria e-mail e senha próprios, e a senha antiga do painel deixa de valer');
+  await req('POST', '/api/logout', {}, HB);
+  ok((await req('GET', '/api/estado', null, HB)).status === 401, 'depois de sair, a sessão não vale mais');
 
   await espera(500); // deixa o sistema terminar de salvar
   servidor.close(); fs.rmSync(dir, { recursive: true, force: true });
