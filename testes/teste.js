@@ -527,9 +527,8 @@ servidor.listen(0, async () => {
   ok(todos, 'no Grátis: coleta, Story, menções, etiquetas, só seguidores e próximo post pedem o Pro; WhatsApp pede o Business');
   const bl = (n, extra = {}) => Array.from({ length: n }, (_, i) => ({ id: 'g' + i, texto: 'oi ' + i, ...extra }));
   ok((await req('POST', '/api/automacoes', { nome: 'G2', gatilho: 'dm', palavras: 'g', blocos: bl(2) }, HC)).status === 200, 'no Grátis: fluxo de 2 blocos pode');
-  const tres = await req('POST', '/api/automacoes', { nome: 'G3', gatilho: 'dm', palavras: 'g', blocos: bl(3) }, HC);
-  ok(tres.status === 403 && tres.body.includes('até 2 blocos'), 'no Grátis: fluxo de 3 blocos pede o Pro');
-  ok((await req('POST', '/api/automacoes', { nome: 'GL', gatilho: 'dm', palavras: 'g', blocos: bl(1, { botoes: [{ titulo: 'a', tipo: 'bloco', bloco: 'g0' }], lembrete: { horas: 1, texto: 'e aí?' } }) }, HC)).status === 403, 'no Grátis: lembrete pede o Pro');
+  ok((await req('POST', '/api/automacoes', { nome: 'G3', gatilho: 'dm', palavras: 'g', blocos: bl(5) }, HC)).status === 200, 'no Grátis: fluxo com vários blocos também pode (sem regra de plano por enquanto)');
+  ok((await req('POST', '/api/automacoes', { nome: 'GL', gatilho: 'dm', palavras: 'g', blocos: bl(1, { botoes: [{ titulo: 'a', tipo: 'bloco', bloco: 'g0' }], lembrete: { horas: 1, texto: 'e aí?' } }) }, HC)).status === 200, 'no Grátis: lembrete também pode');
   ok((await req('POST', '/api/disparo', { mensagem: 'oi' }, HC)).status === 403 && (await req('GET', '/api/contatos.csv', null, HC)).status === 403 && (await req('POST', '/api/integracao', { url: 'https://hook.exemplo/x' }, HC)).status === 403 && (await req('POST', '/api/perfil-direct', { quebraGelos: [] }, HC)).status === 403 && (await req('POST', '/api/whatsapp', { phoneNumberId: '1' }, HC)).status === 403, 'no Grátis: mensagem em massa, planilha, integrações, perguntas do direct e WhatsApp ficam travados');
   ok((await req('GET', '/api/admin/clientes', null, HC)).status === 403 && (await req('POST', '/api/admin/plano', { uid: 'u_admin', plano: 'gratis' }, HC)).status === 403, 'cliente não acessa a área do administrador');
   const clientes = JSON.parse((await req('GET', '/api/admin/clientes', null, H)).body);

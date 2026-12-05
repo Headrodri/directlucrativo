@@ -236,7 +236,7 @@ const RECURSOS = {
   coleta: 'pro', story: 'pro', mencao: 'pro', lives: 'pro', etiquetas: 'pro', planilha: 'pro', metricas: 'pro',
   seguidores: 'pro', proximoPost: 'pro', perfilDirect: 'pro', linksCodigo: 'pro',
   whatsapp: 'business', disparo: 'business', integracoes: 'business',
-  fluxoLongo: 'pro', lembretes: 'pro',
+  // fluxoLongo e lembretes: liberados em todos os planos por enquanto (regras de plano ficam para depois)
 };
 const BLOCOS_GRATIS = 2; // no plano Grátis, fluxos de até 2 blocos
 const pode = (recurso) => temPlano(RECURSOS[recurso] || 'gratis');
