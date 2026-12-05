@@ -184,6 +184,85 @@
   .ndl b { font:800 12px var(--titulo); color:var(--texto); letter-spacing:.04em; }
   footer.ndl { padding:10px 20px 30px; }
   .oculto { display:none !important; }
+  /* ---------- Conversas ---------- */
+  nav button { position:relative; }
+  .badge { position:absolute; top:2px; right:calc(50% - 22px); min-width:18px; height:18px; border-radius:99px; background:#E5484D; color:#fff; font:700 11px/18px var(--corpo); padding:0 5px; }
+  @media (min-width:701px) { .badge { position:static; display:inline-block; margin-left:6px; vertical-align:1px; } }
+  .flt { display:flex; gap:8px; overflow-x:auto; margin:0 0 12px; padding-bottom:2px; scrollbar-width:none; }
+  .flt button { flex:none; border:1px solid var(--linha-forte); background:none; color:var(--suave); border-radius:99px; padding:8px 14px; font:600 13px var(--corpo); cursor:pointer; }
+  .flt button.ativo { background:var(--texto); color:var(--bg); border-color:var(--texto); }
+  .flt button b { background:#E5484D; color:#fff; border-radius:99px; padding:0 6px; margin-left:4px; font-size:11px; }
+  .cv { display:flex; gap:12px; align-items:center; padding:12px 0; border-top:1px solid var(--linha); cursor:pointer; }
+  .cv:first-child { border-top:0; }
+  .av { width:46px; height:46px; border-radius:50%; background:var(--verde); color:var(--grafite); display:grid; place-items:center; font:800 17px var(--titulo); flex:none; }
+  .av.w { background:#25D366; color:#fff; }
+  .cv .m { flex:1; min-width:0; }
+  .cv .m b { font:600 15px var(--corpo); display:flex; gap:6px; align-items:center; min-width:0; }
+  .cv .m b span.u { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .cv .m p { margin:2px 0 0; color:var(--suave); font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .cv.nova .m p { color:var(--texto); font-weight:600; }
+  .cv .h { text-align:right; font-size:12px; color:var(--suave); flex:none; }
+  .cv .dot { display:block; width:10px; height:10px; border-radius:50%; background:var(--destaque); margin:6px 0 0 auto; }
+  .tg { font:600 11px var(--corpo); border-radius:99px; padding:2px 8px; background:var(--cinza); color:var(--suave); flex:none; }
+  .tg.r { background:rgba(229,72,77,.14); color:#D13438; }
+  .tg.v { background:rgba(37,211,102,.16); color:#128C4A; }
+  .folha { position:fixed; inset:0; z-index:12; display:none; background:var(--fundo-modal); align-items:center; justify-content:center; padding:20px; }
+  .folha.aberta { display:flex; }
+  .folha-card { width:100%; max-width:640px; height:min(860px, 92vh); background:var(--bg); border:1px solid var(--linha); border-radius:20px; display:flex; flex-direction:column; overflow:hidden; }
+  .conv-topo { display:flex; align-items:center; gap:10px; padding:12px 14px; border-bottom:1px solid var(--linha); }
+  .conv-topo .av { width:38px; height:38px; font-size:15px; }
+  .voltar { background:none; border:0; color:var(--texto); font-size:30px; line-height:1; padding:0 6px 4px 0; cursor:pointer; }
+  .conv-nome { flex:1; min-width:0; }
+  .conv-nome b { display:block; font:600 15px var(--corpo); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .lnk { background:none; border:0; padding:0; color:var(--suave); font:400 12.5px var(--corpo); cursor:pointer; }
+  .robo-barra { display:flex; justify-content:space-between; align-items:center; gap:12px; margin:10px 14px 0; padding:10px 12px; border-radius:14px; font-size:13.5px; background:var(--card); border:1px solid var(--linha); }
+  .robo-barra.pausado { background:var(--aviso-fundo); border-color:var(--aviso-borda); color:var(--amarelo); }
+  .conv-msgs { flex:1; overflow-y:auto; padding:10px 14px 14px; }
+  .bx { max-width:80%; border-radius:18px; padding:9px 13px; font-size:14.5px; line-height:1.4; white-space:pre-wrap; word-wrap:break-word; }
+  .bx-l { display:flex; flex-direction:column; align-items:flex-start; margin-top:6px; }
+  .bx-r { display:flex; flex-direction:column; align-items:flex-end; margin-top:6px; }
+  .bx.pessoa { background:var(--card); border:1px solid var(--linha); border-bottom-left-radius:6px; }
+  .bx.robo { background:var(--realce); border:1px solid var(--realce-forte); border-bottom-right-radius:6px; }
+  .bx.voce { background:#2B7FE0; color:#fff; border-bottom-right-radius:6px; }
+  .bx-bts { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; margin-top:5px; max-width:80%; }
+  .bx-bts span { border:1px solid var(--linha-forte); border-radius:99px; padding:3px 10px; font-size:12px; color:var(--suave); }
+  .quem { font-size:11px; color:var(--suave); margin:10px 4px 0; }
+  .hora { font-size:10.5px; color:var(--suave); margin:2px 4px 0; }
+  .evento { text-align:center; margin:12px 0 4px; }
+  .evento span { display:inline-block; background:var(--card); color:var(--suave); font-size:12px; border-radius:99px; padding:4px 12px; }
+  .conv-rodape { border-top:1px solid var(--linha); padding:8px 12px calc(env(safe-area-inset-bottom) + 10px); }
+  .rapidos { display:flex; gap:6px; margin-bottom:6px; overflow-x:auto; }
+  .rapidos button { flex:none; border:1px solid var(--linha-forte); background:none; color:var(--suave); border-radius:99px; padding:6px 12px; font:600 12.5px var(--corpo); cursor:pointer; }
+  .cv-menu { border:1px solid var(--linha-forte); border-radius:14px; margin-bottom:8px; max-height:220px; overflow-y:auto; background:var(--card); }
+  .cv-menu button { display:block; width:100%; text-align:left; background:none; border:0; border-top:1px solid var(--linha); padding:10px 12px; color:var(--texto); font:400 14px var(--corpo); cursor:pointer; }
+  .cv-menu button:first-child { border-top:0; }
+  .cv-menu small { display:block; color:var(--suave); font-size:12px; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .jan { font-size:11.5px; color:var(--suave); text-align:center; margin:2px 0 6px; }
+  .linha-env { display:flex; gap:8px; align-items:flex-end; }
+  .linha-env textarea { flex:1; min-height:46px; max-height:140px; border-radius:23px; padding:12px 16px; resize:none; }
+  .env { width:46px; height:46px; border-radius:50%; border:0; background:var(--verde); color:var(--grafite); font:800 18px var(--titulo); cursor:pointer; flex:none; }
+  .env:disabled { opacity:.4; cursor:default; }
+  .ficha-corpo { flex:1; overflow-y:auto; padding:14px; }
+  .perfil { display:flex; align-items:center; gap:14px; margin:4px 2px 14px; }
+  .perfil .av { width:58px; height:58px; font-size:22px; }
+  .perfil b { display:block; font:800 21px var(--titulo); }
+  .perfil small { color:var(--suave); }
+  .bloco-ficha { background:var(--card); border:1px solid var(--linha); border-radius:16px; padding:14px; margin-bottom:12px; }
+  .bloco-ficha h4 { margin:0 0 6px; font:800 15px var(--titulo); }
+  .bloco-ficha label:first-of-type { margin-top:6px; }
+  .tl { border-left:2px solid var(--linha-forte); margin:8px 0 0 6px; padding-left:14px; }
+  .tl div { position:relative; font-size:14px; padding:4px 0 8px; }
+  .tl div:before { content:""; position:absolute; left:-20px; top:9px; width:10px; height:10px; border-radius:50%; background:var(--destaque); }
+  .tl small { display:block; color:var(--suave); font-size:11.5px; }
+  .resp-item { border:1px solid var(--linha-forte); border-radius:12px; padding:10px; margin-top:10px; }
+  .resp-item .linha { flex-wrap:nowrap; }
+  .resp-item textarea { margin-top:8px; min-height:70px; }
+  @media (max-width:700px) {
+    .folha { padding:0; background:var(--bg); }
+    .folha-card { max-width:none; height:100%; border:0; border-radius:0; }
+    .conv-topo { padding-top:calc(env(safe-area-inset-top) + 8px); }
+    .tabContatos td.quem { cursor:pointer; }
+  }
   .zerar-item { display:flex; justify-content:space-between; align-items:center; gap:14px; padding:14px 0; border-top:1px solid var(--linha); }
   .zerar-item:first-of-type { margin-top:8px; }
   .zerar-item b { display:block; font:800 15px var(--titulo); }
@@ -282,9 +361,10 @@
   </header>
   <nav>
     <button data-aba="automacoes" class="ativo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg><span>Automações</span></button>
+    <button data-aba="conversas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.5-4.9A8 8 0 1 1 21 12z"/></svg><span>Conversas</span><b class="badge oculto" id="badgeConv"></b></button>
     <button data-aba="contatos"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.4 3.5 5.2"/></svg><span>Contatos</span></button>
     <button data-aba="disparo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 10 14"/><path d="M21 3 14.5 21l-4.5-7-7-4.5L21 3z"/></svg><span>Disparo</span></button>
-    <button data-aba="historico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Histórico</span></button>
+    
     <button data-aba="ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Ajustes</span></button>
   </nav>
   <main>
@@ -295,7 +375,7 @@
     <section data-sec="automacoes">
       <div class="grade" id="numeros"></div>
       <div class="card">
-        <div class="entre"><h2 style="margin:0">Suas automações</h2><button class="btn" onclick="abrirEditor()">+ Nova automação</button></div>
+        <div class="entre"><h2 style="margin:0">Suas automações</h2><div class="linha" style="gap:8px"><button class="btn sec" onclick="irPara('historico')">Histórico</button><button class="btn" onclick="abrirEditor()">+ Nova automação</button></div></div>
         <div id="listaAuto" style="margin-top:8px"></div>
       </div>
       <div class="card">
@@ -307,6 +387,17 @@
         </div>
         <div id="simRes" class="dica"></div>
       </div>
+    </section>
+
+    <!-- CONVERSAS -->
+    <section data-sec="conversas" class="oculto">
+      <div class="flt" id="filtrosConv">
+        <button data-f="todas" class="ativo" onclick="filtrarConversas('todas')">Todas</button>
+        <button data-f="precisa" onclick="filtrarConversas('precisa')">Precisa de você <b id="contaPrecisa" class="oculto"></b></button>
+        <button data-f="pausado" onclick="filtrarConversas('pausado')">Robô pausado</button>
+        <button data-f="whatsapp" onclick="filtrarConversas('whatsapp')">WhatsApp</button>
+      </div>
+      <div class="card" style="padding:6px 16px"><div id="listaConv"></div></div>
     </section>
 
     <!-- CONTATOS -->
@@ -404,6 +495,20 @@
         <label for="wlLink">Seu link</label>
         <div class="linha"><input id="wlLink" readonly placeholder="Preencha o número" style="flex:1;min-width:200px"><button class="btn" onclick="copiarLinkWa()">Copiar</button></div>
         <div class="dica">Para entregar na hora: crie uma automação "Alguém mandar mensagem", canal WhatsApp, com uma palavra dessa mensagem (por exemplo, <b>bônus</b>). Disponível no plano Business.</div>
+      </div>
+      <div class="card">
+        <h2>Falar com uma pessoa</h2>
+        <div class="dica" style="margin-top:0">Um botão no fim de todo fluxo. Quem tocar nele fica com o robô pausado e aparece em <b>Conversas → Precisa de você</b>.</div>
+        <label class="check"><input type="checkbox" id="fpAtivo"> Mostrar o botão no fim dos fluxos</label>
+        <label>Texto do botão</label><input id="fpBotao" maxlength="20" placeholder="Falar com uma pessoa">
+        <label>Resposta quando a pessoa tocar</label><textarea id="fpResposta" maxlength="640" placeholder="Certo! Já já eu te respondo por aqui 🙌"></textarea>
+        <div style="margin-top:12px"><button class="btn" onclick="salvarFalarComPessoa()">Salvar</button></div>
+      </div>
+      <div class="card">
+        <h2>Respostas prontas</h2>
+        <div class="dica" style="margin-top:0">Textos que você usa sempre (preço, formas de pagamento, horário). Na conversa, é só tocar em "Resposta pronta".</div>
+        <div id="listaRespostas"></div>
+        <div class="linha" style="margin-top:10px"><button class="btn sec" onclick="novaResposta()">+ Resposta</button><button class="btn" onclick="salvarRespostas()">Salvar</button></div>
       </div>
       <div class="card">
         <h2>Mensagem de boas-vindas</h2>
@@ -536,6 +641,32 @@
   </div>
 </div>
 
+<div class="folha" id="folhaConv">
+  <div class="folha-card">
+    <div class="conv-topo">
+      <button class="voltar" onclick="fecharConversa()" aria-label="Voltar">‹</button>
+      <span class="av" id="cvAv"></span>
+      <div class="conv-nome"><b id="cvNome"></b><button class="lnk" onclick="abrirFicha(convAberta)">ver ficha ›</button></div>
+      <button class="btn sec mini oculto" id="cvResolver" onclick="resolverConversa()">✓ Resolvido</button>
+    </div>
+    <div class="robo-barra" id="cvRobo"><span id="cvRoboTxt"></span><label class="sw"><input type="checkbox" id="cvRoboSw" onchange="ligarRobo(this.checked)"><span></span></label></div>
+    <div class="conv-msgs" id="cvMsgs"></div>
+    <div class="conv-rodape">
+      <div class="cv-menu oculto" id="cvMenu"></div>
+      <div class="rapidos"><button onclick="menuConversa('fluxo')">⚡ Mandar fluxo…</button><button onclick="menuConversa('respostas')">💬 Resposta pronta…</button></div>
+      <div class="jan" id="cvJanela"></div>
+      <div class="linha-env"><textarea id="cvTexto" rows="1" placeholder="Escreva uma mensagem…" oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,140)+'px'"></textarea><button class="env" id="cvEnviar" onclick="enviarResposta()" aria-label="Enviar">➤</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="folha" id="folhaFicha">
+  <div class="folha-card ficha">
+    <div class="conv-topo"><button class="voltar" onclick="fecharFicha()" aria-label="Voltar">‹</button><b style="font:800 17px var(--titulo)">Ficha do contato</b></div>
+    <div class="ficha-corpo" id="fcCorpo"></div>
+  </div>
+</div>
+
 <div id="toast"></div>
 
 <script>
@@ -543,6 +674,159 @@ let E = null, contatos = [], editando = null, postModo = 'todos', postsSel = [],
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const NOMES = { comentario: 'Comentário', dm: 'Direct', story: 'Story', mencao: 'Menção' };
+
+// ---- Conversas ----
+let conversas = [], filtroConv = 'todas', convAberta = null, convDados = null, timerConv = null;
+const inicial = (c) => ((c.username || c.nome || '?').replace(/^[@+]/, '')[0] || '?').toUpperCase();
+const nomeContato = (c) => c.username ? (c.username.startsWith('+') ? c.username : c.username) : c.nome || c.id;
+function filtrarConversas(f) { filtroConv = f; document.querySelectorAll('#filtrosConv button').forEach((b) => b.classList.toggle('ativo', b.dataset.f === f)); desenharConversas(); }
+async function carregarConversas() { try { conversas = await api('/api/conversas'); desenharConversas(); } catch {} }
+function previaMsg(m) {
+  if (!m) return '';
+  const pre = m.de === 'voce' ? 'Você: ' : m.de === 'robo' ? '🤖 ' : m.de === 'evento' ? '• ' : '';
+  return pre + m.t;
+}
+function desenharConversas() {
+  const lista = conversas.filter((c) => filtroConv === 'todas' || (filtroConv === 'precisa' && c.precisaDeVoce) || (filtroConv === 'pausado' && c.roboPausado) || (filtroConv === 'whatsapp' && c.canal === 'whatsapp'));
+  const n = conversas.filter((c) => c.precisaDeVoce).length;
+  $('contaPrecisa').textContent = n; $('contaPrecisa').classList.toggle('oculto', !n);
+  marcarBadge(n);
+  const vazio = { todas: 'As conversas aparecem aqui quando alguém falar com você.', precisa: 'Ninguém esperando por você agora. 🙌', pausado: 'Nenhuma conversa com o robô pausado.', whatsapp: 'Nenhuma conversa no WhatsApp ainda.' }[filtroConv];
+  $('listaConv').innerHTML = lista.length ? lista.map((c) => `<div class="cv ${c.naoLidas ? 'nova' : ''}" onclick="abrirConversa('${encodeURIComponent(c.id)}')">
+    <span class="av ${c.canal === 'whatsapp' ? 'w' : ''}">${esc(inicial(c))}</span>
+    <div class="m"><b><span class="u">${esc(nomeContato(c))}</span>${c.precisaDeVoce ? '<span class="tg r">precisa de você</span>' : c.roboPausado ? '<span class="tg">robô pausado</span>' : ''}${c.canal === 'whatsapp' ? '<span class="tg v">WhatsApp</span>' : ''}</b><p>${esc(previaMsg(c.ultima))}</p></div>
+    <div class="h">${quando(c.quando)}${c.naoLidas ? '<span class="dot"></span>' : ''}</div></div>`).join('') : `<div class="vazio">${vazio}</div>`;
+}
+function marcarBadge(n) { $('badgeConv').textContent = n; $('badgeConv').classList.toggle('oculto', !n); }
+const hora = (ms) => new Date(ms).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+async function abrirConversa(idCod) {
+  convAberta = decodeURIComponent(idCod); convDados = null;
+  $('cvMsgs').innerHTML = '<div class="vazio">Carregando…</div>'; $('cvMenu').classList.add('oculto'); $('cvTexto').value = '';
+  $('folhaConv').classList.add('aberta'); document.body.style.overflow = 'hidden';
+  await atualizarConversa(true);
+  clearInterval(timerConv); timerConv = setInterval(() => atualizarConversa(false), 5000);
+}
+function fecharConversa() { $('folhaConv').classList.remove('aberta'); document.body.style.overflow = ''; clearInterval(timerConv); convAberta = null; carregarConversas(); }
+async function atualizarConversa(rolar) {
+  if (!convAberta) return;
+  let d; try { d = await api('/api/conversas/' + encodeURIComponent(convAberta)); } catch (e) { return toast(e.message); }
+  const mudou = !convDados || convDados.msgs.length !== d.msgs.length;
+  convDados = d; desenharConversa(mudou || rolar);
+}
+function desenharConversa(rolar) {
+  const c = convDados, nome = nomeContato(c), primeiro = (c.nome || '').split(' ')[0] || nome;
+  $('cvAv').textContent = inicial(c); $('cvAv').className = 'av' + (c.canal === 'whatsapp' ? ' w' : '');
+  $('cvNome').textContent = nome;
+  $('cvResolver').classList.toggle('oculto', !c.precisaDeVoce);
+  $('cvRoboSw').checked = !c.roboPausado;
+  $('cvRobo').classList.toggle('pausado', !!c.roboPausado);
+  $('cvRoboTxt').innerHTML = c.roboPausado ? `Robô <b>pausado</b> para ${esc(primeiro)} enquanto você atende` : `Robô <b>ligado</b> para ${esc(primeiro)}`;
+  let html = '', ultimoQuem = '';
+  for (const m of c.msgs) {
+    if (m.de === 'evento') { html += `<div class="evento"><span>${esc(m.t)} · ${hora(m.em)}</span></div>`; ultimoQuem = ''; continue; }
+    const quem = m.de === 'robo' ? '🤖 ' + (m.fluxo || 'Robô') : m.de === 'voce' ? 'Você' + (m.pelo === 'app' ? ' (pelo Instagram)' : '') : primeiro;
+    const lado = m.de === 'pessoa' ? 'bx-l' : 'bx-r';
+    if (quem !== ultimoQuem) html += `<div class="quem" style="text-align:${m.de === 'pessoa' ? 'left' : 'right'}">${esc(quem)}</div>`;
+    ultimoQuem = quem;
+    html += `<div class="${lado}"><div class="bx ${m.de}">${m.botao ? '👆 ' : ''}${esc(m.t)}</div>${(m.botoes || []).length ? `<div class="bx-bts">${m.botoes.map((b) => `<span>${esc(b)}</span>`).join('')}</div>` : ''}<div class="hora">${hora(m.em)}</div></div>`;
+  }
+  const caixa = $('cvMsgs');
+  const noFim = caixa.scrollHeight - caixa.scrollTop - caixa.clientHeight < 80;
+  caixa.innerHTML = html || '<div class="vazio">Sem mensagens ainda.</div>';
+  if (rolar || noFim) caixa.scrollTop = caixa.scrollHeight;
+  const resta = c.janelaAte - Date.now();
+  const aberta = resta > 0;
+  $('cvJanela').textContent = aberta ? `Você pode responder por mais ${resta > 3600e3 ? Math.floor(resta / 3600e3) + ' h' : Math.max(1, Math.floor(resta / 60e3)) + ' min'} (regra da Meta)` : 'Passou de 24h da última mensagem: só dá para responder quando a pessoa escrever de novo.';
+  $('cvTexto').disabled = !aberta; $('cvEnviar').disabled = !aberta;
+}
+async function enviarResposta() {
+  const texto = $('cvTexto').value.trim();
+  if (!texto || !convAberta) return;
+  $('cvEnviar').disabled = true;
+  try { convDados = await api('/api/conversas/' + encodeURIComponent(convAberta) + '/enviar', { method: 'POST', body: { texto } }); $('cvTexto').value = ''; $('cvTexto').style.height = ''; desenharConversa(true); }
+  catch (e) { toast(e.message); }
+  $('cvEnviar').disabled = false;
+}
+async function mudarConversa(campos, aviso) {
+  try { convDados = await api('/api/conversas/' + encodeURIComponent(convAberta), { method: 'POST', body: campos }); desenharConversa(false); if (aviso) toast(aviso); return true; }
+  catch (e) { toast(e.message); return false; }
+}
+function ligarRobo(ligado) { mudarConversa({ roboPausado: !ligado }, ligado ? 'Robô ligado para essa pessoa' : 'Robô pausado: agora é com você'); }
+function resolverConversa() { mudarConversa({ precisaDeVoce: false }, 'Marcada como resolvida'); }
+function menuConversa(tipo) {
+  const menu = $('cvMenu');
+  if (!menu.classList.contains('oculto') && menu.dataset.tipo === tipo) { menu.classList.add('oculto'); return; }
+  menu.dataset.tipo = tipo;
+  if (tipo === 'fluxo') {
+    const autos = (E.automacoes || []).filter((a) => a.ativa && a.gatilho !== 'mencao');
+    menu.innerHTML = autos.length ? autos.map((a) => `<button onclick="mandarFluxo('${a.id}')"><b>${esc(a.nome)}</b><small>${esc((a.mensagem || '').slice(0, 80))}</small></button>`).join('') : '<div class="vazio" style="padding:14px">Nenhuma automação ligada.</div>';
+  } else {
+    const rs = E.respostasProntas || [];
+    menu.innerHTML = rs.length ? rs.map((r, i) => `<button onclick="usarResposta(${i})"><b>${esc(r.titulo || 'Resposta ' + (i + 1))}</b><small>${esc(r.texto)}</small></button>`).join('') : '<div class="vazio" style="padding:14px">Cadastre respostas prontas em Ajustes.</div>';
+  }
+  menu.classList.remove('oculto');
+}
+function usarResposta(i) {
+  const r = E.respostasProntas[i], nome = (convDados?.nome || '').split(' ')[0] || '';
+  $('cvTexto').value = r.texto.replace(/\{nome\}/gi, nome); $('cvMenu').classList.add('oculto'); $('cvTexto').focus();
+}
+async function mandarFluxo(id) {
+  const a = E.automacoes.find((x) => x.id === id);
+  if (!confirm(`Mandar o fluxo "${a.nome}" para essa pessoa? O robô volta a ficar ligado para ela.`)) return;
+  $('cvMenu').classList.add('oculto');
+  try { convDados = await api('/api/conversas/' + encodeURIComponent(convAberta) + '/fluxo', { method: 'POST', body: { automacaoId: id } }); toast('Fluxo enviado'); setTimeout(() => atualizarConversa(true), 1500); }
+  catch (e) { toast(e.message); }
+}
+
+// ---- Ficha do contato ----
+let fichaId = null, fichaDados = null;
+async function abrirFicha(id) {
+  fichaId = id;
+  try { fichaDados = await api('/api/conversas/' + encodeURIComponent(id)); } catch (e) { return toast(e.message); }
+  desenharFicha();
+  $('folhaFicha').classList.add('aberta'); document.body.style.overflow = 'hidden';
+}
+function fecharFicha() { $('folhaFicha').classList.remove('aberta'); if (!convAberta) document.body.style.overflow = ''; if (abaAtual === 'contatos') carregarContatos(); }
+function desenharFicha() {
+  const c = fichaDados;
+  const eventos = (c.msgs || []).filter((m) => m.de === 'evento').slice(-30);
+  $('fcCorpo').innerHTML = `<div class="perfil"><span class="av ${c.canal === 'whatsapp' ? 'w' : ''}">${esc(inicial(c))}</span><div><b>${esc(c.nome || nomeContato(c))}</b><small>${c.username ? esc(c.username.startsWith('+') ? c.username : '@' + c.username) + ' · ' : ''}desde ${new Date(c.primeiroContato || Date.now()).toLocaleDateString('pt-BR')}</small></div></div>
+    <div class="bloco-ficha"><h4>Dados</h4>
+      <label>E-mail</label><input id="fcEmail" type="email" value="${esc(c.email)}" placeholder="—" onchange="salvarFicha({ email: this.value }, 'E-mail salvo')">
+      <label>WhatsApp</label><input id="fcWa" inputmode="tel" value="${esc(c.whatsapp)}" placeholder="—" onchange="salvarFicha({ whatsapp: this.value }, 'WhatsApp salvo')">
+      <div class="dica">Origem: ${esc(c.origem || '—')} · Última interação: ${quando(c.ultimaInteracao)}</div></div>
+    <div class="bloco-ficha"><h4>Etiquetas</h4>
+      <div class="chips" onclick="$('fcTag').focus()">${(c.tags || []).map((t, i) => `<span class="chip"><span>${esc(t)}</span><button type="button" aria-label="Tirar ${esc(t)}" onclick="event.stopPropagation();tirarEtiqueta(${i})">×</button></span>`).join('')}<input id="fcTag" placeholder="+ etiqueta (Enter)" onkeydown="if(event.key==='Enter'){event.preventDefault();novaEtiqueta(this.value)}"></div></div>
+    <div class="bloco-ficha"><h4>Anotações (só você vê)</h4><textarea id="fcNotas" placeholder="Ex.: interessada na mentoria, retomar sexta" onchange="salvarFicha({ notas: this.value }, 'Anotação salva')">${esc(c.notas || '')}</textarea></div>
+    <div class="bloco-ficha"><h4>Linha do tempo</h4>${eventos.length ? `<div class="tl">${eventos.map((m) => `<div>${esc(m.t)}<small>${hora(m.em)}</small></div>`).join('')}</div>` : '<div class="dica">Os próximos passos dessa pessoa aparecem aqui.</div>'}</div>
+    <button class="btn sec" style="width:100%" onclick="fecharFicha();abrirConversa('${encodeURIComponent(c.id)}')">Abrir conversa</button>`;
+}
+async function salvarFicha(campos, aviso) {
+  try { fichaDados = await api('/api/conversas/' + encodeURIComponent(fichaId), { method: 'POST', body: campos }); toast(aviso); if (convAberta === fichaId) { convDados = fichaDados; desenharConversa(false); } }
+  catch (e) { toast(e.message); }
+}
+async function novaEtiqueta(v) { v = v.trim(); if (!v) return; await salvarFicha({ tags: [...(fichaDados.tags || []), v] }, 'Etiqueta adicionada'); desenharFicha(); $('fcTag').focus(); }
+async function tirarEtiqueta(i) { const tags = [...fichaDados.tags]; tags.splice(i, 1); await salvarFicha({ tags }, 'Etiqueta removida'); desenharFicha(); }
+
+// ---- Ajustes: "Falar com uma pessoa" e respostas prontas ----
+let respostas = [];
+function desenharAjustesConversa() {
+  const fp = E.falarComPessoa || {};
+  $('fpAtivo').checked = fp.ativo !== false; $('fpBotao').value = fp.botao || ''; $('fpResposta').value = fp.resposta || '';
+  respostas = JSON.parse(JSON.stringify(E.respostasProntas || []));
+  desenharRespostas();
+}
+function desenharRespostas() {
+  $('listaRespostas').innerHTML = respostas.map((r, i) => `<div class="resp-item"><div class="linha"><input value="${esc(r.titulo)}" maxlength="40" placeholder="Título (ex.: Preço)" oninput="respostas[${i}].titulo=this.value"><button type="button" class="x" aria-label="Apagar" onclick="respostas.splice(${i},1);desenharRespostas()">×</button></div><textarea maxlength="1000" placeholder="Texto da resposta (use {nome})" oninput="respostas[${i}].texto=this.value">${esc(r.texto)}</textarea></div>`).join('') || '<div class="dica">Nenhuma ainda.</div>';
+}
+function novaResposta() { respostas.push({ titulo: '', texto: '' }); desenharRespostas(); }
+async function salvarRespostas() { try { E.respostasProntas = await api('/api/respostas-prontas', { method: 'POST', body: { lista: respostas } }); respostas = JSON.parse(JSON.stringify(E.respostasProntas)); desenharRespostas(); toast('Respostas salvas'); } catch (e) { toast(e.message); } }
+async function salvarFalarComPessoa() {
+  try { E.falarComPessoa = await api('/api/falar-com-pessoa', { method: 'POST', body: { ativo: $('fpAtivo').checked, botao: $('fpBotao').value, resposta: $('fpResposta').value } }); toast('Salvo'); }
+  catch (e) { toast(e.message); }
+}
+// De tempos em tempos: atualiza o contador e a lista de conversas
+setInterval(() => { if (document.hidden || !E) return; if (abaAtual === 'conversas' && !convAberta) carregarConversas(); else api('/api/estado').then((d) => { E.precisaDeVoce = d.precisaDeVoce; marcarBadge(d.precisaDeVoce); }).catch(() => {}); }, 10000);
 
 // ---- Zerar ----
 const AVISO_ZERAR = {
@@ -595,15 +879,20 @@ async function entrar() {
 }
 async function sair() { await api('/api/logout', { method: 'POST' }).catch(() => {}); location.href = '/entrar'; }
 
-document.querySelectorAll('nav button').forEach((b) => b.onclick = () => {
-  document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('ativo', x === b));
-  $('tituloAba').textContent = b.textContent.trim();
+const TITULOS = { automacoes: 'Automações', conversas: 'Conversas', contatos: 'Contatos', disparo: 'Disparo', historico: 'Histórico', ajustes: 'Ajustes' };
+let abaAtual = 'automacoes';
+function irPara(aba) {
+  abaAtual = aba;
+  document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('ativo', x.dataset.aba === aba || (aba === 'historico' && x.dataset.aba === 'automacoes')));
+  $('tituloAba').textContent = TITULOS[aba];
   window.scrollTo(0, 0);
-  document.querySelectorAll('[data-sec]').forEach((s) => s.classList.toggle('oculto', s.dataset.sec !== b.dataset.aba));
-  if (b.dataset.aba === 'contatos' || b.dataset.aba === 'disparo') carregarContatos();
-  if (b.dataset.aba === 'historico') carregar();
-  if (b.dataset.aba === 'ajustes' && E?.usuario?.admin) carregarClientes();
-});
+  document.querySelectorAll('[data-sec]').forEach((s) => s.classList.toggle('oculto', s.dataset.sec !== aba));
+  if (aba === 'contatos' || aba === 'disparo') carregarContatos();
+  if (aba === 'historico') carregar();
+  if (aba === 'conversas') carregarConversas();
+  if (aba === 'ajustes' && E?.usuario?.admin) carregarClientes();
+}
+document.querySelectorAll('nav button').forEach((b) => b.onclick = () => irPara(b.dataset.aba));
 
 async function carregar() {
   try { E = await api('/api/estado'); } catch { return; }
@@ -648,6 +937,8 @@ async function carregar() {
   $('infoToken').innerHTML = E.conta.temToken ? `Tipo de conexão: ${tipos[E.conta.tipoToken] || '—'}${validade ? ' · ' + validade : ''}.` : '';
   $('blocoLoginMeta').classList.toggle('oculto', !E.conta.loginDisponivel);
   aplicarPlano();
+  marcarBadge(E.precisaDeVoce || 0);
+  if (!document.activeElement || !document.activeElement.closest('#app section[data-sec="ajustes"]')) desenharAjustesConversa();
   $('bvAtiva').checked = E.boasVindas.ativa; $('bvMsg').value = E.boasVindas.mensagem;
   if (!E.medeCliques) avisos.push('Métricas de clique desligadas: o endereço público do servidor não foi encontrado (PUBLIC_URL).');
   $('avisos').innerHTML = avisos.map((a) => `<div class="aviso">${a}</div>`).join('');
@@ -969,7 +1260,7 @@ async function carregarContatos() { contatos = await api('/api/contatos'); desen
 function desenharContatos() {
   const q = ($('buscaContato').value || '').toLowerCase();
   const lista = contatos.filter((c) => !q || [c.username, c.nome, c.email, c.whatsapp, c.origem, ...(c.tags || [])].join(' ').toLowerCase().includes(q));
-  $('tabContatos').innerHTML = lista.length ? lista.map((c) => `<tr><td class="quem">${c.canal === 'whatsapp' || String(c.id).startsWith('wa:') ? '<span class="pill">WhatsApp</span> ' : ''}${c.username ? (c.username.startsWith('+') ? esc(c.username) : '@' + esc(c.username)) : '<span class="dica">' + esc(c.id) + '</span>'}</td><td data-r="E-mail">${esc(c.email) || '—'}</td><td data-r="WhatsApp">${esc(c.whatsapp) || '—'}</td><td data-r="Tags">${c.tags.map((t) => `<span class="pill">${esc(t)}</span>`).join('') || '—'}</td><td data-r="Origem">${esc(c.origem || '—')}</td><td data-r="Última vez">${quando(c.ultimaInteracao)}</td><td class="acao"><button class="btn perigo" style="padding:4px 10px" onclick="apagarContato('${c.id}')">Apagar</button></td></tr>`).join('') : '<tr><td colspan="7" class="vazio">Ninguém ainda.</td></tr>';
+  $('tabContatos').innerHTML = lista.length ? lista.map((c) => `<tr><td class="quem" onclick="abrirFicha('${String(c.id).replace(/'/g, '')}')" style="cursor:pointer" title="Abrir ficha">${c.canal === 'whatsapp' || String(c.id).startsWith('wa:') ? '<span class="pill">WhatsApp</span> ' : ''}${c.username ? (c.username.startsWith('+') ? esc(c.username) : '@' + esc(c.username)) : '<span class="dica">' + esc(c.id) + '</span>'}</td><td data-r="E-mail">${esc(c.email) || '—'}</td><td data-r="WhatsApp">${esc(c.whatsapp) || '—'}</td><td data-r="Tags">${c.tags.map((t) => `<span class="pill">${esc(t)}</span>`).join('') || '—'}</td><td data-r="Origem">${esc(c.origem || '—')}</td><td data-r="Última vez">${quando(c.ultimaInteracao)}</td><td class="acao"><button class="btn perigo" style="padding:4px 10px" onclick="apagarContato('${c.id}')">Apagar</button></td></tr>`).join('') : '<tr><td colspan="7" class="vazio">Ninguém ainda.</td></tr>';
 }
 async function apagarContato(id) { if (!confirm('Apagar este contato e os dados dele?')) return; await api('/api/contatos/' + id, { method: 'DELETE' }); carregarContatos(); }
 function contarAlvo() {

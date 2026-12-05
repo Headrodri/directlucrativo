@@ -59,6 +59,10 @@ const ARQ_DB = path.join(CFG.pastaDados, 'db.json');
 const DB_PADRAO = {
   conta: { token: '', tokenAtualizadoEm: 0, id: '', userId: '', username: '', expiraEm: null, permissoes: [], tokenValido: null },
   boasVindas: { ativa: false, mensagem: 'Oi {nome}! Recebi sua mensagem e já te respondo 😉' },
+  // Botão no fim de todo fluxo: a pessoa pede atendimento, o robô pausa e a conversa vai para "Precisa de você"
+  falarComPessoa: { ativo: true, botao: 'Falar com uma pessoa', resposta: 'Certo! Já já eu te respondo por aqui 🙌' },
+  respostasProntas: [], // { titulo, texto }
+  midsEnviados: [], // ids das mensagens que o sistema mandou (para não duplicar quando a Meta devolve a cópia)
   automacoes: [],
   contatos: {},
   historico: [],
@@ -271,8 +275,27 @@ function upsertContato(id, extras = {}) {
   return { contato: c, novo };
 }
 function adicionarTag(c, tag) {
-  if (tag && !c.tags.includes(tag)) { c.tags.push(tag); salvar(); emitirEvento('contato.etiqueta', c, { etiqueta: tag }); }
+  if (tag && !c.tags.includes(tag)) { c.tags.push(tag); anotar(c.id, 'evento', `Ganhou a etiqueta ${tag}`); salvar(); emitirEvento('contato.etiqueta', c, { etiqueta: tag }); }
 }
+
+// ---------- Conversas: tudo o que a pessoa, o robô e você mandaram (últimas 200 por contato) ----------
+function anotar(contatoId, de, texto, extra = {}) {
+  const c = db.contatos[contatoId];
+  if (!c || !texto) return;
+  if (!Array.isArray(c.msgs)) c.msgs = [];
+  c.msgs.push({ de, t: String(texto).slice(0, 1000), em: Date.now(), ...extra });
+  if (c.msgs.length > 200) c.msgs.splice(0, c.msgs.length - 200);
+  if (de !== 'evento') c.ultimaConversa = Date.now();
+  if (de === 'pessoa') c.naoLidas = (c.naoLidas || 0) + 1;
+  salvar();
+}
+function anotarEnvio(destino, texto, resposta, extra = {}) {
+  if (!destino?.id) return;
+  const mid = resposta?.message_id || resposta?.messages?.[0]?.id;
+  if (mid) { db.midsEnviados.push(mid); if (db.midsEnviados.length > 500) db.midsEnviados.splice(0, db.midsEnviados.length - 500); }
+  anotar(destino.id, destino.voce ? 'voce' : 'robo', texto, { ...(destino.fluxo && !destino.voce ? { fluxo: destino.fluxo } : {}), ...extra });
+}
+const janelaAte = (c) => (c?.ultimaMensagem ? c.ultimaMensagem + JANELA_24H : 0);
 
 // ---------- Métricas de clique: o link do botão passa pelo servidor ----------
 function linkRastreado(url, automacaoId, contatoId, depois = '') {
@@ -319,7 +342,12 @@ function mensagemWhatsApp({ texto, botaoTexto, botaoLink, botaoResposta }) {
   return { type: 'text', text: { body: (texto || '').slice(0, 4096), preview_url: true } };
 }
 
-async function enviar(destino, { texto, botaoTexto, botaoLink }) {
+async function enviar(destino, mensagem) {
+  const r = await enviarCru(destino, mensagem);
+  anotarEnvio(destino, mensagem.texto || '', r, mensagem.botaoLink ? { botoes: [mensagem.botaoTexto || 'Acessar'] } : {});
+  return r;
+}
+async function enviarCru(destino, { texto, botaoTexto, botaoLink }) {
   if (ehWhatsApp(destino.id)) {
     try { return await enviarWhatsApp(destino.id, mensagemWhatsApp({ texto, botaoTexto, botaoLink })); }
     catch (e) {
@@ -372,6 +400,11 @@ const PAYLOAD_AUTOMACAO = 'DL_AUTO:'; // quebra-gelo ou item do menu fixo que di
 
 // Mensagem com um botão de resposta (a pessoa toca e o sistema recebe o aviso "messaging_postbacks")
 async function enviarBotaoResposta(destino, texto, titulo, payload) {
+  const r = await enviarBotaoRespostaCru(destino, texto, titulo, payload);
+  anotarEnvio(destino, texto, r, { botoes: [titulo] });
+  return r;
+}
+async function enviarBotaoRespostaCru(destino, texto, titulo, payload) {
   if (ehWhatsApp(destino.id)) return enviarWhatsApp(destino.id, mensagemWhatsApp({ texto, botaoResposta: { titulo, payload } }));
   const recipient = destino.commentId ? { comment_id: destino.commentId } : { id: destino.id };
   try {
@@ -407,6 +440,8 @@ async function pedirParaSeguir(auto, contato, destino, primeiraVez) {
 
 // Começa uma automação: se ela é "só para seguidores", confere antes de entregar
 async function iniciarAutomacao(auto, contato, destino) {
+  destino.fluxo = destino.fluxo || auto.nome;
+  if (contato.roboPausado && !destino.manual) return; // você está atendendo essa pessoa
   if (!auto.soSeguidores || !pode('seguidores')) return dispararAutomacao(auto, contato, destino);
   if (destino.commentId) return pedirParaSeguir(auto, contato, destino, true); // no comentário ainda não dá para conferir
   let segue;
@@ -418,6 +453,7 @@ async function iniciarAutomacao(auto, contato, destino) {
 }
 
 async function dispararAutomacao(auto, contato, destino) {
+  destino.fluxo = destino.fluxo || auto.nome;
   if (contato.estado?.seguir) contato.estado = null;
   if (auto.blocos?.length) {
     cancelarLembretes(contato.id, auto.id);
@@ -459,13 +495,27 @@ function agendarLembrete(auto, bloco, contato) {
 }
 
 // Monta e envia a mensagem de um bloco (texto + botões) no Instagram ou no WhatsApp
+// Fim do fluxo: bloco que não leva a lugar nenhum (sem "ir para bloco", sem "em seguida", sem "depois do clique")
+const ehFimDoFluxo = (b) => !b.coletar && !b.seguir && !(b.botoes || []).some((x) => x.tipo !== 'link' || x.depois);
+const PAYLOAD_HUMANO = 'DL_H:';
 async function enviarMensagemBloco(auto, bloco, contato, destino, texto) {
+  const r = await enviarMensagemBlocoCru(auto, bloco, contato, destino, texto);
+  anotarEnvio(destino, preencher(texto || '', contato), r, { botoes: r?._botoes || [] });
+  return r;
+}
+async function enviarMensagemBlocoCru(auto, bloco, contato, destino, texto) {
   const botoes = (bloco.botoes || []).slice(0, 3).map((b, i) => ({ ...b, payload: `${PAYLOAD_BLOCO}${auto.id}:${bloco.id}:${i}`, link: b.tipo === 'link' ? linkRastreado(b.url, auto.id, contato.id, b.depois) : '' }));
+  const fp = db.falarComPessoa || {};
+  if (fp.ativo && ehFimDoFluxo(bloco) && botoes.length < 3) botoes.push({ tipo: 'humano', titulo: fp.botao || 'Falar com uma pessoa', payload: PAYLOAD_HUMANO + auto.id });
+  const marcar = (r) => { if (r && typeof r === 'object') Object.defineProperty(r, '_botoes', { value: botoes.map((b) => b.titulo), enumerable: false }); return r; };
+  return marcar(await enviarBotoesDoBloco(destino, texto, contato, botoes));
+}
+async function enviarBotoesDoBloco(destino, texto, contato, botoes) {
   texto = preencher(texto || '', contato) || 'Aqui está 👇';
-  if (!botoes.length) return enviar(destino, { texto });
+  if (!botoes.length) return enviarCru(destino, { texto });
   if (ehWhatsApp(destino.id)) {
     const links = botoes.filter((b) => b.tipo === 'link'), respostas = botoes.filter((b) => b.tipo !== 'link');
-    if (!respostas.length && links.length === 1) return enviar(destino, { texto, botaoTexto: links[0].titulo, botaoLink: links[0].link });
+    if (!respostas.length && links.length === 1) return enviarCru(destino, { texto, botaoTexto: links[0].titulo, botaoLink: links[0].link });
     const corpo = [texto, ...links.map((b) => `👉 ${b.titulo}: ${b.link}`)].join('\n\n');
     if (!respostas.length) return enviarWhatsApp(destino.id, mensagemWhatsApp({ texto: corpo }));
     return enviarWhatsApp(destino.id, { type: 'interactive', interactive: { type: 'button', body: { text: corpo.slice(0, 1024) }, action: { buttons: respostas.map((b) => ({ type: 'reply', reply: { id: b.payload.slice(0, 256), title: b.titulo.slice(0, 20) } })) } } });
@@ -517,6 +567,7 @@ async function aoTocarBotaoDoFluxo(payload, contato, destino, tituloTocado) {
   cancelarLembretes(contato.id, auto.id);
   registrar('botão', contato.username, botao.titulo, auto.nome);
   emitirEvento('fluxo.botao', contato, { automacao: { id: auto.id, nome: auto.nome }, bloco: bloco.nome || bloco.id, botao: botao.titulo });
+  destino.fluxo = auto.nome;
   try { await enviarBloco(auto, blocoPorId(auto, botao.bloco), contato, destino); }
   catch (e) { registrar('erro', contato.username, e.message, auto.nome); }
 }
@@ -532,11 +583,11 @@ async function cuidarDosLembretes() {
       salvar();
       for (const l of vencidos) {
         const auto = db.automacoes.find((a) => a.id === l.a), bloco = blocoPorId(auto, l.b), contato = db.contatos[l.c];
-        if (!auto?.ativa || !bloco || !contato) continue;
+        if (!auto?.ativa || !bloco || !contato || contato.roboPausado) continue;
         if (agora > (contato.ultimaMensagem || 0) + JANELA_24H - 60e3) { registrar('lembrete', contato.username, 'Não enviado: passou das 24h da última mensagem', auto.nome); continue; }
         try {
-          if (bloco.coletar) await enviar({ id: contato.id }, { texto: preencher(bloco.lembrete.texto, contato) });
-          else await enviarMensagemBloco(auto, bloco, contato, { id: contato.id }, bloco.lembrete.texto);
+          if (bloco.coletar) await enviar({ id: contato.id, fluxo: auto.nome }, { texto: preencher(bloco.lembrete.texto, contato) });
+          else await enviarMensagemBloco(auto, bloco, contato, { id: contato.id, fluxo: auto.nome }, bloco.lembrete.texto);
           registrar('lembrete', contato.username, bloco.lembrete.texto.slice(0, 80), auto.nome);
         } catch (e) { registrar('erro', contato.username, 'Lembrete: ' + e.message, auto.nome); }
       }
@@ -586,19 +637,27 @@ async function aoComentar(valor) {
 
   const { contato } = upsertContato(autor.id, { username: autor.username });
   registrar('comentário', autor.username, valor.text, auto.nome);
+  anotar(autor.id, 'evento', `Comentou "${String(valor.text || '').slice(0, 120)}"`);
 
   const respostas = (auto.respostasPublicas || []).filter(Boolean);
   if (respostas.length) {
     try { await responderComentario(commentId, preencher(sortear(respostas), contato)); }
     catch (e) { registrar('erro', autor.username, 'Resposta pública: ' + e.message, auto.nome); }
   }
-  try { await iniciarAutomacao(auto, contato, { commentId }); registrar('enviado', autor.username, auto.soSeguidores ? 'Direct enviado (pedindo para seguir)' : 'Direct enviado', auto.nome); }
+  if (contato.roboPausado) { registrar('comentário', autor.username, 'Robô pausado para essa pessoa: direct não enviado', auto.nome); return; }
+  try { await iniciarAutomacao(auto, contato, { commentId, id: autor.id }); registrar('enviado', autor.username, auto.soSeguidores ? 'Direct enviado (pedindo para seguir)' : 'Direct enviado', auto.nome); }
   catch (e) { registrar('erro', autor.username, 'Direct: ' + e.message, auto.nome); }
 }
 
 async function aoReceberMensagem(ev) {
   const remetente = ev.sender?.id;
-  if (!remetente || ev.message?.is_echo || remetente === db.conta.userId || remetente === db.conta.id) return;
+  // Cópia de uma mensagem que saiu da conta: se não foi o sistema, foi você pelo app do Instagram
+  if (ev.message?.is_echo) {
+    const para = ev.recipient?.id, mid = ev.message.mid;
+    if (para && db.contatos[para] && !db.midsEnviados.includes(mid)) anotar(para, 'voce', ev.message.text || '[foto ou anexo]', { pelo: 'app' });
+    return;
+  }
+  if (!remetente || remetente === db.conta.userId || remetente === db.conta.id) return;
   if (ev.read || ev.reaction) return;
 
   // Pedido de exclusão de dados (prometido na política de privacidade)
@@ -629,6 +688,12 @@ async function aoReceberMensagem(ev) {
 
   const { contato, novo } = upsertContato(remetente);
   contato.ultimaMensagem = Date.now();
+  {
+    const anexosRec = ev.message?.attachments || [];
+    const conteudo = ev.postback ? ev.postback.title || 'tocou num botão'
+      : ev.message?.text || (anexosRec.some((a) => a.type === 'story_mention') ? '[mencionou você no Story]' : anexosRec.length ? '[foto ou anexo]' : '');
+    anotar(remetente, 'pessoa', conteudo, ev.postback || ev.message?.quick_reply ? { botao: true } : {});
+  }
   if (ev.canal === 'whatsapp') {
     const numero = remetente.replace(PREFIXO_WA, '');
     if (!contato.whatsapp) contato.whatsapp = numero;
@@ -642,6 +707,22 @@ async function aoReceberMensagem(ev) {
 
   // 0) Resposta ao pedido de "me segue"
   const payload = ev.postback?.payload || ev.message?.quick_reply?.payload || '';
+  // Pediu para falar com uma pessoa: pausa o robô e avisa você
+  if (payload.startsWith(PAYLOAD_HUMANO)) {
+    contato.roboPausado = true; contato.precisaDeVoce = true; contato.estado = null;
+    cancelarLembretes(contato.id);
+    anotar(contato.id, 'evento', 'Pediu para falar com você');
+    registrar('pediu atendimento', contato.username, '', db.automacoes.find((a) => a.id === payload.slice(PAYLOAD_HUMANO.length))?.nome);
+    try { await enviar(destino, { texto: preencher(db.falarComPessoa?.resposta || 'Certo! Já já eu te respondo por aqui 🙌', contato) }); }
+    catch (e) { registrar('erro', contato.username, e.message); }
+    return;
+  }
+  // Robô pausado: você está atendendo essa pessoa
+  if (contato.roboPausado) {
+    contato.precisaDeVoce = true; salvar();
+    registrar('direct', contato.username, texto, '— robô pausado (responda você)');
+    return;
+  }
   const digitouQueSegue = contato.estado?.seguir && /^(ja segui|segui|pronto|ja sigo|sigo|ok)[ !.✅]*$/.test(normalizar(texto));
   if (payload.startsWith(PAYLOAD_BLOCO)) return aoTocarBotaoDoFluxo(payload, contato, destino, ev.postback?.title || texto);
   if (payload.startsWith(PAYLOAD_AUTOMACAO)) {
@@ -675,6 +756,7 @@ async function aoReceberMensagem(ev) {
       const campo = Object.keys(COLETA).find((k) => contato[k] === regra.limpa(texto)) || auto?.coletar;
       const blocoColeta = blocoPorId(auto, estadoColeta.blocoId);
       registrar('coletado', contato.username, `${campo}: ${texto}`, auto?.nome);
+      anotar(contato.id, 'evento', `Passou o ${campo === 'email' ? 'e-mail' : 'WhatsApp'}`);
       emitirEvento('contato.dado_coletado', contato, { campo, valor: contato[campo], automacao: auto ? { id: auto.id, nome: auto.nome } : null });
       if (auto && blocoColeta) {
         cancelarLembretes(contato.id, auto.id);
@@ -721,6 +803,7 @@ async function aoReceberMensagem(ev) {
     try { await enviar(destino, { texto: preencher(db.boasVindas.mensagem, contato) }); } catch (e) { registrar('erro', contato.username, e.message); }
     return;
   }
+  contato.precisaDeVoce = true; salvar();
   registrar('direct', contato.username, texto, '— sem automação (responda você)');
 }
 
@@ -901,13 +984,14 @@ function abrirLink(res, codigo) {
   let site = '';
   try { site = new URL(L.u).hostname; } catch { /* endereço estranho: só leva */ }
   registrar('clique', contato?.username || '', site, auto?.nome || (L.a === 'disparo' ? 'mensagem em massa' : ''));
+  if (contato) anotar(contato.id, 'evento', `Abriu o link ${site}`);
   emitirEvento('link.clique', contato, { link: L.u, automacao: auto ? { id: auto.id, nome: auto.nome } : null });
   if (primeiro && L.d && auto?.ativa && contato) {
     cancelarLembretes(contato.id, auto.id);
     const proximo = blocoPorId(auto, L.d);
     if (proximo && Date.now() < (contato.ultimaMensagem || 0) + JANELA_24H) {
       const uid = uidAtual();
-      setTimeout(() => comConta(uid, () => enviarBloco(auto, proximo, contato, { id: contato.id }).catch((e) => registrar('erro', contato.username, e.message, auto.nome))), 1500);
+      setTimeout(() => comConta(uid, () => !contato.roboPausado && enviarBloco(auto, proximo, contato, { id: contato.id, fluxo: auto.nome }).catch((e) => registrar('erro', contato.username, e.message, auto.nome))), 1500);
     }
   }
   res.writeHead(302, { Location: L.u, 'Cache-Control': 'no-store' });
@@ -1377,6 +1461,9 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
         loginDisponivel: loginDisponivel(), urlRetorno: urlRetorno(req),
       },
       boasVindas: db.boasVindas,
+      falarComPessoa: db.falarComPessoa,
+      respostasProntas: db.respostasProntas,
+      precisaDeVoce: Object.values(db.contatos).filter((c) => c.precisaDeVoce).length,
       automacoes: db.automacoes,
       numeros: {
         contatos: contatos.length,
@@ -1519,8 +1606,60 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
     return json(res, 200, { automacao: auto ? auto.nome : null });
   }
 
+  // --- Conversas ---
+  if (p === '/api/conversas') {
+    const lista = Object.values(db.contatos).filter((c) => c.msgs?.length).sort((a, b) => (b.ultimaConversa || 0) - (a.ultimaConversa || 0)).slice(0, 300)
+      .map((c) => ({ id: c.id, username: c.username, nome: c.nome, canal: c.canal || canalDoContato(c.id), tags: c.tags, naoLidas: c.naoLidas || 0, precisaDeVoce: !!c.precisaDeVoce, roboPausado: !!c.roboPausado, ultima: [...c.msgs].reverse().find((m) => m.de !== 'evento') || c.msgs.at(-1), quando: c.ultimaConversa || 0, janelaAte: janelaAte(c) }));
+    return json(res, 200, lista);
+  }
+  const conv = p.match(/^\/api\/conversas\/([^/]+)(?:\/(enviar|fluxo))?$/);
+  if (conv) {
+    const c = db.contatos[decodeURIComponent(conv[1])];
+    if (!c) return json(res, 404, { erro: 'Contato não encontrado' });
+    const ficha = () => ({ ...c, estado: undefined, msgs: c.msgs || [], janelaAte: janelaAte(c) });
+    if (!conv[2] && req.method === 'GET') { if (c.naoLidas) { c.naoLidas = 0; salvar(); } return json(res, 200, ficha()); }
+    const dentroDaJanela = () => Date.now() < janelaAte(c);
+    if (conv[2] === 'enviar' && req.method === 'POST') {
+      const texto = String(corpo.texto || '').trim().slice(0, 1000);
+      if (!texto) return json(res, 400, { erro: 'Escreva a mensagem' });
+      if (!dentroDaJanela()) return json(res, 400, { erro: 'Passou de 24h da última mensagem dessa pessoa: a Meta não deixa responder agora.' });
+      try { await enviar({ id: c.id, voce: true }, { texto }); } catch (e) { return json(res, 400, { erro: e.message }); }
+      c.precisaDeVoce = false; salvar();
+      registrar('você respondeu', c.username, texto.slice(0, 80));
+      return json(res, 200, ficha());
+    }
+    if (conv[2] === 'fluxo' && req.method === 'POST') {
+      const auto = db.automacoes.find((a) => a.id === corpo.automacaoId);
+      if (!auto) return json(res, 400, { erro: 'Escolha a automação' });
+      if (!dentroDaJanela()) return json(res, 400, { erro: 'Passou de 24h da última mensagem dessa pessoa: a Meta não deixa mandar agora.' });
+      c.roboPausado = false; c.precisaDeVoce = false; // o fluxo precisa do robô ligado para continuar
+      try { await iniciarAutomacao(auto, c, { id: c.id, manual: true }); } catch (e) { return json(res, 400, { erro: e.message }); }
+      registrar('fluxo enviado por você', c.username, '', auto.nome);
+      return json(res, 200, ficha());
+    }
+    if (!conv[2] && req.method === 'POST') {
+      if (typeof corpo.roboPausado === 'boolean') { c.roboPausado = corpo.roboPausado; if (!corpo.roboPausado) c.estado = null; anotar(c.id, 'evento', corpo.roboPausado ? 'Você pausou o robô' : 'Você ligou o robô de novo'); }
+      if (typeof corpo.precisaDeVoce === 'boolean') c.precisaDeVoce = corpo.precisaDeVoce;
+      if (typeof corpo.notas === 'string') c.notas = corpo.notas.slice(0, 3000);
+      if (Array.isArray(corpo.tags)) c.tags = [...new Set(corpo.tags.map((x) => String(x).trim().slice(0, 40)).filter(Boolean))].slice(0, 50);
+      if (typeof corpo.email === 'string') c.email = corpo.email.trim().toLowerCase().slice(0, 120);
+      if (typeof corpo.whatsapp === 'string') c.whatsapp = corpo.whatsapp.replace(/\D/g, '').slice(0, 15);
+      salvar();
+      return json(res, 200, ficha());
+    }
+  }
+  if (p === '/api/respostas-prontas' && req.method === 'POST') {
+    db.respostasProntas = (Array.isArray(corpo.lista) ? corpo.lista : []).slice(0, 50).map((r) => ({ titulo: String(r.titulo || '').trim().slice(0, 40), texto: String(r.texto || '').trim().slice(0, 1000) })).filter((r) => r.texto);
+    salvar();
+    return json(res, 200, db.respostasProntas);
+  }
+  if (p === '/api/falar-com-pessoa' && req.method === 'POST') {
+    db.falarComPessoa = { ativo: corpo.ativo !== false, botao: String(corpo.botao || 'Falar com uma pessoa').trim().slice(0, 20) || 'Falar com uma pessoa', resposta: String(corpo.resposta || '').trim().slice(0, 640) || 'Certo! Já já eu te respondo por aqui 🙌' };
+    salvar();
+    return json(res, 200, db.falarComPessoa);
+  }
   if (p === '/api/contatos') {
-    const lista = Object.values(db.contatos).sort((a, b) => b.ultimaInteracao - a.ultimaInteracao);
+    const lista = Object.values(db.contatos).sort((a, b) => b.ultimaInteracao - a.ultimaInteracao).map(({ msgs, ...c }) => c);
     return json(res, 200, lista);
   }
   if (p === '/api/contatos.csv') {
