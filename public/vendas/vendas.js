@@ -35,7 +35,7 @@
 
   // Cartões que inclinam em 3D seguindo o mouse (só no computador)
   if (!parado && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
-    document.querySelectorAll('.item, .cartao, .passo, .plano').forEach(function (el) {
+    document.querySelectorAll('.item, .cartao, .passo').forEach(function (el) {
       el.classList.add('tilt');
       el.addEventListener('pointermove', function (e) {
         var r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
