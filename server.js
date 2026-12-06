@@ -1458,7 +1458,8 @@ async function rotas(req, res) {
     try { corpo = JSON.parse((await lerCorpo(req)).toString() || '{}'); } catch { return json(res, 400, { erro: 'JSON inválido' }); }
     return comConta(conta, async () => {
       const segredo = db.cakto.segredo;
-      if (!segredo || !iguais(String(corpo.secret || ''), segredo)) { registrar('erro', '', 'Aviso da Cakto recusado: chave secreta não confere'); return json(res, 401, { erro: 'chave secreta não confere' }); }
+      if (!segredo || !iguais(String(corpo.secret || ''), segredo)) { db.cakto.ultimoRecusado = Date.now(); salvar(); registrar('erro', '', 'Aviso da Cakto recusado: chave secreta não confere'); return json(res, 401, { erro: 'chave secreta não confere' }); }
+      db.cakto.ultimoAviso = Date.now(); salvar();
       try { return json(res, 200, { ok: true, resultado: await aoReceberCakto(corpo) }); }
       catch (e) { console.error('Cakto:', e); return json(res, 200, { ok: false }); }
     });
