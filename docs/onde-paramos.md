@@ -8,7 +8,7 @@
   - ycbifhe = Pro anual
   - 3f64t2v_1416570 = Business mensal
   - veoj6m2 = Business anual
-- Conta nova: 45 dias de uso sem pagar (não anunciado). Depois, o painel mostra a tela de planos e o robô para até assinar.
+- Conta nova: 45 dias GRÁTIS no Essencial (agora anunciado como diferencial: site, criar conta, FAQ). Meu perfil mostra os dias que faltam e, no fim, "Seu plano gratuito acabou". Depois, o painel mostra a tela de planos e o robô para até assinar.
   - Contas que já existiam ganharam 45 dias a partir de 06/12.
 - Limites (modelo do concorrente Influencimax): contatos ILIMITADOS; automações ligadas: Essencial 3, Pro 15, Business ilimitado. Administrador sem limite.
 - Links da Cakto CONFERIDOS em 06/12 (abrindo cada checkout): todos certos. A Cakto cobra R$ 0,99 de taxa do comprador.
