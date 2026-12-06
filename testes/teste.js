@@ -636,7 +636,7 @@ servidor.listen(0, async () => {
   const bl = (n, extra = {}) => Array.from({ length: n }, (_, i) => ({ id: 'g' + i, texto: 'oi ' + i, ...extra }));
   ok((await req('POST', '/api/automacoes', { nome: 'G2', gatilho: 'dm', palavras: 'g', blocos: bl(2) }, HC)).status === 200, 'no Grátis: fluxo de 2 blocos pode');
   ok((await req('POST', '/api/automacoes', { nome: 'G3', gatilho: 'dm', palavras: 'g', blocos: bl(5) }, HC)).status === 200, 'no Grátis: fluxo com vários blocos também pode (sem regra de plano por enquanto)');
-  ok((await req('POST', '/api/automacoes', { nome: 'GL', gatilho: 'dm', palavras: 'g', blocos: bl(1, { botoes: [{ titulo: 'a', tipo: 'bloco', bloco: 'g0' }], lembrete: { horas: 1, texto: 'e aí?' } }) }, HC)).status === 200, 'no Grátis: lembrete também pode');
+  ok((await req('POST', '/api/automacoes', { nome: 'GL', gatilho: 'dm', palavras: 'g', ativa: false, blocos: bl(1, { botoes: [{ titulo: 'a', tipo: 'bloco', bloco: 'g0' }], lembrete: { horas: 1, texto: 'e aí?' } }) }, HC)).status === 200, 'no Grátis: lembrete também pode');
   ok((await req('POST', '/api/disparo', { mensagem: 'oi' }, HC)).status === 403 && (await req('GET', '/api/contatos.csv', null, HC)).status === 403 && (await req('POST', '/api/integracao', { url: 'https://hook.exemplo/x' }, HC)).status === 403 && (await req('POST', '/api/perfil-direct', { quebraGelos: [] }, HC)).status === 403 && (await req('POST', '/api/whatsapp', { phoneNumberId: '1' }, HC)).status === 403, 'no Grátis: mensagem em massa, planilha, integrações, perguntas do direct e WhatsApp ficam travados');
   ok((await req('GET', '/api/admin/clientes', null, HC)).status === 403 && (await req('POST', '/api/admin/plano', { uid: 'u_admin', plano: 'gratis' }, HC)).status === 403, 'cliente não acessa a área do administrador');
   const clientes = JSON.parse((await req('GET', '/api/admin/clientes', null, H)).body);
@@ -713,7 +713,7 @@ servidor.listen(0, async () => {
   const up = Object.values(_interno.usuarios.usuarios).find((x) => x.email === 'plano@teste.com');
   ok(up.plano === 'gratis' && up.testeAte - Date.now() > 44 * 864e5, 'conta nova tem 45 dias de uso');
   est = JSON.parse((await req('GET', '/api/estado', null, HP)).body);
-  ok(est.acesso.liberado && est.limite.contatos === 250, 'no período de uso: acesso liberado e limite de 250 contatos/mês');
+  ok(est.acesso.liberado && est.limite.automacoes === 3, 'no período de uso: acesso liberado e até 3 automações ligadas');
   up.testeAte = Date.now() - 1000;
   est = JSON.parse((await req('GET', '/api/estado', null, HP)).body);
   ok(!est.acesso.liberado, 'depois do período, o acesso fecha');
@@ -733,10 +733,24 @@ servidor.listen(0, async () => {
   const uidP = up.id; up.plano = 'essencial';
   await req('POST', '/cakto/' + uidP, { secret: 'segredo-cliente', event: 'purchase_approved', data: { id: 'X1', customer: { email: 'plano@teste.com' }, offer: { id: 'veoj6m2' } } }, {});
   ok(up.plano === 'essencial', 'aviso na conta de um cliente não libera plano do Direct Lucrativo');
-  // Limite de contatos
-  _interno.comConta(uidP, () => { _interno.db.ativosMes = { mes: new Date().toISOString().slice(0, 7), n: 250, avisado: false }; });
-  const [cabeNovo, cabeAntigo] = _interno.comConta(uidP, () => [_interno.cabeNoLimite({ id: 'n1' }), _interno.cabeNoLimite({ id: 'a1', mesAtivo: new Date().toISOString().slice(0, 7) })]);
-  ok(!cabeNovo && cabeAntigo, 'limite de 250 contatos: quem é novo no mês não recebe; quem já conversou no mês continua');
+  // Limite de automações ligadas (contatos ilimitados)
+  up.plano = 'essencial';
+  for (let k = 0; k < 3; k++) await req('POST', '/api/automacoes', { nome: 'A' + k, gatilho: 'dm', palavras: 'x' + k, mensagem: 'oi' }, HP);
+  r = await req('POST', '/api/automacoes', { nome: 'A4', gatilho: 'dm', palavras: 'x4', mensagem: 'oi' }, HP);
+  ok(r.status === 403 && r.body.includes('3 automações'), 'Essencial: a 4ª automação ligada pede outro plano');
+  ok((await req('POST', '/api/automacoes', { nome: 'A4', gatilho: 'dm', palavras: 'x4', mensagem: 'oi', ativa: false }, HP)).status === 200, 'dá para guardar desligada');
+  up.plano = 'pro';
+  ok((await req('POST', '/api/automacoes', { nome: 'A5', gatilho: 'dm', palavras: 'x5', mensagem: 'oi' }, HP)).status === 200, 'no Pro, cabe mais');
+
+  console.log('\n— 37. Prova social real e depoimentos');
+  ok((await req('POST', '/api/depoimento', { texto: 'Uso todo dia e respondo todo mundo no direct.', autoriza: false }, HP)).status === 400, 'depoimento sem autorização é recusado');
+  r = await req('POST', '/api/depoimento', { texto: 'Uso todo dia e respondo todo mundo no direct.', perfil: 'plano.teste', tipo: 'Infoprodutora', autoriza: true }, HP);
+  let prova = JSON.parse((await req('GET', '/api/publico/prova', null, {})).body);
+  ok(r.status === 200 && prova.depoimentos.length === 0 && prova.numeros.contas >= 1, 'depoimento novo não aparece antes de aprovar; números vêm do sistema');
+  const deps = JSON.parse((await req('GET', '/api/admin/depoimentos', null, H)).body);
+  await req('POST', '/api/admin/depoimentos', { id: deps[0].id, aprovado: true }, H);
+  ok((await req('GET', '/api/admin/depoimentos', null, HP)).status !== 200 || JSON.parse((await req('GET', '/api/admin/depoimentos', null, HP)).body).erro, 'cliente não modera depoimentos');
+  ok(JSON.parse((await req('GET', '/api/admin/depoimentos', null, H)).body)[0].aprovado, 'administrador aprova');
 
   await espera(500); // deixa o sistema terminar de salvar
   servidor.close(); fs.rmSync(dir, { recursive: true, force: true });

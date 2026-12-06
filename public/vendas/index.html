@@ -123,6 +123,56 @@ p{margin:0}
 .bt-v{box-shadow:0 0 0 rgba(157,255,58,0);transition:box-shadow .3s,transform .15s}
 .bt-v:hover{box-shadow:0 10px 30px -8px rgba(157,255,58,.7)}
 
+/* Para quem é: faixa que corre */
+.publico{background:var(--p);padding:34px 0 30px;border-bottom:1px solid var(--linha);overflow:hidden}
+.publico .etq{color:var(--suave);margin-bottom:14px}
+.trilho{overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent);mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent)}
+.corre{display:flex;gap:12px;width:max-content;animation:corre 40s linear infinite}
+.corre span{white-space:nowrap;font:800 17px var(--t);letter-spacing:-.01em;padding:10px 18px;border-radius:99px;background:#fff;box-shadow:0 1px 2px rgba(14,16,13,.08)}
+@keyframes corre{to{transform:translateX(-50%)}}
+.centro{text-align:center}
+/* Simulador */
+.simula{background:#fff;padding:64px 0}
+.sim-grade{display:grid;gap:36px;align-items:center}
+.sim-rot{display:block;font:600 14px var(--c);margin:14px 0 6px}
+.sim-in{width:100%;max-width:420px;min-height:52px;border:1.5px solid var(--linha);border-radius:14px;padding:0 16px;font:600 17px var(--c);background:var(--p);color:var(--g)}
+.sim-in:focus{outline:none;border-color:var(--g)}
+.sim-cel .tela{height:420px}
+.sim-conv{padding:14px;display:grid;gap:10px}
+.sim-com{display:flex;gap:8px;align-items:flex-start}
+.sim-com.r{padding-left:24px}
+.sim-com p{margin:0;background:#F2F3F0;border-radius:14px;padding:7px 11px}
+.sim-com.r p{background:#EAF7DD}
+.sim-com b{display:block;font-size:12px}
+.sim-sep{text-align:center;font-size:11px;color:#777;margin-top:6px}
+.sim-dm{background:#262626;color:#fff;border-radius:18px 18px 18px 6px;padding:10px 13px;font-size:13px;max-width:90%;animation:entra .5s ease}
+.sim-bt{display:block;margin:10px -13px -10px;padding:9px;border-top:1px solid #3a3a3a;text-align:center;color:#6fb6ff;font-weight:600}
+@keyframes entra{from{opacity:0;transform:translateY(8px)}}
+/* Prova social */
+.prova{background:var(--p);padding:72px 0}
+.numeros-reais{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:0 auto 26px;max-width:900px}
+.numeros-reais div{background:#fff;border-radius:20px;padding:18px;text-align:center;box-shadow:0 1px 2px rgba(14,16,13,.06)}
+.numeros-reais b{display:block;font:800 34px var(--t);letter-spacing:-.03em}
+.numeros-reais small{color:var(--suave);font-size:14px}
+.usos{display:grid;gap:14px}
+.uso{position:relative;background:#fff;border-radius:22px;padding:22px;box-shadow:0 1px 2px rgba(14,16,13,.06),0 16px 40px -24px rgba(14,16,13,.3)}
+.uso b{display:block;font:800 21px var(--t);letter-spacing:-.02em;margin:8px 0 4px}
+.uso p{color:var(--suave);font-size:15px}
+.uso em{font-style:normal;color:var(--g);font-weight:600}
+.uso ol{margin:14px 0 0;padding-left:20px;display:grid;gap:6px;font-size:15px}
+.uso ol li::marker{font-weight:800;color:var(--ve)}
+.rot-ex{font:600 11px var(--c);text-transform:uppercase;letter-spacing:.12em;color:var(--suave);background:var(--p);border-radius:6px;padding:3px 8px}
+.depoimentos{display:grid;gap:14px;margin-top:22px}
+.dep{background:var(--g);color:var(--p);border-radius:22px;padding:22px}
+.dep p{font-size:16px;line-height:1.5}
+.dep .res{display:inline-block;margin-top:12px;font:800 14px var(--t);background:var(--v);color:var(--g);border-radius:8px;padding:4px 10px}
+.dep footer{margin-top:14px;color:var(--suave-e);font-size:14px}
+.dep footer b{color:var(--p)}
+.fundador{display:flex;gap:16px;align-items:center;margin:26px auto 0;max-width:760px;background:#fff;border-radius:22px;padding:18px 20px;box-shadow:0 1px 2px rgba(14,16,13,.06)}
+.fund-ic{flex:none;width:52px;height:52px;border-radius:14px;background:var(--g);color:var(--v);display:grid;place-items:center;font:800 14px var(--t);letter-spacing:.06em}
+.fundador p{font-size:15px;color:var(--suave)} .fundador b{color:var(--g)} .fundador a{color:var(--ve);font-weight:600}
+.selos-valor{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 16px;margin:-8px 0 6px;font:600 14px var(--c);color:var(--ve)}
+
 /* 2. Bloco do celular */
 .verde{background:var(--v);color:var(--g)}
 .palco-fixo{padding-top:56px;padding-bottom:56px}
@@ -263,6 +313,11 @@ p{margin:0}
   .passos{grid-template-columns:repeat(3,1fr)}
   .caixa{padding:52px 44px}
   .planos{grid-template-columns:repeat(3,1fr);align-items:stretch}
+  .sim-grade{grid-template-columns:1.1fr .9fr}
+  .usos{grid-template-columns:repeat(4,1fr)}
+  .numeros-reais{grid-template-columns:repeat(4,1fr)}
+  .depoimentos{grid-template-columns:repeat(3,1fr)}
+  .simula,.prova{padding:100px 0}
   .caixa h2{font-size:48px}
   .preco{font-size:56px}
   .rodape .wrap{grid-template-columns:auto 1fr auto;align-items:center;gap:28px}
@@ -291,6 +346,8 @@ p{margin:0}
   .etapas{display:block}.etapa{opacity:1;visibility:visible;padding:40px 0!important}.etapa+.etapa{border-top:1.5px solid rgba(14,16,13,.18)!important}
 }
 @media (prefers-reduced-motion:reduce){
+  .corre{animation:none;flex-wrap:wrap;width:auto;justify-content:center}
+  .corre span[aria-hidden]{display:none}
   .topo::before,.topo .cel{animation:none}
   .js .plano,.abas-planos .indicador,.tilt{transition:none}
   html{scroll-behavior:auto}
@@ -305,7 +362,7 @@ p{margin:0}
 <header class="menu">
   <div class="wrap">
     <a class="marca" href="#" aria-label="Direct Lucrativo, um produto NDL"><img src="/marca/logo-linha-claro.svg" alt="Direct Lucrativo" width="152" height="28"><span class="selo">NDL</span></a>
-    <nav aria-label="Seções"><a href="#como-funciona">Como funciona</a><a href="#o-que-faz">O que faz</a><a href="#antes-e-depois">Antes e depois</a><a href="#planos">Planos</a><a href="#perguntas">Perguntas</a></nav>
+    <nav aria-label="Seções"><a href="#como-funciona">Como funciona</a><a href="#o-que-faz">O que faz</a><a href="#teste-agora">Teste agora</a><a href="#planos">Planos</a><a href="#perguntas">Perguntas</a></nav>
     <a class="bt bt-g" href="/entrar" target="_blank" rel="noopener">Entrar</a>
   </div>
 </header>
@@ -335,7 +392,43 @@ p{margin:0}
       </div>
     </div>
   </div>
-  <div class="faixa"><div class="wrap"><span>Conexão oficial da Meta</span><span>Em português</span><span>Feito para quem está começando</span></div></div>
+  <div class="faixa"><div class="wrap"><span>Conexão oficial da Meta</span><span>Contatos ilimitados</span><span>Preço em real, sem dólar</span><span>Em português</span></div></div>
+</section>
+
+<!-- PARA QUEM É -->
+<section class="publico" aria-label="Para quem é">
+  <p class="etq centro">Feito para quem vive das redes</p>
+  <div class="trilho"><div class="corre">
+    <span>Criadores de conteúdo</span><span>Infoprodutores</span><span>Experts e mentores</span><span>Lojas no Instagram</span><span>Afiliados</span><span>Social medias e agências</span><span>Prestadores de serviço</span>
+    <span aria-hidden="true">Criadores de conteúdo</span><span aria-hidden="true">Infoprodutores</span><span aria-hidden="true">Experts e mentores</span><span aria-hidden="true">Lojas no Instagram</span><span aria-hidden="true">Afiliados</span><span aria-hidden="true">Social medias e agências</span><span aria-hidden="true">Prestadores de serviço</span>
+  </div></div>
+</section>
+
+<!-- SIMULADOR -->
+<section class="simula" id="teste-agora">
+  <div class="wrap sim-grade">
+    <div>
+      <p class="etq">Teste agora, sem cadastro</p>
+      <h2 class="titulo-sec">Veja o seu direct funcionando em 10 segundos</h2>
+      <p class="sub-sec" style="margin:0 0 22px">Escreva a palavra que o seu seguidor vai comentar e o que você quer entregar.</p>
+      <label class="sim-rot" for="simPalavra">Palavra-chave</label>
+      <input id="simPalavra" class="sim-in" maxlength="20" value="QUERO" autocomplete="off">
+      <label class="sim-rot" for="simEntrega">O que você entrega</label>
+      <input id="simEntrega" class="sim-in" maxlength="40" value="a aula gratuita" autocomplete="off">
+      <div class="acoes" style="margin-top:22px"><a class="bt bt-v" href="/criar-conta">Criar minha automação</a></div>
+    </div>
+    <div class="cel sim-cel" aria-live="polite">
+      <div class="tela">
+        <div class="barra"><span class="av"></span>seuperfil</div>
+        <div class="sim-conv">
+          <div class="sim-com"><span class="av p1"></span><p><b>mari.digital</b><span id="simCom">QUERO</span></p></div>
+          <div class="sim-com r"><span class="av"></span><p><b>seuperfil</b>Te mandei no direct! 📩</p></div>
+          <div class="sim-sep">no direct, na hora</div>
+          <div class="sim-dm">Oi, Mari! Aqui está <span id="simDm">a aula gratuita</span> que você pediu 👇<span class="sim-bt">Acessar agora</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
 </section>
 
 <!-- 2. BLOCO DO CELULAR -->
@@ -478,10 +571,32 @@ p{margin:0}
 </section>
 
 <!-- 7. OFERTA -->
+<!-- PROVA SOCIAL (só dados reais) -->
+<section class="prova" id="quem-usa">
+  <div class="wrap">
+    <p class="etq centro">Na prática</p>
+    <h2 class="titulo-sec centro">Um comentário. Uma conversa. Uma venda.</h2>
+    <p class="sub-sec centro">Veja como cada tipo de negócio usa o Direct Lucrativo.</p>
+    <div class="numeros-reais" id="numerosReais" hidden></div>
+    <div class="usos">
+      <article class="uso"><span class="rot-ex">Exemplo de uso</span><b>Infoprodutor</b><p>Post: <em>“Comenta AULA que eu te mando”</em></p><ol><li>Recebe o link da aula gratuita</li><li>Deixa o e-mail antes de assistir</li><li>Entra no grupo do lançamento</li></ol></article>
+      <article class="uso"><span class="rot-ex">Exemplo de uso</span><b>Loja no Instagram</b><p>Post: <em>“Comenta EU QUERO e ganha o cupom”</em></p><ol><li>Recebe o link do produto e o cupom</li><li>Se não comprar em 2 h, ganha um lembrete</li><li>Quem compra vira cliente sozinho</li></ol></article>
+      <article class="uso"><span class="rot-ex">Exemplo de uso</span><b>Expert ou mentor</b><p>Post: <em>“Comenta MENTORIA”</em></p><ol><li>Responde se já vende no digital</li><li>Cada resposta recebe um caminho</li><li>Quem quer falar com você cai na sua caixa</li></ol></article>
+      <article class="uso"><span class="rot-ex">Exemplo de uso</span><b>Afiliado</b><p>Post: <em>“Comenta LINK”</em></p><ol><li>Recebe o link de afiliado na hora</li><li>Deixa o WhatsApp para ofertas</li><li>Você vê qual post mais vendeu</li></ol></article>
+    </div>
+    <div class="depoimentos" id="depoimentos" hidden></div>
+    <div class="fundador">
+      <span class="fund-ic" aria-hidden="true">NDL</span>
+      <p><b>Feito por quem vive do digital.</b> O Direct Lucrativo é um produto da NDL e é usado no perfil <a href="https://www.instagram.com/head_rodri/" target="_blank" rel="noopener">@head_rodri</a>. Cada função nasceu de uma necessidade real de quem vende pelo direct.</p>
+    </div>
+  </div>
+</section>
+
 <section class="oferta planos-sec" id="planos"><span id="oferta"></span>
   <div class="wrap">
     <h2 class="titulo-sec centro">Comece a responder todo mundo hoje</h2>
     <p class="sub-sec centro">Escolha o plano do tamanho do seu direct. Mude quando quiser.</p>
+    <div class="selos-valor"><span>✓ Contatos ilimitados em todos os planos</span><span>✓ Preço em real, sem dólar e sem IOF</span><span>✓ Cancele quando quiser</span></div>
     <div class="periodo" role="group" aria-label="Forma de pagamento">
       <button type="button" data-periodo="mensal" class="ativo" aria-pressed="true">Mensal</button>
       <button type="button" data-periodo="anual" aria-pressed="false">Anual <span class="eco">20% off</span></button>
@@ -500,7 +615,7 @@ p{margin:0}
         <p class="preco">R$ 37,00<small>/mês</small></p>
         <p class="cond" data-mensal="cobrado todo mês" data-anual="disponível só no plano mensal">cobrado todo mês</p>
         <a class="bt bt-cg" href="/criar-conta">Começar agora</a>
-        <ul><li>Até 250 contatos ativos por mês</li><li>Comentário vira direct com link</li><li>Conversas em etapas com botões</li><li>Palavra-chave no direct</li><li>Resposta pública no comentário</li></ul>
+        <ul><li>Contatos ilimitados</li><li>3 automações ligadas</li><li>Comentário vira direct com link</li><li>Conversas em etapas com botões</li><li>Palavra-chave no direct</li><li>Resposta pública no comentário</li></ul>
       </div>
       <div class="plano destaque ativo" data-plano="pro" role="tabpanel">
         <span class="selo-plano">Recomendado</span>
@@ -509,7 +624,7 @@ p{margin:0}
         <p class="preco" data-mensal="R$ 67,00&lt;small&gt;/mês&lt;/small&gt;" data-anual="R$ 53,60&lt;small&gt;/mês&lt;/small&gt;">R$ 67,00<small>/mês</small></p>
         <p class="cond" data-mensal="cobrado todo mês" data-anual="no plano anual · 20% off">cobrado todo mês</p>
         <a class="bt bt-v" href="https://pay.cakto.com.br/32bbefx" data-mensal="https://pay.cakto.com.br/32bbefx" data-anual="https://pay.cakto.com.br/ycbifhe">Assinar Pro</a>
-        <ul><li>Até 2.500 contatos ativos por mês</li><li>Tudo do Essencial, mais:</li><li>Coleta de e-mail ou WhatsApp</li><li>Story, menções e Lives</li><li>Etiquetas e planilha</li><li>Métricas de clique</li></ul>
+        <ul><li>Contatos ilimitados</li><li>15 automações ligadas</li><li>Tudo do Essencial, mais:</li><li>Coleta de e-mail ou WhatsApp</li><li>Story, menções e Lives</li><li>Etiquetas e planilha</li><li>Métricas de clique</li></ul>
       </div>
       <div class="plano" data-plano="business" role="tabpanel">
         <span class="selo-plano">Completo</span>
@@ -518,10 +633,10 @@ p{margin:0}
         <p class="preco" data-mensal="R$ 97,00&lt;small&gt;/mês&lt;/small&gt;" data-anual="R$ 77,60&lt;small&gt;/mês&lt;/small&gt;">R$ 97,00<small>/mês</small></p>
         <p class="cond" data-mensal="cobrado todo mês" data-anual="no plano anual · 20% off">cobrado todo mês</p>
         <a class="bt bt-g" href="https://pay.cakto.com.br/3f64t2v_1416570" data-mensal="https://pay.cakto.com.br/3f64t2v_1416570" data-anual="https://pay.cakto.com.br/veoj6m2">Assinar Business</a>
-        <ul><li>Até 7.500 contatos ativos por mês</li><li>Tudo do Pro, mais:</li><li>WhatsApp</li><li>Mensagem em massa</li><li>Integrações (Make, Zapier, n8n)</li></ul>
+        <ul><li>Contatos e automações ilimitados</li><li>Tudo do Pro, mais:</li><li>WhatsApp</li><li>Mensagem em massa</li><li>Integrações (Make, Zapier, n8n)</li></ul>
       </div>
     </div>
-    <p class="obs-planos centro">Cancele quando quiser. Contato ativo é quem trocou mensagem com você no mês.</p>
+    <p class="obs-planos centro">Automação ligada é a que está respondendo agora. Você pode criar outras e deixar desligadas.</p>
   </div>
 </section>
 
@@ -532,6 +647,9 @@ p{margin:0}
     <div class="faq">
       <details><summary>Funciona em qualquer conta do Instagram?</summary><p>Não. A conta precisa ser profissional (Criador ou Empresa) e pública. É uma regra do Instagram.</p></details>
       <details><summary>Posso mandar direct para quem nunca falou comigo?</summary><p>Não. O Instagram só permite mensagem para quem comentou no seu post ou mandou mensagem para você. Isso também protege a sua conta.</p></details>
+      <details><summary>Tem limite de contatos?</summary><p>Não. Todos os planos têm contatos ilimitados. O que muda entre os planos é quantas automações ficam ligadas ao mesmo tempo e as funções disponíveis.</p></details>
+      <details><summary>Preciso de cartão para começar?</summary><p>Não. Você cria a sua conta, conecta o Instagram e começa a usar. O pagamento é feito pela Cakto quando você assina um plano.</p></details>
+      <details><summary>Posso cancelar quando quiser?</summary><p>Sim. A assinatura é mensal ou anual, sem fidelidade, e você cancela quando quiser.</p></details>
       <details><summary>Preciso saber programar?</summary><p>Não. Você escolhe a palavra, escreve a mensagem e coloca o link no painel.</p></details>
       <details><summary>Usa uma conexão oficial?</summary><p>Sim. O Direct Lucrativo se conecta pela API oficial da Meta.</p></details>
       <details><summary>Consigo pegar o e-mail ou o WhatsApp de quem pediu?</summary><p>Sim. Você pode pedir o dado antes de entregar o link, e ele fica salvo na sua lista de contatos.</p></details>

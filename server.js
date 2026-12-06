@@ -259,8 +259,9 @@ function emitirEvento(evento, contato, extras = {}) {
 const ORDEM_PLANOS = { gratis: 0, essencial: 0, pro: 1, business: 2 };
 const NOME_PLANO = { gratis: 'Essencial', essencial: 'Essencial', pro: 'Pro', business: 'Business' };
 const DIAS_DE_USO = 45; // conta nova usa sem pagar por 45 dias (não é anunciado)
-// Limites de contatos ativos por mês (base: ManyChat Essential 250, Pro 2.500, Business 7.500)
-const LIMITE_CONTATOS = { gratis: 250, essencial: 250, pro: 2500, business: 7500 };
+// Contatos ilimitados em todos os planos; o limite é de automações ligadas ao mesmo tempo
+const LIMITE_AUTOMACOES = { gratis: 3, essencial: 3, pro: 15, business: Infinity };
+const limiteAutomacoes = () => (usuarios.usuarios[donoDoEspaco(uidAtual())]?.admin ? Infinity : LIMITE_AUTOMACOES[planoAtual()] ?? 3);
 // Links da Cakto de cada plano do Direct Lucrativo (código do checkout -> plano)
 const PLANOS_CAKTO = { '53gmfp7': 'essencial', '32bbefx': 'pro', ycbifhe: 'pro', '3f64t2v': 'business', veoj6m2: 'business' };
 // O acesso da conta (ou da conta extra, pelo dono) está liberado?
@@ -269,22 +270,6 @@ function acessoDa(uid) {
   if (!u || u.admin || u.plano !== 'gratis' && ORDEM_PLANOS[u.plano] !== undefined) return { liberado: true };
   const ate = u.testeAte || (u.criadoEm || Date.now()) + DIAS_DE_USO * 864e5;
   return { liberado: Date.now() < ate, ate };
-}
-const mesAtual = () => new Date().toISOString().slice(0, 7);
-// Conta o contato no mês; se o plano já chegou no limite, quem é novo no mês não recebe automação
-function cabeNoLimite(contato) {
-  const mes = mesAtual();
-  if (contato.mesAtivo === mes) return true;
-  const u = usuarios.usuarios[donoDoEspaco(uidAtual())];
-  const limite = u?.admin ? Infinity : LIMITE_CONTATOS[planoAtual()] || 250;
-  if (db.ativosMes?.mes !== mes) db.ativosMes = { mes, n: 0, avisado: false };
-  if (db.ativosMes.n >= limite) {
-    if (!db.ativosMes.avisado) { db.ativosMes.avisado = true; registrar('limite', '', `Chegou no limite de ${limite} contatos ativos do mês no plano ${NOME_PLANO[planoAtual()]}. Contatos novos só recebem resposta no próximo mês ou mudando de plano.`); }
-    salvar();
-    return false;
-  }
-  db.ativosMes.n++; contato.mesAtivo = mes; salvar();
-  return true;
 }
 // Venda de um plano do Direct Lucrativo (aviso da Cakto na conta do administrador)
 function planoDaVenda(v) {
@@ -527,7 +512,6 @@ async function pedirParaSeguir(auto, contato, destino, primeiraVez) {
 async function iniciarAutomacao(auto, contato, destino) {
   destino.fluxo = destino.fluxo || auto.nome;
   if (contato.roboPausado && !destino.manual) return; // você está atendendo essa pessoa
-  if (!destino.manual && !cabeNoLimite(contato)) return;
   if (auto.pularClientes && contato.cliente && !destino.manual) { registrar('pulado', contato.username, 'Já é cliente: a automação não manda para quem já comprou', auto.nome); return; }
   if (!auto.soSeguidores || !pode('seguidores')) return dispararAutomacao(auto, contato, destino);
   if (destino.commentId) return pedirParaSeguir(auto, contato, destino, true); // no comentário ainda não dá para conferir
@@ -1161,6 +1145,7 @@ async function conectarConta() {
 }
 
 // ---------- Botão "Conectar com Facebook / Instagram" (login unificado) ----------
+let provaCache = null;
 const estadosLogin = new Map(); // estado -> validade (protege o retorno do login)
 function urlRetorno(req) {
   const base = CFG.urlPublica || `${req.headers['x-forwarded-proto'] || 'http'}://${req.headers.host}`;
@@ -1431,6 +1416,24 @@ async function rotas(req, res) {
 
   if (p === '/saude') return json(res, 200, { ok: true });
 
+  // --- Prova social (pública): só números reais e depoimentos aprovados pelo administrador ---
+  if (p === '/api/publico/prova') {
+    const agora = Date.now();
+    if (!provaCache || agora - provaCache.em > 10 * 60e3) {
+      let mensagens = 0, contatos = 0, dados = 0;
+      for (const uid of todosEspacos()) {
+        const e = espaco(uid);
+        mensagens += e.automacoes.reduce((t, a) => t + (a.disparos || 0), 0);
+        const cs = Object.values(e.contatos);
+        contatos += cs.length; dados += cs.filter((c) => c.email || c.whatsapp).length;
+      }
+      const contas = Object.values(usuarios.usuarios).filter((u) => !u.admin).length;
+      provaCache = { em: agora, dados: { contas, mensagens, contatos, dados } };
+    }
+    const dep = (usuarios.depoimentos || []).filter((d) => d.aprovado).slice(0, 12).map(({ nome, perfil, tipo, texto, resultado }) => ({ nome, perfil, tipo, texto, resultado }));
+    return json(res, 200, { numeros: provaCache.dados, depoimentos: dep }, { 'Cache-Control': 'public, max-age=300' });
+  }
+
   // --- Aviso de venda da Cakto: /cakto/<conta> ---
   const avisoCakto = p.match(/^\/cakto\/([uc]_[a-z0-9]+)$/);
   if (avisoCakto && req.method === 'POST') {
@@ -1577,6 +1580,30 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
   const corpo = ['POST', 'PUT'].includes(req.method) ? JSON.parse((await lerCorpo(req)).toString() || '{}') : {};
 
   if (p === '/api/logout') { fecharSessao(req); return json(res, 200, { ok: true }, { 'Set-Cookie': 'sessao=; Path=/; Max-Age=0' }); }
+
+  // --- Depoimentos: o cliente conta a experiência; só aparece no site depois que o administrador aprova ---
+  if (p === '/api/depoimento' && req.method === 'POST') {
+    const u = usuarios.usuarios[uidLogado];
+    const texto = String(corpo.texto || '').trim().slice(0, 500);
+    if (texto.length < 20) return json(res, 400, { erro: 'Conte um pouco mais (pelo menos uma frase)' });
+    if (!corpo.autoriza) return json(res, 400, { erro: 'Marque a autorização para podermos mostrar no site' });
+    usuarios.depoimentos ||= [];
+    usuarios.depoimentos = usuarios.depoimentos.filter((d) => d.uid !== u.id);
+    usuarios.depoimentos.unshift({ id: novoId(), uid: u.id, nome: String(corpo.nome || u.nome || '').trim().slice(0, 60), perfil: String(corpo.perfil || '').trim().replace(/^@?/, '@').slice(0, 40), tipo: String(corpo.tipo || '').trim().slice(0, 40), texto, resultado: String(corpo.resultado || '').trim().slice(0, 80), autoriza: !!corpo.autoriza, aprovado: false, em: Date.now() });
+    salvarUsuarios();
+    return json(res, 200, { ok: true });
+  }
+  if (p === '/api/admin/depoimentos' && usuarios.usuarios[uidLogado]?.admin) {
+    usuarios.depoimentos ||= [];
+    if (req.method === 'POST') {
+      const d = usuarios.depoimentos.find((x) => x.id === corpo.id);
+      if (!d) return json(res, 404, { erro: 'Depoimento não encontrado' });
+      if (corpo.apagar) usuarios.depoimentos = usuarios.depoimentos.filter((x) => x !== d);
+      else d.aprovado = !!corpo.aprovado;
+      salvarUsuarios();
+    }
+    return json(res, 200, usuarios.depoimentos);
+  }
 
   // --- Minhas contas ---
   if (p === '/api/contas' || p.startsWith('/api/contas/')) {
@@ -1765,7 +1792,7 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
       totalContas: contasDoUsuario(usuarios.usuarios[uidLogado]).length,
       plano: planoAtual(),
       acesso: acessoDa(uidAtual()),
-      limite: { contatos: usuarios.usuarios[donoDoEspaco(uidAtual())]?.admin ? 0 : LIMITE_CONTATOS[planoAtual()] || 250, usados: db.ativosMes?.mes === mesAtual() ? db.ativosMes.n : 0 },
+      limite: { automacoes: Number.isFinite(limiteAutomacoes()) ? limiteAutomacoes() : 0, ligadas: db.automacoes.filter((a) => a.ativa).length },
       recursos: recursosLiberados(),
       perfilDirect: db.perfilDirect,
       whatsapp: { conectado: !!wa().phoneNumberId, numero: wa().numero, nome: wa().nomeVerificado, phoneNumberId: wa().phoneNumberId, wabaId: wa().wabaId, temTokenProprio: !!wa().token },
@@ -1800,6 +1827,8 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
     if (a.blocos.length) { a.mensagem = a.blocos[0].texto; a.coletar = ''; a.botaoLink = ''; a.botaoTexto = ''; }
     const bloqueio = bloqueioDaAutomacao(a);
     if (bloqueio) return json(res, 403, { erro: bloqueio, plano: true });
+    const lim = limiteAutomacoes();
+    if (a.ativa && db.automacoes.filter((x) => x.ativa && x.id !== a.id).length >= lim) return json(res, 403, { erro: `Seu plano permite ${lim} automações ligadas ao mesmo tempo. Desligue uma ou mude de plano em /vendas#planos.`, plano: true });
     const i = db.automacoes.findIndex((x) => x.id === a.id);
     const antiga = i >= 0 ? db.automacoes[i] : null;
     if (a.postId === POST_PROXIMO) a.proximoDesde = antiga?.postId === POST_PROXIMO && antiga.proximoDesde ? antiga.proximoDesde : Date.now();
@@ -2026,4 +2055,4 @@ if (require.main === module) {
   setInterval(() => cuidarDosLembretes().catch((e) => console.error('Lembretes:', e)), 60 * 1000);
 }
 
-module.exports = { servidor, _interno: { acessoDa, cabeNoLimite, cuidarDosLembretes, aoComentar, aoReceberMensagem, aoMencionar, bateGatilho, limparAutomacao, fazerBackup, comConta, get db() { return db; }, get usuarios() { return usuarios; } } };
+module.exports = { servidor, _interno: { acessoDa, cuidarDosLembretes, aoComentar, aoReceberMensagem, aoMencionar, bateGatilho, limparAutomacao, fazerBackup, comConta, get db() { return db; }, get usuarios() { return usuarios; } } };

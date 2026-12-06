@@ -634,11 +634,26 @@
         <label>Nova senha (mínimo 8 caracteres)</label><input id="mcNovaSenha" type="password" autocomplete="new-password" placeholder="Deixe em branco para não trocar">
         <div style="margin-top:12px"><button class="btn" onclick="salvarMinhaConta()">Salvar</button></div>
       </div>
+      <div data-aj="depoimento" class="card">
+        <h2>Conte sua experiência</h2>
+        <div class="dica" style="margin-top:0">Seu relato ajuda outras pessoas a decidir. Ele só aparece no site do Direct Lucrativo depois de revisado, e você pode pedir para tirar quando quiser.</div>
+        <label>Como você quer aparecer</label><input id="dpNome" maxlength="60" placeholder="Seu nome">
+        <div class="linha" style="gap:10px;flex-wrap:nowrap"><div style="flex:1"><label>Seu @ do Instagram</label><input id="dpPerfil" maxlength="40" placeholder="@seuperfil"></div><div style="flex:1"><label>Você é</label><select id="dpTipo"><option>Criador de conteúdo</option><option>Infoprodutor</option><option>Expert ou mentor</option><option>Loja no Instagram</option><option>Afiliado</option><option>Social media ou agência</option></select></div></div>
+        <label>O que mudou no seu direct?</label><textarea id="dpTexto" maxlength="500" placeholder="Ex.: Agora todo mundo que comenta recebe o link na hora, e eu parei de responder um por um."></textarea>
+        <label>Um resultado, se tiver (opcional)</label><input id="dpResultado" maxlength="80" placeholder="Ex.: 320 e-mails captados em um Reels">
+        <label class="check"><input type="checkbox" id="dpAutoriza"> Autorizo mostrar este relato, meu nome e meu @ no site</label>
+        <div style="margin-top:12px"><button class="btn" onclick="enviarDepoimento()">Enviar</button></div>
+      </div>
       <div data-aj="perfil" class="card">
         <h2>Aparência</h2>
         <div class="seg" id="segTema" style="grid-template-columns:1fr 1fr"><button type="button" data-t="claro" onclick="definirTema('claro')">☀️ Claro</button><button type="button" data-t="escuro" onclick="definirTema('escuro')">🌙 Escuro</button></div>
         <button class="btn sec" style="margin-top:14px;width:100%" onclick="abrirContas()">Minhas contas</button>
         <a class="btn sec" style="margin-top:10px;width:100%" href="/vendas#planos" target="_blank" rel="noopener" id="perfilPlano">Ver planos</a>
+      </div>
+      <div data-aj="clientes" class="card" id="cardDepoimentos">
+        <div class="entre"><h2 style="margin:0">Depoimentos</h2><button class="btn sec mini" onclick="carregarDepoimentos()">Atualizar</button></div>
+        <div class="dica">Relatos enviados pelos clientes. Só os aprovados aparecem no site.</div>
+        <div id="listaDepoimentos"></div>
       </div>
       <div data-aj="clientes" class="card oculto" id="cardClientes">
         <div class="entre"><h2 style="margin:0">Clientes</h2><button class="btn sec" onclick="carregarClientes()">Atualizar</button></div>
@@ -871,9 +886,9 @@
     <p class="dica" style="font-size:16px;margin:0 0 6px">Seu acesso ao Direct Lucrativo terminou. Escolha um plano para as suas automações voltarem a responder.</p>
     <p class="dica" style="font-size:14px;margin:0 0 20px">Use no pagamento o mesmo e-mail da sua conta: <b id="tpEmail"></b>. O plano libera sozinho em alguns minutos.</p>
     <div class="tp-planos">
-      <a class="tp-plano" href="https://pay.cakto.com.br/53gmfp7" target="_blank" rel="noopener"><b>Essencial</b><span class="tp-preco">R$ 37,00<small>/mês</small></span><small>Até 250 contatos ativos por mês</small><span class="btn sec">Assinar Essencial</span></a>
-      <a class="tp-plano dest" href="https://pay.cakto.com.br/32bbefx" target="_blank" rel="noopener"><span class="tg">Recomendado</span><b>Pro</b><span class="tp-preco">R$ 67,00<small>/mês</small></span><small>Até 2.500 contatos · coleta, Story, etiquetas</small><span class="btn">Assinar Pro</span></a>
-      <a class="tp-plano" href="https://pay.cakto.com.br/3f64t2v_1416570" target="_blank" rel="noopener"><b>Business</b><span class="tp-preco">R$ 97,00<small>/mês</small></span><small>Até 7.500 contatos · WhatsApp, disparo</small><span class="btn sec">Assinar Business</span></a>
+      <a class="tp-plano" href="https://pay.cakto.com.br/53gmfp7" target="_blank" rel="noopener"><b>Essencial</b><span class="tp-preco">R$ 37,00<small>/mês</small></span><small>Contatos ilimitados · 3 automações ligadas</small><span class="btn sec">Assinar Essencial</span></a>
+      <a class="tp-plano dest" href="https://pay.cakto.com.br/32bbefx" target="_blank" rel="noopener"><span class="tg">Recomendado</span><b>Pro</b><span class="tp-preco">R$ 67,00<small>/mês</small></span><small>Contatos ilimitados · 15 automações · coleta, Story, etiquetas</small><span class="btn">Assinar Pro</span></a>
+      <a class="tp-plano" href="https://pay.cakto.com.br/3f64t2v_1416570" target="_blank" rel="noopener"><b>Business</b><span class="tp-preco">R$ 97,00<small>/mês</small></span><small>Contatos e automações ilimitados · WhatsApp, disparo</small><span class="btn sec">Assinar Business</span></a>
     </div>
     <p class="dica" style="margin-top:14px">Prefere pagar por ano com 20% off? <a href="/vendas#planos" target="_blank" rel="noopener">Ver planos anuais</a></p>
     <div class="linha" style="margin-top:22px;gap:10px"><button class="btn" onclick="location.reload()">Já paguei, atualizar</button><button class="btn sec" onclick="sair()">Sair</button></div>
@@ -965,8 +980,8 @@ function desenharInicio() {
   $('blocoDia').classList.toggle('oculto', !E.automacoes.length);
   const n = E.numeros, esp = E.precisaDeVoce || 0;
   const lim = E.limite || {};
-  const pct = lim.contatos ? lim.usados / lim.contatos : 0;
-  const avisoLimite = lim.contatos && pct >= 0.7 ? `<div class="card" style="margin-top:12px"><b>${lim.usados} de ${lim.contatos} contatos ativos este mês</b><div class="limite-barra ${pct >= 1 ? 'cheio' : ''}"><i style="width:${Math.min(100, Math.round(pct * 100))}%"></i></div><div class="dica">${pct >= 1 ? 'Limite do plano atingido: contatos novos só recebem resposta no próximo mês.' : 'Perto do limite do seu plano.'} <a href="/vendas#planos" target="_blank" rel="noopener">Ver planos</a></div></div>` : '';
+  const pct = lim.automacoes ? lim.ligadas / lim.automacoes : 0;
+  const avisoLimite = lim.automacoes && pct >= 0.66 ? `<div class="card" style="margin-top:12px"><b>${lim.ligadas} de ${lim.automacoes} automações ligadas</b><div class="limite-barra ${pct >= 1 ? 'cheio' : ''}"><i style="width:${Math.min(100, Math.round(pct * 100))}%"></i></div><div class="dica">${pct >= 1 ? 'Você usou todas as automações do seu plano. Contatos continuam ilimitados.' : 'Perto do limite de automações do seu plano.'} <a href="/vendas#planos" target="_blank" rel="noopener">Ver planos</a></div></div>` : '';
   $('tiles').innerHTML = `<div class="tile"><b>${n.contatos7 || 0}</b><small>contatos novos</small></div><div class="tile ${esp ? 'alerta' : ''}"><b>${esp}</b><small>esperando você</small></div><div class="tile"><b>${reaisCurto(n.vendasValor7)}</b><small>em vendas${n.vendas7 ? ' (' + n.vendas7 + ')' : ''}</small></div>`;
   document.getElementById('avisoLimite')?.remove();
   if (avisoLimite) $('tiles').insertAdjacentHTML('afterend', `<div id="avisoLimite">${avisoLimite}</div>`);
@@ -1016,7 +1031,8 @@ function desenharAjMenu() {
     ]],
     ['Você', [
       itemAj('perfil', 'Meu perfil e aparência', 'Nome, e-mail, senha, claro ou escuro', ICONES.perfil, cinza, txt, ''),
-      ...(E.usuario?.admin ? [itemAj('clientes', 'Clientes', 'Só você vê', ICONES.clientes, cinza, txt, '')] : []),
+      itemAj('depoimento', 'Conte sua experiência', 'Seu relato pode aparecer no site', '<svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.6 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg>', '#FFF8E1', '#B26A00', ''),
+      ...(E.usuario?.admin ? [itemAj('clientes', 'Clientes e depoimentos', 'Só você vê', ICONES.clientes, cinza, txt, '')] : []),
       itemAj('zerar', 'Zerar e recomeçar', '', ICONES.zerar, 'rgba(229,72,77,.1)', '#D13438', ''),
     ]],
   ];
@@ -1029,9 +1045,11 @@ function abrirAjuste(k) {
   $('ajTopo').classList.toggle('oculto', !k);
   document.querySelectorAll('[data-aj]').forEach((el) => el.classList.toggle('aj-fora', el.dataset.aj !== k));
   if (!k) desenharAjMenu();
-  if (k === 'clientes') carregarClientes();
+  if (k === 'clientes') { carregarClientes(); carregarDepoimentos(); }
   if (k === 'perfil') { marcarTema(); desenharFotoPerfil(); }
-  const nomes = { perfil: 'Meu perfil e aparência', clientes: 'Clientes', instagram: 'Instagram', whatsapp: 'WhatsApp', cakto: 'Vendas (Cakto)', boasvindas: 'Boas-vindas e menu', humano: 'Falar com uma pessoa', respostas: 'Respostas prontas', links: 'Links', integracoes: 'Integrações', zerar: 'Zerar e recomeçar' };
+  if (k === 'depoimento' && !$('dpNome').value) $('dpNome').value = E.usuario?.nome || '';
+  if (k === 'depoimento' && !$('dpPerfil').value && E.conta.username) $('dpPerfil').value = '@' + E.conta.username;
+  const nomes = { depoimento: 'Conte sua experiência', perfil: 'Meu perfil e aparência', clientes: 'Clientes', instagram: 'Instagram', whatsapp: 'WhatsApp', cakto: 'Vendas (Cakto)', boasvindas: 'Boas-vindas e menu', humano: 'Falar com uma pessoa', respostas: 'Respostas prontas', links: 'Links', integracoes: 'Integrações', zerar: 'Zerar e recomeçar' };
   $('tituloAba').textContent = 'Ajustes';
   $('tituloAba').classList.toggle('oculto', !!k);
   window.scrollTo(0, 0);
@@ -1095,6 +1113,21 @@ async function salvarCakto() {
   } catch (e) { toast(e.message); }
 }
 async function copiarCampo(id) { try { await navigator.clipboard.writeText($(id).value); toast('Copiado'); } catch { $(id).select(); toast('Selecionado: é só copiar'); } }
+
+// ---- Depoimentos ----
+async function enviarDepoimento() {
+  try {
+    await api('/api/depoimento', { method: 'POST', body: { nome: $('dpNome').value, perfil: $('dpPerfil').value, tipo: $('dpTipo').value, texto: $('dpTexto').value, resultado: $('dpResultado').value, autoriza: $('dpAutoriza').checked } });
+    toast('Obrigado! Seu relato foi enviado para revisão 💚'); abrirAjuste('');
+  } catch (e) { toast(e.message); }
+}
+async function carregarDepoimentos() {
+  try {
+    const ds = await api('/api/admin/depoimentos');
+    $('listaDepoimentos').innerHTML = ds.length ? ds.map((d) => `<div class="venda"><div><b>${esc(d.nome)} ${esc(d.perfil)}</b><small>${esc(d.tipo)}${d.resultado ? ' · ' + esc(d.resultado) : ''}</small><div style="margin-top:4px">“${esc(d.texto)}”</div></div><div class="v" style="display:flex;flex-direction:column;gap:6px"><button class="btn ${d.aprovado ? 'sec' : ''} mini" onclick="moderar('${d.id}', { aprovado: ${!d.aprovado} })">${d.aprovado ? 'Tirar do site' : 'Aprovar'}</button><button class="btn perigo mini" onclick="if(confirm('Apagar este depoimento?'))moderar('${d.id}', { apagar: true })">Apagar</button></div></div>`).join('') : '<div class="dica">Nenhum depoimento ainda. Os clientes enviam em Ajustes → Conte sua experiência.</div>';
+  } catch (e) { toast(e.message); }
+}
+async function moderar(id, campos) { try { await api('/api/admin/depoimentos', { method: 'POST', body: { id, ...campos } }); carregarDepoimentos(); } catch (e) { toast(e.message); } }
 
 // ---- Foto de perfil ----
 const urlFoto = () => (E?.usuario?.fotoEm ? '/api/perfil/foto?v=' + E.usuario.fotoEm : '');

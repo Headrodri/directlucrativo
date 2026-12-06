@@ -3,6 +3,33 @@
   'use strict';
   var parado = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  // Simulador: o que o seguidor comenta e o que recebe no direct
+  var simP = document.getElementById('simPalavra'), simE = document.getElementById('simEntrega');
+  function simular() {
+    document.getElementById('simCom').textContent = (simP.value || 'QUERO').trim();
+    var dm = document.querySelector('.sim-dm');
+    document.getElementById('simDm').textContent = (simE.value || 'o material').trim();
+    dm.style.animation = 'none'; void dm.offsetWidth; dm.style.animation = '';
+  }
+  if (simP && simE) { simP.addEventListener('input', simular); simE.addEventListener('input', simular); }
+
+  // Prova social: números reais do sistema (só aparecem quando forem relevantes) e depoimentos aprovados
+  var fmt = function (n) { return n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',').replace(',0', '') + ' mi' : n >= 1e3 ? Math.floor(n / 1e3) + ' mil' : String(n); };
+  var esc = function (t) { var d = document.createElement('div'); d.textContent = t || ''; return d.innerHTML; };
+  if (window.fetch) fetch('/api/publico/prova').then(function (r) { return r.json(); }).then(function (d) {
+    var n = d.numeros || {}, box = document.getElementById('numerosReais');
+    if (box && n.mensagens >= 1000) {
+      box.innerHTML = [[n.contas, 'contas criadas'], [n.mensagens, 'directs enviados'], [n.contatos, 'contatos captados'], [n.dados, 'e-mails e WhatsApps']]
+        .filter(function (x) { return x[0] > 0; }).map(function (x) { return '<div><b>' + fmt(x[0]) + '</b><small>' + x[1] + '</small></div>'; }).join('');
+      box.hidden = false;
+    }
+    var dep = document.getElementById('depoimentos');
+    if (dep && (d.depoimentos || []).length) {
+      dep.innerHTML = d.depoimentos.map(function (x) { return '<figure class="dep"><p>“' + esc(x.texto) + '”</p>' + (x.resultado ? '<span class="res">' + esc(x.resultado) + '</span>' : '') + '<footer><b>' + esc(x.nome) + '</b> ' + esc(x.perfil) + (x.tipo ? ' · ' + esc(x.tipo) : '') + '</footer></figure>'; }).join('');
+      dep.hidden = false;
+    }
+  }).catch(function () {});
+
   // Planos: abas (um plano por vez) e mensal/anual
   var abas = document.querySelectorAll('.abas-planos button'), planos = document.querySelectorAll('[data-planos] .plano');
   var indicador = document.querySelector('.abas-planos .indicador'), ordem = ['essencial', 'pro', 'business'], atualPlano = 'pro';

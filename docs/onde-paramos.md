@@ -10,7 +10,9 @@
   - veoj6m2 = Business anual
 - Conta nova: 45 dias de uso sem pagar (não anunciado). Depois, o painel mostra a tela de planos e o robô para até assinar.
   - Contas que já existiam ganharam 45 dias a partir de 06/12.
-- Limites (base ManyChat): 250 / 2.500 / 7.500 contatos ativos por mês. O administrador não tem limite.
+- Limites (modelo do concorrente Influencimax): contatos ILIMITADOS; automações ligadas: Essencial 3, Pro 15, Business ilimitado. Administrador sem limite.
+- Links da Cakto CONFERIDOS em 06/12 (abrindo cada checkout): todos certos. A Cakto cobra R$ 0,99 de taxa do comprador.
+- Prova social só com dados reais: números do sistema aparecem no site a partir de 1.000 directs; depoimentos vêm de Ajustes → Conte sua experiência e o administrador aprova em Ajustes → Clientes e depoimentos.
 - Plano libera sozinho quando a venda chega na Cakto da conta do ADMINISTRADOR:
   - Falta o Rodrigo criar na Cakto um webhook para /cakto/u_admin, com os 5 produtos.
   - E colar a chave em adm@ → Ajustes → Vendas (Cakto).
