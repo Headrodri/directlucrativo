@@ -264,7 +264,7 @@ function emitirEvento(evento, contato, extras = {}) {
 }
 
 // ---------- Planos: Grátis (Essencial) < Pro < Business. O administrador tem tudo. ----------
-// "gratis" = conta nova no período de uso; depois disso o Essencial (R$ 37) é pago. Mesmas funções.
+// "gratis" = conta nova no período de uso; depois disso o Essencial (R$ 47) é pago. Mesmas funções.
 const ORDEM_PLANOS = { gratis: 0, essencial: 0, pro: 1, business: 2 };
 const NOME_PLANO = { gratis: 'Essencial', essencial: 'Essencial', pro: 'Pro', business: 'Business' };
 const DIAS_DE_USO = 45; // conta nova usa sem pagar por 45 dias (não é anunciado)

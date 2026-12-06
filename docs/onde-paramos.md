@@ -1,7 +1,7 @@
 # Onde paramos (atualizado em 06/12/2026)
 
 ## Planos e cobrança (06/12/2026)
-- Essencial R$ 37/mês, Pro R$ 67/mês (anual R$ 53,60/mês), Business R$ 97/mês (anual R$ 77,60/mês).
+- Essencial R$ 47/mês (era 37; link novo da Cakto pendente), Pro R$ 67/mês (anual R$ 53,60/mês), Business R$ 97/mês (anual R$ 77,60/mês).
 - Links da Cakto (deduzidos pela ordem da mensagem; CONFERIR clicando em cada botão do site):
   - 53gmfp7 = Essencial mensal
   - 32bbefx = Pro mensal

@@ -896,7 +896,7 @@
     <p class="dica" style="font-size:16px;margin:0 0 6px">Seus 45 dias grátis no plano Essencial terminaram. Escolha um plano para as suas automações continuarem respondendo.</p>
     <p class="dica" style="font-size:14px;margin:0 0 20px">Use no pagamento o mesmo e-mail da sua conta: <b id="tpEmail"></b>. O plano libera sozinho em alguns minutos.</p>
     <div class="tp-planos">
-      <a class="tp-plano" href="https://pay.cakto.com.br/53gmfp7" target="_blank" rel="noopener"><b>Essencial</b><span class="tp-preco">R$ 37,00<small>/mês</small></span><small>Contatos ilimitados · 3 automações ligadas</small><span class="btn sec">Assinar Essencial</span></a>
+      <a class="tp-plano" href="https://pay.cakto.com.br/53gmfp7" target="_blank" rel="noopener"><b>Essencial</b><span class="tp-preco">R$ 47,00<small>/mês</small></span><small>Contatos ilimitados · 3 automações ligadas</small><span class="btn sec">Assinar Essencial</span></a>
       <a class="tp-plano dest" href="https://pay.cakto.com.br/32bbefx" target="_blank" rel="noopener"><span class="tg">Recomendado</span><b>Pro</b><span class="tp-preco">R$ 67,00<small>/mês</small></span><small>Contatos ilimitados · 15 automações · coleta, Story, etiquetas</small><span class="btn">Assinar Pro</span></a>
       <a class="tp-plano" href="https://pay.cakto.com.br/3f64t2v_1416570" target="_blank" rel="noopener"><b>Business</b><span class="tp-preco">R$ 97,00<small>/mês</small></span><small>Contatos e automações ilimitados · disparo · WhatsApp (em breve)</small><span class="btn sec">Assinar Business</span></a>
     </div>
@@ -1080,7 +1080,7 @@ function desenharPlanoStatus() {
   const a = E.acesso || {};
   if (E.plano === 'gratis' && a.ate) {
     const dias = Math.ceil((a.ate - Date.now()) / 864e5);
-    if (a.liberado) el.innerHTML = `<b>Plano Essencial · período grátis</b>Restam ${dias} dia${dias === 1 ? '' : 's'} (até ${new Date(a.ate).toLocaleDateString('pt-BR')}). Depois, R$ 37,00/mês para continuar.`;
+    if (a.liberado) el.innerHTML = `<b>Plano Essencial · período grátis</b>Restam ${dias} dia${dias === 1 ? '' : 's'} (até ${new Date(a.ate).toLocaleDateString('pt-BR')}). Depois, R$ 47,00/mês para continuar.`;
     else { el.classList.add('acabou'); el.innerHTML = `<b>Seu plano gratuito acabou</b>Os 45 dias grátis terminaram em ${new Date(a.ate).toLocaleDateString('pt-BR')}. Assine um plano para as automações voltarem a responder.`; }
   } else el.innerHTML = `<b>${({ essencial: 'Plano Essencial', pro: 'Plano Pro', business: 'Plano Business' })[E.plano] || 'Seu plano'}</b>Assinatura ativa.`;
 }
