@@ -687,6 +687,7 @@
           <a class="btn" href="/conectar">Conectar com Facebook / Instagram</a>
           <div class="dica">Abre o login oficial da Meta. Escolha a sua conta do Instagram e, se aparecer, a página do Facebook ligada a ela.</div>
         </div>
+        <div id="igDesconectarBox" class="oculto" style="margin-top:14px"><button class="btn perigo" onclick="desconectarInstagram()">Desconectar o Instagram</button><div class="dica">O robô para de responder nesta conta. Automações e contatos continuam guardados.</div></div>
         <details class="avancado"><summary>Avançado</summary>
         <label>Colar um token gerado na Meta</label>
         <input id="novoToken" placeholder="Cole aqui o token de acesso" autocomplete="off">
@@ -747,7 +748,7 @@
           <input id="caktoCarrinhoLink" style="margin-top:8px" placeholder="Link do checkout (usado se a Cakto não mandar o link)" inputmode="url">
           <div class="dica">Vai com o botão "Finalizar compra". Se a pessoa comprar antes, o lembrete é cancelado.</div>
         </div>
-        <div style="margin-top:12px"><button class="btn" id="btSalvarCakto" onclick="salvarCakto()">Salvar</button></div>
+        <div style="margin-top:12px"><button class="btn" id="btSalvarCakto" onclick="salvarCakto()">Salvar</button> <button class="btn perigo" id="btDesconectarCakto" onclick="desconectarCakto()">Desconectar</button></div>
         <div id="caktoSaude" class="cakto-saude oculto"></div>
         <h3>Últimas vendas</h3>
         <div id="caktoVendas"></div>
@@ -808,6 +809,7 @@
         <div class="zerar-item"><div><b>Zerar números</b><span>Disparos e cliques de todas as automações voltam a 0. Contatos, e-mails e WhatsApps continuam.</span></div><button class="btn sec" onclick="zerar('numeros')">Zerar</button></div>
         <div class="zerar-item"><div><b>Limpar atividade</b><span>Apaga a lista do que aconteceu (Ajustes → Atividade). O resto continua.</span></div><button class="btn sec" onclick="zerar('historico')">Limpar</button></div>
         <div class="zerar-item"><div><b>Apagar contatos</b><span>Apaga todos os contatos, com e-mails, WhatsApps e etiquetas. As automações continuam.</span></div><button class="btn perigo" onclick="zerar('contatos')">Apagar</button></div>
+        <div class="zerar-item"><div><b>Desconectar tudo</b><span>Desconecta Instagram, WhatsApp e Cakto. Automações, contatos e ajustes continuam; é só conectar de novo.</span></div><button class="btn perigo" onclick="zerar('conexoes')">Desconectar</button></div>
         <div class="zerar-item"><div><b>Zerar tudo e começar do zero</b><span>Apaga automações, contatos, histórico e números. Ficam o login, as conexões e os outros ajustes.</span></div><button class="btn perigo" onclick="zerar('tudo')">Zerar tudo</button></div>
       </div>
     </section>
@@ -1147,6 +1149,7 @@ function desenharCakto() {
   const ca = E.cakto || {};
   $('caktoUrl').value = ca.url || '';
   $('caktoSegredo').value = ''; $('caktoSegredo').placeholder = ca.temSegredo ? '•••••••• (já guardada; cole outra para trocar)' : 'Cole a chave da Cakto';
+  $('btDesconectarCakto').style.display = ca.temSegredo ? '' : 'none';
   $('caktoStatus').textContent = ca.temSegredo ? 'ligado' : 'falta a chave'; $('caktoStatus').className = 'pill' + (ca.temSegredo ? '' : ' off');
   $('caktoPassos').open = !ca.temSegredo;
   const saude = $('caktoSaude');
@@ -1461,6 +1464,7 @@ const AVISO_ZERAR = {
   numeros: 'Zerar os números (disparos e cliques) de todas as automações? Contatos, e-mails e WhatsApps continuam.',
   historico: 'Limpar todo o histórico?',
   contatos: 'Apagar TODOS os contatos, com e-mails, WhatsApps e etiquetas? As automações continuam.',
+  conexoes: 'Desconectar Instagram, WhatsApp e Cakto?\n\nO robô para de responder até você conectar de novo. Automações, contatos e ajustes continuam guardados.',
 };
 async function zerar(o, automacaoId) {
   const corpo = { o, automacaoId: automacaoId || undefined };
@@ -1471,9 +1475,9 @@ async function zerar(o, automacaoId) {
   } else if (!confirm(automacaoId ? 'Zerar os números (disparos e cliques) desta automação? Os contatos continuam.' : AVISO_ZERAR[o])) return;
   try {
     await api('/api/zerar', { method: 'POST', body: corpo });
-    toast({ numeros: 'Números zerados', historico: 'Atividade limpa', contatos: 'Contatos apagados', tudo: 'Tudo zerado: começando do zero' }[o]);
+    toast({ numeros: 'Números zerados', historico: 'Atividade limpa', contatos: 'Contatos apagados', conexoes: 'Tudo desconectado', tudo: 'Tudo zerado: começando do zero' }[o]);
     if (automacaoId || o === 'tudo') fecharEditor();
-    carregar(); if (o === 'contatos' || o === 'tudo') carregarContatos();
+    carregar(true); if (o === 'contatos' || o === 'tudo') carregarContatos();
   } catch (e) { toast(e.message); }
 }
 function trocarTema() {
@@ -1573,6 +1577,7 @@ async function carregar(forcar) {
   const validade = E.conta.expiraEm === 0 ? 'não vence' : E.conta.expiraEm ? 'vence em ' + new Date(E.conta.expiraEm).toLocaleDateString('pt-BR') : '';
   $('infoToken').innerHTML = E.conta.temToken ? `Tipo de conexão: ${tipos[E.conta.tipoToken] || '—'}${validade ? ' · ' + validade : ''}.` : '';
   $('blocoLoginMeta').classList.toggle('oculto', !E.conta.loginDisponivel);
+  $('igDesconectarBox').classList.toggle('oculto', !E.conta.conectada && !E.conta.temToken);
   aplicarPlano();
   marcarBadge(E.precisaDeVoce || 0);
   carregarResultadosPosts(false);
@@ -1997,6 +2002,14 @@ function desenharWhatsApp() {
 async function conectarWhatsApp() {
   try { const r = await api('/api/whatsapp', { method: 'POST', body: { phoneNumberId: $('waPhoneId').value, wabaId: $('waWabaId').value, token: $('waToken').value } }); $('waToken').value = ''; toast('WhatsApp conectado: ' + (r.numero || '')); carregar(true); }
   catch (e) { toast(e.message); }
+}
+async function desconectarInstagram() {
+  if (!confirm('Desconectar o Instagram do Direct Lucrativo?\n\nO robô para de responder nesta conta. Automações e contatos continuam guardados.')) return;
+  try { await api('/api/instagram/desconectar', { method: 'POST', body: {} }); toast('Instagram desconectado'); carregar(true); } catch (e) { toast(e.message); }
+}
+async function desconectarCakto() {
+  if (!confirm('Desconectar a Cakto?\n\nA chave secreta é apagada e as vendas param de chegar aqui. Para voltar, é só colar a chave de novo.')) return;
+  try { await api('/api/cakto', { method: 'POST', body: { desconectar: true } }); toast('Cakto desconectada'); carregar(true); } catch (e) { toast(e.message); }
 }
 async function desconectarWhatsApp() {
   if (!confirm('Desconectar o WhatsApp do Direct Lucrativo?')) return;

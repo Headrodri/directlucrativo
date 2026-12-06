@@ -826,6 +826,27 @@ servidor.listen(0, async () => {
   await req('POST', '/api/boas-vindas', { mensagem: 'x', ativa: false }, H);
   _interno.usuarios.indice.ig['178414'] = donoAntigo178414;
 
+  console.log('\n39) Desconectar Instagram, WhatsApp e Cakto (cada um e todos de uma vez)');
+  const est0 = JSON.parse((await req('GET', '/api/estado', null, H)).body);
+  await req('POST', '/api/cakto', { segredo: 'chave-teste' }, H);
+  ok(JSON.parse((await req('GET', '/api/estado', null, H)).body).cakto.temSegredo, 'Cakto ligada antes de desconectar');
+  await req('POST', '/api/cakto', { desconectar: true }, H);
+  const est1 = JSON.parse((await req('GET', '/api/estado', null, H)).body);
+  ok(!est1.cakto.temSegredo && est1.cakto.tagCliente === est0.cakto.tagCliente, 'Cakto desconectada: chave apagada, ajustes continuam');
+  const nAuto = est1.automacoes.length;
+  // marca uma conta de Instagram falsa para cada espaço: só a de quem desconectou pode sumir
+  const espacos = [...new Set([...Object.keys(_interno.usuarios.usuarios), ...Object.values(_interno.usuarios.indice.ig)])];
+  for (const e of espacos) _interno.usuarios.indice.ig['T_' + e] = e;
+  await req('POST', '/api/instagram/desconectar', {}, H);
+  const sumiram = espacos.filter((e) => !_interno.usuarios.indice.ig['T_' + e]);
+  for (const e of espacos) delete _interno.usuarios.indice.ig['T_' + e];
+  const est2 = JSON.parse((await req('GET', '/api/estado', null, H)).body);
+  ok(!est2.conta.conectada && !est2.conta.username && sumiram.length === 1 && est2.automacoes.length === nAuto, 'Instagram desconectado: sem token, avisos da Meta não vêm mais para cá, automações continuam');
+  await req('POST', '/api/cakto', { segredo: 'chave-teste' }, H);
+  const rz = await req('POST', '/api/zerar', { o: 'conexoes' }, H);
+  const est3 = JSON.parse((await req('GET', '/api/estado', null, H)).body);
+  ok(rz.status === 200 && !est3.cakto.temSegredo && !est3.conta.conectada && !est3.whatsapp?.conectado && est3.automacoes.length === nAuto, 'Zerar → Desconectar tudo: Instagram, WhatsApp e Cakto desconectados, automações continuam');
+
   await espera(500); // deixa o sistema terminar de salvar
   servidor.close(); fs.rmSync(dir, { recursive: true, force: true });
   console.log(process.exitCode ? '\nAlgum teste falhou.' : '\nTodos os testes passaram.');

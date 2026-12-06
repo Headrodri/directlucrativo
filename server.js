@@ -1162,6 +1162,26 @@ function registrarDono(tipo, id) {
   usuarios.indice[tipo][String(id)] = uid;
   salvarUsuarios();
 }
+// Desconectar: tira a conta do índice (os avisos da Meta/Cakto deixam de chegar aqui) e apaga a chave guardada.
+// Automações, contatos e ajustes continuam; é só conectar de novo.
+function desconectarInstagram() {
+  const uid = uidAtual();
+  for (const [k, v] of Object.entries(usuarios.indice.ig)) if (v === uid) delete usuarios.indice.ig[k];
+  salvarUsuarios();
+  db.conta = structuredClone(DB_PADRAO.conta);
+  registrar('ajuste', '', 'Instagram desconectado');
+}
+function desconectarWhatsAppConta() {
+  const uid = uidAtual();
+  for (const [k, v] of Object.entries(usuarios.indice.wa)) if (v === uid) delete usuarios.indice.wa[k];
+  salvarUsuarios();
+  db.canais.whatsapp = structuredClone(DB_PADRAO.canais.whatsapp);
+  registrar('ajuste', '', 'WhatsApp desconectado');
+}
+function desconectarCakto() {
+  db.cakto.segredo = ''; delete db.cakto.ultimoAviso; delete db.cakto.ultimoRecusado;
+  registrar('ajuste', '', 'Cakto desconectada');
+}
 const CAMPOS_WEBHOOK = 'comments,live_comments,mentions,messages,messaging_postbacks,messaging_referral';
 const CAMPOS_WEBHOOK_IG = 'comments,live_comments,messages,messaging_postbacks,messaging_referral';
 
@@ -1725,7 +1745,7 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
   // Zerar: números, histórico, contatos ou tudo (sempre guarda uma cópia antes)
   if (p === '/api/zerar' && req.method === 'POST') {
     const oQue = corpo.o;
-    if (!['numeros', 'historico', 'contatos', 'tudo'].includes(oQue)) return json(res, 400, { erro: 'O que zerar?' });
+    if (!['numeros', 'historico', 'contatos', 'tudo', 'conexoes'].includes(oQue)) return json(res, 400, { erro: 'O que zerar?' });
     if (oQue === 'tudo' && String(corpo.confirmar || '').trim().toUpperCase() !== 'ZERAR') return json(res, 400, { erro: 'Digite ZERAR para confirmar' });
     try {
       const pasta = path.join(CFG.pastaDados, 'backups', 'zerar');
@@ -1743,6 +1763,7 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
       if (!corpo.automacaoId) db.estatPosts = {};
       registrar('zerado', '', corpo.automacaoId ? `Números da automação "${alvo[0].nome}" zerados` : 'Números de todas as automações zerados');
     }
+    if (oQue === 'conexoes') { desconectarInstagram(); desconectarWhatsAppConta(); desconectarCakto(); registrar('zerado', '', 'Todas as conexões desconectadas'); }
     if (oQue === 'historico') db.historico = [];
     if (oQue === 'contatos') { db.contatos = {}; db.lembretes = []; registrar('zerado', '', 'Contatos apagados'); }
     if (oQue === 'tudo') {
@@ -1892,6 +1913,7 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
     });
   }
 
+  if (p === '/api/instagram/desconectar' && req.method === 'POST') { desconectarInstagram(); salvar(); return json(res, 200, { ok: true }); }
   if (p === '/api/conectar' && req.method === 'POST') {
     try { const eu = await conectarConta(); return json(res, 200, { ok: true, username: eu.username }); }
     catch (e) { return json(res, 400, { erro: e.message }); }
@@ -1959,7 +1981,7 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
   // WhatsApp: conectar o número (ID do número + token da Cloud API) e mandar um teste
   if (p === '/api/whatsapp' && req.method === 'POST') {
     if (!corpo.desconectar && !pode('whatsapp')) return json(res, 403, { erro: avisoPlano('whatsapp'), plano: true });
-    if (corpo.desconectar) { delete usuarios.indice.wa[wa().phoneNumberId]; salvarUsuarios(); db.canais.whatsapp = structuredClone(DB_PADRAO.canais.whatsapp); salvar(); registrar('ajuste', '', 'WhatsApp desconectado'); return json(res, 200, { ok: true }); }
+    if (corpo.desconectar) { desconectarWhatsAppConta(); salvar(); return json(res, 200, { ok: true }); }
     const phoneNumberId = String(corpo.phoneNumberId || '').replace(/\D/g, '');
     const tokenNovo = String(corpo.token || '').trim() || wa().token;
     if (!phoneNumberId) return json(res, 400, { erro: 'Cole o "Identificação do número de telefone" (Phone number ID)' });
@@ -2073,6 +2095,7 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
   }
   if (p === '/api/cakto' && req.method === 'POST') {
     const ca = db.cakto;
+    if (corpo.desconectar) { desconectarCakto(); salvar(); return json(res, 200, { ok: true }); }
     if (typeof corpo.segredo === 'string' && corpo.segredo.trim()) ca.segredo = corpo.segredo.trim().slice(0, 200);
     if (corpo.apagarSegredo) ca.segredo = '';
     if (typeof corpo.tagCliente === 'string') ca.tagCliente = corpo.tagCliente.trim().toLowerCase().replace(/\s+/g, '-').slice(0, 40) || 'cliente';
