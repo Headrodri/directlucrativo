@@ -751,6 +751,14 @@ servidor.listen(0, async () => {
   await req('POST', '/api/admin/depoimentos', { id: deps[0].id, aprovado: true }, H);
   ok((await req('GET', '/api/admin/depoimentos', null, HP)).status !== 200 || JSON.parse((await req('GET', '/api/admin/depoimentos', null, HP)).body).erro, 'cliente não modera depoimentos');
   ok(JSON.parse((await req('GET', '/api/admin/depoimentos', null, H)).body)[0].aprovado, 'administrador aprova');
+  const listaDeps = JSON.parse((await req('GET', '/api/admin/depoimentos', null, H)).body);
+  const modelo = listaDeps.find((d) => d.modelo);
+  ok(modelo && (await req('POST', '/api/admin/depoimentos', { id: modelo.id, aprovado: true }, H)).status === 400, 'modelo não pode ser aprovado sem trocar o texto');
+  prova = JSON.parse((await req('GET', '/api/publico/prova', null, {})).body);
+  ok(!prova.depoimentos.some((d) => /MODELO/.test(d.texto)), 'visitante nunca vê modelo');
+  prova = JSON.parse((await req('GET', '/api/publico/prova?previa=1', null, H)).body);
+  ok(prova.previa && prova.depoimentos.some((d) => /MODELO/.test(d.texto)), 'administrador vê a prévia com os modelos');
+  ok(!JSON.parse((await req('GET', '/api/publico/prova?previa=1', null, HP)).body).previa, 'cliente não vê a prévia');
 
   await espera(500); // deixa o sistema terminar de salvar
   servidor.close(); fs.rmSync(dir, { recursive: true, force: true });

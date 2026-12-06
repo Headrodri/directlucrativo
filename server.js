@@ -125,6 +125,15 @@ function carregarUsuarios() {
     fs.writeFileSync(ARQ_USUARIOS, JSON.stringify(u, null, 2));
   }
   u.usuarios ||= {}; u.sessoes ||= {}; u.indice ||= { ig: {}, wa: {} };
+  u.depoimentos ||= [];
+  if (!u.modelosDepoimento) {
+    u.modelosDepoimento = true;
+    const m = (nome, perfil, tipo, texto, resultado) => ({ id: crypto.randomBytes(6).toString('hex'), uid: '', nome, perfil, tipo, texto, resultado, autoriza: false, aprovado: false, modelo: true, em: Date.now() });
+    u.depoimentos.push(
+      m('MODELO · Nome do cliente', '@perfil', 'Infoprodutor', 'MODELO — troque pelo relato real: o que mudou no direct depois do Direct Lucrativo.', 'MODELO · um resultado real'),
+      m('MODELO · Nome do cliente', '@perfil', 'Loja no Instagram', 'MODELO — troque pelo relato real de uma loja.', ''),
+      m('MODELO · Nome do cliente', '@perfil', 'Expert ou mentor', 'MODELO — troque pelo relato real de um expert ou mentor.', ''));
+  }
   u.espacos ||= {}; // contas extras criadas por um usuário: id -> { id, nome, dono, criadoEm }
   for (const x of Object.values(u.usuarios)) if (!x.admin && !x.testeAte) x.testeAte = Math.max((x.criadoEm || 0), Date.now()) + 45 * 864e5;
   return u;
@@ -1430,8 +1439,9 @@ async function rotas(req, res) {
       const contas = Object.values(usuarios.usuarios).filter((u) => !u.admin).length;
       provaCache = { em: agora, dados: { contas, mensagens, contatos, dados } };
     }
-    const dep = (usuarios.depoimentos || []).filter((d) => d.aprovado).slice(0, 12).map(({ nome, perfil, tipo, texto, resultado }) => ({ nome, perfil, tipo, texto, resultado }));
-    return json(res, 200, { numeros: provaCache.dados, depoimentos: dep }, { 'Cache-Control': 'public, max-age=300' });
+    const admin = url.searchParams.get('previa') === '1' && usuarios.usuarios[logado(req)]?.admin;
+    const dep = (usuarios.depoimentos || []).filter((d) => d.aprovado || admin).slice(0, 12).map(({ nome, perfil, tipo, texto, resultado, aprovado }) => ({ nome, perfil, tipo, texto, resultado, ...(admin ? { aprovado } : {}) }));
+    return json(res, 200, { numeros: provaCache.dados, depoimentos: dep, previa: !!admin }, { 'Cache-Control': admin ? 'no-store' : 'public, max-age=300' });
   }
 
   // --- Aviso de venda da Cakto: /cakto/<conta> ---
@@ -1599,7 +1609,13 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
       const d = usuarios.depoimentos.find((x) => x.id === corpo.id);
       if (!d) return json(res, 404, { erro: 'Depoimento não encontrado' });
       if (corpo.apagar) usuarios.depoimentos = usuarios.depoimentos.filter((x) => x !== d);
-      else d.aprovado = !!corpo.aprovado;
+      else {
+        for (const k of ['nome', 'perfil', 'tipo', 'texto', 'resultado']) if (typeof corpo[k] === 'string') d[k] = corpo[k].trim().slice(0, k === 'texto' ? 500 : 80);
+        if (typeof corpo.aprovado === 'boolean') {
+          if (corpo.aprovado && /MODELO/i.test(d.texto + d.nome)) return json(res, 400, { erro: 'Troque o texto MODELO pelo relato real antes de aprovar' });
+          d.aprovado = corpo.aprovado;
+        }
+      }
       salvarUsuarios();
     }
     return json(res, 200, usuarios.depoimentos);

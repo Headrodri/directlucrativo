@@ -16,7 +16,7 @@
   // Prova social: números reais do sistema (só aparecem quando forem relevantes) e depoimentos aprovados
   var fmt = function (n) { return n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',').replace(',0', '') + ' mi' : n >= 1e3 ? Math.floor(n / 1e3) + ' mil' : String(n); };
   var esc = function (t) { var d = document.createElement('div'); d.textContent = t || ''; return d.innerHTML; };
-  if (window.fetch) fetch('/api/publico/prova').then(function (r) { return r.json(); }).then(function (d) {
+  if (window.fetch) fetch('/api/publico/prova' + (/[?&]previa=1/.test(location.search) ? '?previa=1' : ''), { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
     var n = d.numeros || {}, box = document.getElementById('numerosReais');
     if (box && n.mensagens >= 1000) {
       box.innerHTML = [[n.contas, 'contas criadas'], [n.mensagens, 'directs enviados'], [n.contatos, 'contatos captados'], [n.dados, 'e-mails e WhatsApps']]
@@ -26,6 +26,7 @@
     var dep = document.getElementById('depoimentos');
     if (dep && (d.depoimentos || []).length) {
       dep.innerHTML = d.depoimentos.map(function (x) { return '<figure class="dep"><p>“' + esc(x.texto) + '”</p>' + (x.resultado ? '<span class="res">' + esc(x.resultado) + '</span>' : '') + '<footer><b>' + esc(x.nome) + '</b> ' + esc(x.perfil) + (x.tipo ? ' · ' + esc(x.tipo) : '') + '</footer></figure>'; }).join('');
+      if (d.previa) dep.insertAdjacentHTML('beforebegin', '<p class="aviso-previa">Prévia: só você vê. Os depoimentos só aparecem para os visitantes depois de aprovados.</p>');
       dep.hidden = false;
     }
   }).catch(function () {});

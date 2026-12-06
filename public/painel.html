@@ -652,7 +652,7 @@
       </div>
       <div data-aj="clientes" class="card" id="cardDepoimentos">
         <div class="entre"><h2 style="margin:0">Depoimentos</h2><button class="btn sec mini" onclick="carregarDepoimentos()">Atualizar</button></div>
-        <div class="dica">Relatos enviados pelos clientes. Só os aprovados aparecem no site.</div>
+        <div class="dica">Relatos enviados pelos clientes. Só os aprovados aparecem no site. Para ver como fica antes de aprovar, abra <a href="/vendas?previa=1#quem-usa" target="_blank" rel="noopener">a prévia do site</a> (só você vê).</div>
         <div id="listaDepoimentos"></div>
       </div>
       <div data-aj="clientes" class="card oculto" id="cardClientes">
@@ -888,7 +888,7 @@
     <div class="tp-planos">
       <a class="tp-plano" href="https://pay.cakto.com.br/53gmfp7" target="_blank" rel="noopener"><b>Essencial</b><span class="tp-preco">R$ 37,00<small>/mês</small></span><small>Contatos ilimitados · 3 automações ligadas</small><span class="btn sec">Assinar Essencial</span></a>
       <a class="tp-plano dest" href="https://pay.cakto.com.br/32bbefx" target="_blank" rel="noopener"><span class="tg">Recomendado</span><b>Pro</b><span class="tp-preco">R$ 67,00<small>/mês</small></span><small>Contatos ilimitados · 15 automações · coleta, Story, etiquetas</small><span class="btn">Assinar Pro</span></a>
-      <a class="tp-plano" href="https://pay.cakto.com.br/3f64t2v_1416570" target="_blank" rel="noopener"><b>Business</b><span class="tp-preco">R$ 97,00<small>/mês</small></span><small>Contatos e automações ilimitados · WhatsApp, disparo</small><span class="btn sec">Assinar Business</span></a>
+      <a class="tp-plano" href="https://pay.cakto.com.br/3f64t2v_1416570" target="_blank" rel="noopener"><b>Business</b><span class="tp-preco">R$ 97,00<small>/mês</small></span><small>Contatos e automações ilimitados · disparo · WhatsApp (em breve)</small><span class="btn sec">Assinar Business</span></a>
     </div>
     <p class="dica" style="margin-top:14px">Prefere pagar por ano com 20% off? <a href="/vendas#planos" target="_blank" rel="noopener">Ver planos anuais</a></p>
     <div class="linha" style="margin-top:22px;gap:10px"><button class="btn" onclick="location.reload()">Já paguei, atualizar</button><button class="btn sec" onclick="sair()">Sair</button></div>
@@ -1123,9 +1123,19 @@ async function enviarDepoimento() {
 }
 async function carregarDepoimentos() {
   try {
-    const ds = await api('/api/admin/depoimentos');
-    $('listaDepoimentos').innerHTML = ds.length ? ds.map((d) => `<div class="venda"><div><b>${esc(d.nome)} ${esc(d.perfil)}</b><small>${esc(d.tipo)}${d.resultado ? ' · ' + esc(d.resultado) : ''}</small><div style="margin-top:4px">“${esc(d.texto)}”</div></div><div class="v" style="display:flex;flex-direction:column;gap:6px"><button class="btn ${d.aprovado ? 'sec' : ''} mini" onclick="moderar('${d.id}', { aprovado: ${!d.aprovado} })">${d.aprovado ? 'Tirar do site' : 'Aprovar'}</button><button class="btn perigo mini" onclick="if(confirm('Apagar este depoimento?'))moderar('${d.id}', { apagar: true })">Apagar</button></div></div>`).join('') : '<div class="dica">Nenhum depoimento ainda. Os clientes enviam em Ajustes → Conte sua experiência.</div>';
+    const ds = deps = await api('/api/admin/depoimentos');
+    $('listaDepoimentos').innerHTML = ds.length ? ds.map((d) => `<div class="venda"><div><b>${esc(d.nome)} ${esc(d.perfil)}</b><small>${esc(d.tipo)}${d.resultado ? ' · ' + esc(d.resultado) : ''}</small><div style="margin-top:4px">“${esc(d.texto)}”</div></div><div class="v" style="display:flex;flex-direction:column;gap:6px"><button class="btn sec mini" onclick="editarDepoimento('${d.id}')">Editar</button><button class="btn ${d.aprovado ? 'sec' : ''} mini" onclick="moderar('${d.id}', { aprovado: ${!d.aprovado} })">${d.aprovado ? 'Tirar do site' : 'Aprovar'}</button><button class="btn perigo mini" onclick="if(confirm('Apagar este depoimento?'))moderar('${d.id}', { apagar: true })">Apagar</button></div></div>`).join('') : '<div class="dica">Nenhum depoimento ainda. Os clientes enviam em Ajustes → Conte sua experiência.</div>';
   } catch (e) { toast(e.message); }
+}
+let deps = [];
+function editarDepoimento(id) {
+  const d = deps.find((x) => x.id === id); if (!d) return;
+  const nome = prompt('Nome:', d.nome); if (nome === null) return;
+  const perfil = prompt('@ do Instagram:', d.perfil); if (perfil === null) return;
+  const tipo = prompt('Tipo de negócio:', d.tipo); if (tipo === null) return;
+  const texto = prompt('Relato (como o cliente escreveu):', d.texto); if (texto === null) return;
+  const resultado = prompt('Resultado (opcional):', d.resultado || ''); if (resultado === null) return;
+  moderar(id, { nome, perfil, tipo, texto, resultado });
 }
 async function moderar(id, campos) { try { await api('/api/admin/depoimentos', { method: 'POST', body: { id, ...campos } }); carregarDepoimentos(); } catch (e) { toast(e.message); } }
 
