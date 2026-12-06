@@ -100,7 +100,7 @@ footer{text-align:center;font-size:13px;color:var(--suave);padding:20px}
       b.onclick = function (ev) { ev.preventDefault(); aviso('Criar conta com Facebook e Google chega em breve. Por enquanto, use o e-mail.', true); };
     });
     // Quem já está logado vai direto para o painel
-    fetch('/api/eu', { credentials: 'same-origin' }).then(function (r) { if (r.ok) location.replace('/'); });
+    fetch('/api/sessao', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) { if (d.logado) location.replace('/'); }).catch(function () {});
     document.getElementById('form').onsubmit = function (ev) {
       ev.preventDefault();
       var corpo = { nome: document.getElementById('nome').value, email: document.getElementById('email').value, senha: document.getElementById('senha').value };

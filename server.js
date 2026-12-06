@@ -1475,6 +1475,7 @@ async function rotas(req, res) {
   }
 
   if (p === '/saude') return json(res, 200, { ok: true });
+  if (p === '/api/sessao') return json(res, 200, { logado: !!logado(req) }, { 'Cache-Control': 'no-store' });
 
   // --- Prova social (pública): só números reais e depoimentos aprovados pelo administrador ---
   if (p === '/api/publico/prova') {

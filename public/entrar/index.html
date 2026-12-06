@@ -81,7 +81,7 @@ input:focus{outline:none;border-color:var(--foco)}
     function aviso(texto, bom) { msg.textContent = texto; msg.className = 'msg' + (bom ? ' ok' : ''); }
     document.getElementById('esqueci').onclick = function (ev) { ev.preventDefault(); aviso('A recuperação por e-mail chega em breve. Por enquanto, fale com o suporte do Direct Lucrativo.', true); };
     // Quem já está logado vai direto para o painel
-    fetch('/api/eu', { credentials: 'same-origin' }).then(function (r) { if (r.ok) location.replace('/'); });
+    fetch('/api/sessao', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) { if (d.logado) location.replace('/'); }).catch(function () {});
     document.getElementById('form').onsubmit = function (ev) {
       ev.preventDefault();
       var corpo = { email: document.getElementById('email').value, senha: document.getElementById('senha').value };
