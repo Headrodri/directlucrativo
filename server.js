@@ -67,6 +67,7 @@ const DB_PADRAO = {
   vendas: [], // últimas vendas e eventos da Cakto
   vendasIds: [], // avisos já processados (a Cakto pode mandar de novo)
   agendados: [], // { tipo: 'carrinho', c, quando, link, produto, email, telefone }
+  variaveis: {}, // NOME -> valor, usados como {NOME} nas mensagens e nos links
   estatPosts: {}, // resultados por post: mediaId -> { comentarios, gatilhos, directs, contatos, dados, cliques, vendas, valor, ultimo }
   midsEnviados: [], // ids das mensagens que o sistema mandou (para não duplicar quando a Meta devolve a cópia)
   automacoes: [],
@@ -224,8 +225,23 @@ const sortear = (lista) => lista[Math.floor(Math.random() * lista.length)];
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 const novoId = () => crypto.randomBytes(6).toString('hex');
 
+// Variáveis da conta ({LINK_CAPTURA}, {LINK_GRUPO}...): o valor é trocado num lugar só, em Ajustes
+const NOME_VARIAVEL = /\{([A-Z][A-Z0-9_]{1,30})\}/g;
+function trocarVariaveis(texto) {
+  const v = db.variaveis || {};
+  return String(texto || '').replace(NOME_VARIAVEL, (m, k) => (k in v ? v[k] : m));
+}
+// Link de botão: aceita https://... ou {VARIAVEL}; devolve '' se a variável estiver vazia
+function urlDoBotao(url) {
+  const u = trocarVariaveis(url).trim();
+  return /^https?:\/\//.test(u) ? u : '';
+}
+const urlValida = (u) => /^https?:\/\//.test(u || '') || /^\{[A-Z][A-Z0-9_]{1,30}\}$/.test(String(u || '').trim());
 function preencher(texto, contato) {
-  return (texto || '')
+  let t = trocarVariaveis(texto || '');
+  // Sem nome conhecido: "Oi, {nome}!" vira "Oi!" e "{nome}, conseguiu" vira "Conseguiu"
+  if (!(contato?.nome || contato?.username)) t = t.replace(/(^|\n)\{nome\},?\s*(\S)/gi, (m, ini, c) => ini + c.toUpperCase()).replace(/,?\s*\{nome\}/gi, '');
+  return t
     .replace(/\{nome\}/gi, contato?.nome || contato?.username || '')
     .replace(/\{usuario\}/gi, contato?.username ? '@' + contato.username : '')
     .replace(/ +([!?.,])/g, '$1');
@@ -382,10 +398,10 @@ function anotarEnvio(destino, texto, resposta, extra = {}) {
 const janelaAte = (c) => (c?.ultimaMensagem ? c.ultimaMensagem + JANELA_24H : 0);
 
 // ---------- Métricas de clique: o link do botão passa pelo servidor ----------
-function linkRastreado(url, automacaoId, contatoId, depois = '') {
-  if (!url || !CFG.urlPublica || (!pode('metricas') && !depois)) return url; // com "depois do clique" o link precisa passar pelo servidor
+function linkRastreado(url, automacaoId, contatoId, depois = '', tag = '') {
+  if (!url || !CFG.urlPublica || (!pode('metricas') && !depois && !tag)) return url; // "depois do clique" e etiqueta precisam passar pelo servidor
   const codigo = uidAtual() + '.' + crypto.randomBytes(6).toString('base64url');
-  db.links[codigo] = { a: automacaoId || '', c: contatoId || '', u: url, em: Date.now(), cliques: 0, ...(depois ? { d: depois } : {}) };
+  db.links[codigo] = { a: automacaoId || '', c: contatoId || '', u: url, em: Date.now(), cliques: 0, ...(depois ? { d: depois } : {}), ...(tag ? { t: tag } : {}) };
   const codigos = Object.keys(db.links);
   if (codigos.length > 20000) for (const k of codigos.slice(0, codigos.length - 20000)) delete db.links[k];
   salvar();
@@ -526,6 +542,7 @@ async function pedirParaSeguir(auto, contato, destino, primeiraVez) {
 async function iniciarAutomacao(auto, contato, destino) {
   destino.fluxo = destino.fluxo || auto.nome;
   if (contato.roboPausado && !destino.manual) return; // você está atendendo essa pessoa
+  if (auto.etiquetaOrigem && destino.origem && pode('etiquetas')) adicionarTag(contato, 'origem_' + destino.origem);
   if (auto.pularClientes && contato.cliente && !destino.manual) { registrar('pulado', contato.username, 'Já é cliente: a automação não manda para quem já comprou', auto.nome); return; }
   if (!auto.soSeguidores || !pode('seguidores')) return dispararAutomacao(auto, contato, destino);
   if (destino.commentId) return pedirParaSeguir(auto, contato, destino, true); // no comentário ainda não dá para conferir
@@ -589,7 +606,9 @@ async function enviarMensagemBloco(auto, bloco, contato, destino, texto) {
   return r;
 }
 async function enviarMensagemBlocoCru(auto, bloco, contato, destino, texto) {
-  const botoes = (bloco.botoes || []).slice(0, 3).map((b, i) => ({ ...b, payload: `${PAYLOAD_BLOCO}${auto.id}:${bloco.id}:${i}`, link: b.tipo === 'link' ? linkRastreado(b.url, auto.id, contato.id, b.depois) : '' }));
+  const botoes = (bloco.botoes || []).slice(0, 3).map((b, i) => ({ ...b, payload: `${PAYLOAD_BLOCO}${auto.id}:${bloco.id}:${i}`, link: b.tipo === 'link' ? linkRastreado(urlDoBotao(b.url), auto.id, contato.id, b.depois, b.tagClique) : '' }))
+    .filter((b) => b.tipo !== 'link' || b.link); // variável vazia: o botão não vai (e fica registrado)
+  if ((bloco.botoes || []).some((b) => b.tipo === 'link' && !urlDoBotao(b.url))) registrar('aviso', contato.username, 'Um botão ficou de fora: o link (variável) está vazio. Preencha em Ajustes → Variáveis.', auto.nome);
   const fp = db.falarComPessoa || {};
   if (fp.ativo && ehFimDoFluxo(bloco) && botoes.length < 3) botoes.push({ tipo: 'humano', titulo: fp.botao || 'Falar com uma pessoa', payload: PAYLOAD_HUMANO + auto.id });
   const marcar = (r) => { if (r && typeof r === 'object') Object.defineProperty(r, '_botoes', { value: botoes.map((b) => b.titulo), enumerable: false }); return r; };
@@ -788,10 +807,12 @@ async function cuidarDosCarrinhos(agora) {
 
 // "Próximo post que eu publicar": a automação se prende ao primeiro post publicado depois de salva
 const POST_PROXIMO = '__proximo__';
+// Ligada e dentro da agenda (se tiver datas de início e fim)
+const ligada = (a) => a.ativa && (!a.de || Date.now() >= a.de) && (!a.ate || Date.now() <= a.ate);
 const dataDoPost = new Map();
 async function automacaoDoProximoPost(mediaId, texto) {
   if (!pode('proximoPost')) return null;
-  const candidatas = db.automacoes.filter((a) => a.ativa && a.gatilho === 'comentario' && a.postId === POST_PROXIMO && bateGatilho(a, texto));
+  const candidatas = db.automacoes.filter((a) => ligada(a) && a.gatilho === 'comentario' && a.postId === POST_PROXIMO && bateGatilho(a, texto));
   if (!candidatas.length || !mediaId) return null;
   let info = dataDoPost.get(mediaId);
   if (!info) {
@@ -812,7 +833,7 @@ async function automacaoDoProximoPost(mediaId, texto) {
   return auto;
 }
 
-async function aoComentar(valor) {
+async function aoComentar(valor, naLive = false) {
   const commentId = valor.comment_id || valor.id; // login unificado manda "comment_id"; o antigo manda "id"
   const autor = valor.from || {};
   if (!commentId || !autor.id) return;
@@ -823,8 +844,10 @@ async function aoComentar(valor) {
 
   const mediaId = valor.media?.id || '';
   contarNoPost(mediaId, 'comentarios');
-  let auto = db.automacoes.find((a) => a.ativa && a.gatilho === 'comentario' && a.postId !== POST_PROXIMO && valeNoPost(a, mediaId) && bateGatilho(a, valor.text));
-  if (!auto) auto = await automacaoDoProximoPost(mediaId, valor.text);
+  // Na Live, primeiro as automações "Comentário em Live"; depois as de comentário em "todos os posts"
+  let auto = naLive ? db.automacoes.find((a) => ligada(a) && a.gatilho === 'live' && bateGatilho(a, valor.text)) : null;
+  if (!auto) auto = db.automacoes.find((a) => ligada(a) && a.gatilho === 'comentario' && a.postId !== POST_PROXIMO && valeNoPost(a, mediaId) && bateGatilho(a, valor.text));
+  if (!auto && !naLive) auto = await automacaoDoProximoPost(mediaId, valor.text);
   if (!auto) return;
   contarNoPost(mediaId, 'gatilhos');
 
@@ -833,13 +856,24 @@ async function aoComentar(valor) {
   registrar('comentário', autor.username, valor.text, auto.nome);
   anotar(autor.id, 'evento', `Comentou "${String(valor.text || '').slice(0, 120)}"`);
 
+  // Uma vez por pessoa por publicação
+  if (auto.umaVezPorPost && mediaId) {
+    contato.postsRespondidos ||= [];
+    const chavePost = auto.id + ':' + mediaId;
+    if (contato.postsRespondidos.includes(chavePost)) { registrar('comentário', autor.username, 'Já recebeu nesta publicação: não respondi de novo', auto.nome); return; }
+    contato.postsRespondidos.push(chavePost);
+    if (contato.postsRespondidos.length > 200) contato.postsRespondidos.splice(0, contato.postsRespondidos.length - 200);
+    salvar();
+  }
   const respostas = (auto.respostasPublicas || []).filter(Boolean);
   if (respostas.length) {
     try { await responderComentario(commentId, preencher(sortear(respostas), contato)); }
     catch (e) { registrar('erro', autor.username, 'Resposta pública: ' + e.message, auto.nome); }
   }
   if (contato.roboPausado) { registrar('comentário', autor.username, 'Robô pausado para essa pessoa: direct não enviado', auto.nome); return; }
-  try { await iniciarAutomacao(auto, contato, { commentId, id: autor.id }); contarNoPost(mediaId, 'directs'); registrar('enviado', autor.username, auto.soSeguidores ? 'Direct enviado (pedindo para seguir)' : 'Direct enviado', auto.nome); }
+  const tipoMidia = String(valor.media?.media_product_type || '').toUpperCase();
+  const origem = naLive || tipoMidia === 'LIVE' ? 'live' : tipoMidia === 'REELS' ? 'reels' : 'post';
+  try { await iniciarAutomacao(auto, contato, { commentId, id: autor.id, origem }); contarNoPost(mediaId, 'directs'); registrar('enviado', autor.username, auto.soSeguidores ? 'Direct enviado (pedindo para seguir)' : 'Direct enviado', auto.nome); }
   catch (e) { registrar('erro', autor.username, 'Direct: ' + e.message, auto.nome); }
 }
 
@@ -881,6 +915,7 @@ async function aoReceberMensagem(ev) {
   if (!ev.message && !ev.postback) return;
 
   const { contato, novo } = upsertContato(remetente);
+  contato.mensagemAnterior = contato.ultimaMensagem || 0;
   contato.ultimaMensagem = Date.now();
   {
     const anexosRec = ev.message?.attachments || [];
@@ -976,27 +1011,30 @@ async function aoReceberMensagem(ev) {
   const ehMencao = anexos.some((a) => a.type === 'story_mention');
   const ehRespostaStory = !!ev.message?.reply_to?.story;
   if (ehMencao || ehRespostaStory) {
-    const auto = pode('story') && db.automacoes.find((a) => a.ativa && a.gatilho === 'story' && (ehMencao ? a.qualquer || a.mencao : bateGatilho(a, texto)));
+    // Menção: só automações de menção (ou "qualquer resposta"); resposta ao story: palavra-chave
+    const auto = pode('story') && db.automacoes.find((a) => ligada(a) && a.gatilho === 'story' && (ehMencao ? a.mencao || a.qualquer : !a.soMencao && bateGatilho(a, texto)));
     if (auto) {
       registrar(ehMencao ? 'menção no story' : 'resposta ao story', contato.username, texto, auto.nome);
-      try { await iniciarAutomacao(auto, contato, destino); } catch (e) { registrar('erro', contato.username, e.message, auto.nome); }
+      try { await iniciarAutomacao(auto, contato, { ...destino, origem: 'story' }); } catch (e) { registrar('erro', contato.username, e.message, auto.nome); }
       return;
     }
   }
 
   // 3) Palavra-chave no direct
   const canal = canalDoContato(remetente);
-  const auto = db.automacoes.find((a) => a.ativa && a.gatilho === 'dm' && ((a.canal || 'instagram') === canal || a.canal === 'todos') && bateGatilho(a, texto));
+  const auto = db.automacoes.find((a) => ligada(a) && a.gatilho === 'dm' && ((a.canal || 'instagram') === canal || a.canal === 'todos') && bateGatilho(a, texto));
   if (auto) {
     registrar('direct', contato.username, texto, auto.nome);
-    try { await iniciarAutomacao(auto, contato, destino); } catch (e) { registrar('erro', contato.username, e.message, auto.nome); }
+    try { await iniciarAutomacao(auto, contato, { ...destino, origem: 'direct' }); } catch (e) { registrar('erro', contato.username, e.message, auto.nome); }
     return;
   }
 
-  // 4) Boas-vindas (só na primeira conversa)
-  if (novo && db.boasVindas.ativa) {
+  // 4) Boas-vindas: primeira conversa sem palavra-chave; não repete para a mesma pessoa em 7 dias
+  const conversaNova = novo || Date.now() - (contato.mensagemAnterior || 0) > JANELA_24H;
+  if (db.boasVindas.ativa && conversaNova && Date.now() - (contato.boasVindasEm || 0) > 7 * 864e5) {
     registrar('boas-vindas', contato.username, texto);
-    try { await enviar(destino, { texto: preencher(db.boasVindas.mensagem, contato) }); } catch (e) { registrar('erro', contato.username, e.message); }
+    contato.boasVindasEm = Date.now(); salvar();
+    try { await enviar({ ...destino, fluxo: 'Boas-vindas' }, { texto: preencher(db.boasVindas.mensagem, contato), botaoTexto: db.boasVindas.botaoTexto, botaoLink: db.boasVindas.botaoLink ? linkRastreado(urlDoBotao(db.boasVindas.botaoLink), '', contato.id) : '' }); } catch (e) { registrar('erro', contato.username, e.message); }
     return;
   }
   contato.precisaDeVoce = true; salvar();
@@ -1033,7 +1071,7 @@ async function aoMencionar(valor) {
   db.comentariosProcessados.length = Math.min(db.comentariosProcessados.length, 2000);
   salvar();
 
-  const autos = pode('mencao') ? db.automacoes.filter((a) => a.ativa && a.gatilho === 'mencao') : [];
+  const autos = pode('mencao') ? db.automacoes.filter((a) => ligada(a) && a.gatilho === 'mencao') : [];
   if (!autos.length) return;
 
   let texto = '';
@@ -1183,6 +1221,8 @@ function abrirLink(res, codigo) {
   registrar('clique', contato?.username || '', site, auto?.nome || (L.a === 'disparo' ? 'mensagem em massa' : ''));
   if (contato) anotar(contato.id, 'evento', `Abriu o link ${site}`);
   if (contato?.origemPost && primeiro) contarNoPost(contato.origemPost, 'cliques');
+  if (contato && L.t) adicionarTag(contato, L.t);
+  if (contato && auto) cancelarLembretes(contato.id, auto.id); // clicou: não precisa de lembrete
   emitirEvento('link.clique', contato, { link: L.u, automacao: auto ? { id: auto.id, nome: auto.nome } : null });
   if (primeiro && L.d && auto?.ativa && contato) {
     cancelarLembretes(contato.id, auto.id);
@@ -1318,8 +1358,9 @@ function limparBlocos(blocos) {
       titulo: textoCurto(x.titulo, 20) || 'Continuar',
       tipo: x.tipo === 'link' ? 'link' : 'bloco',
       bloco: idSeguro(x.bloco),
-      url: /^https?:\/\//.test(x.url || '') ? String(x.url).trim().slice(0, 1000) : '',
+      url: urlValida(x.url) ? String(x.url).trim().slice(0, 1000) : '',
       depois: idSeguro(x.depois),
+      tagClique: textoCurto(x.tagClique, 40),
     })).filter((x) => (x.tipo === 'link' ? x.url : true)),
     seguir: idSeguro(b.seguir),
     tag: textoCurto(b.tag, 40),
@@ -1335,7 +1376,7 @@ function limparAutomacao(a) {
     id: a.id || novoId(),
     nome: String(a.nome || 'Sem nome').slice(0, 80),
     ativa: a.ativa !== false,
-    gatilho: ['comentario', 'dm', 'story', 'mencao'].includes(a.gatilho) ? a.gatilho : 'comentario',
+    gatilho: ['comentario', 'dm', 'story', 'mencao', 'live'].includes(a.gatilho) ? a.gatilho : 'comentario',
     canal: a.gatilho === 'dm' && ['instagram', 'whatsapp', 'todos'].includes(a.canal) ? a.canal : 'instagram',
     palavras: lista(a.palavras),
     qualquer: !!a.qualquer,
@@ -1351,6 +1392,11 @@ function limparAutomacao(a) {
     perguntaColeta: String(a.perguntaColeta || ''),
     soSeguidores: !!a.soSeguidores,
     pularClientes: !!a.pularClientes,
+    etiquetaOrigem: !!a.etiquetaOrigem,
+    umaVezPorPost: !!a.umaVezPorPost,
+    soMencao: !!a.soMencao,
+    de: Number(a.de) || 0,
+    ate: Number(a.ate) || 0,
     mensagemSeguir: String(a.mensagemSeguir || '').slice(0, 640),
     botaoSeguir: String(a.botaoSeguir || '').slice(0, 20),
     tag: String(a.tag || '').trim().slice(0, 40),
@@ -1416,7 +1462,7 @@ async function rotas(req, res) {
       if (!acessoDa(uid).liberado) continue; // acesso terminou: o robô para até a pessoa assinar
       await comConta(uid, async () => {
         for (const mudanca of entrada.changes || []) {
-          if (mudanca.field === 'comments' || (mudanca.field === 'live_comments' && pode('lives'))) await aoComentar(mudanca.value || {}).catch((e) => console.error(e));
+          if (mudanca.field === 'comments' || (mudanca.field === 'live_comments' && pode('lives'))) await aoComentar(mudanca.value || {}, mudanca.field === 'live_comments').catch((e) => console.error(e));
           if (mudanca.field === 'mentions') await aoMencionar(mudanca.value || {}).catch((e) => console.error(e));
           if (mudanca.field === 'messages' && mudanca.value?.messaging_product === 'whatsapp' && pode('whatsapp')) {
             for (const ev of traduzirWhatsApp(mudanca.value)) await aoReceberMensagem(ev).catch((e) => console.error(e));
@@ -1736,6 +1782,25 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
       comConta(destino.id, () => registrar('conta', '', 'Conexões e dados recebidos da conta do administrador'));
       return json(res, 200, { ok: true, instagram: espaco(destino.id).conta.username || '' });
     }
+    // Instalar um pacote pronto (automações desligadas, variáveis, boas-vindas) na conta principal de um usuário
+    if (p === '/api/admin/instalar' && req.method === 'POST') {
+      const alvo = usuarios.usuarios[corpo.uid];
+      if (!alvo) return json(res, 400, { erro: 'Usuário não encontrado' });
+      const criadas = [], puladas = [];
+      comConta(alvo.id, () => {
+        if (corpo.variaveis) db.variaveis = { ...(db.variaveis || {}), ...corpo.variaveis };
+        if (corpo.boasVindas) db.boasVindas = { ativa: false, ...corpo.boasVindas };
+        for (const bruta of (corpo.automacoes || []).slice().reverse()) {
+          if (db.automacoes.some((x) => x.nome === bruta.nome)) { puladas.push(bruta.nome); continue; }
+          const a = limparAutomacao({ ...bruta, id: undefined, ativa: false });
+          if (a.blocos.length) a.mensagem = a.blocos[0].texto;
+          db.automacoes.unshift(a); criadas.unshift(a.nome);
+        }
+        registrar('pacote', '', `Pacote instalado: ${criadas.length} automações (desligadas)`);
+        salvar();
+      });
+      return json(res, 200, { criadas, puladas });
+    }
     if (p === '/api/admin/plano' && req.method === 'POST') {
       const u = usuarios.usuarios[corpo.uid];
       if (!u || u.admin) return json(res, 400, { erro: 'Cliente não encontrado' });
@@ -1793,6 +1858,7 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
       },
       boasVindas: db.boasVindas,
       falarComPessoa: db.falarComPessoa,
+      variaveis: db.variaveis || {},
       estatPosts: db.estatPosts,
       cakto: { ...db.cakto, segredo: undefined, temSegredo: !!db.cakto.segredo, url: (CFG.urlPublica || '') + '/cakto/' + uidAtual(), vendas: db.vendas.slice(0, 15).map((v) => ({ ...v, contatoNome: db.contatos[v.contato]?.username || '' })) },
       respostasProntas: db.respostasProntas,
@@ -1937,14 +2003,14 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
   }
 
   if (p === '/api/boas-vindas' && req.method === 'POST') {
-    db.boasVindas = { ativa: !!corpo.ativa, mensagem: String(corpo.mensagem || '') };
+    db.boasVindas = { ativa: !!corpo.ativa, mensagem: String(corpo.mensagem || ''), botaoTexto: String(corpo.botaoTexto || '').trim().slice(0, 20), botaoLink: urlValida(corpo.botaoLink) ? String(corpo.botaoLink).trim() : '' };
     salvar();
     return json(res, 200, db.boasVindas);
   }
 
   if (p === '/api/simular' && req.method === 'POST') {
     const tipo = corpo.gatilho || 'comentario';
-    const auto = db.automacoes.find((a) => a.ativa && a.gatilho === tipo && bateGatilho(a, corpo.texto));
+    const auto = db.automacoes.find((a) => ligada(a) && a.gatilho === tipo && bateGatilho(a, corpo.texto));
     return json(res, 200, { automacao: auto ? auto.nome : null });
   }
 
@@ -1994,6 +2060,15 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
     db.respostasProntas = (Array.isArray(corpo.lista) ? corpo.lista : []).slice(0, 50).map((r) => ({ titulo: String(r.titulo || '').trim().slice(0, 40), texto: String(r.texto || '').trim().slice(0, 1000) })).filter((r) => r.texto);
     salvar();
     return json(res, 200, db.respostasProntas);
+  }
+  if (p === '/api/variaveis' && req.method === 'POST') {
+    const v = {};
+    for (const [k, val] of Object.entries(corpo.variaveis || {}).slice(0, 40)) {
+      const nome = String(k).trim().toUpperCase().replace(/[^A-Z0-9_]/g, '_').slice(0, 30);
+      if (/^[A-Z][A-Z0-9_]{1,29}$/.test(nome)) v[nome] = String(val || '').trim().slice(0, 1000);
+    }
+    db.variaveis = v; salvar();
+    return json(res, 200, v);
   }
   if (p === '/api/cakto' && req.method === 'POST') {
     const ca = db.cakto;

@@ -1,0 +1,33 @@
+{
+  "variaveis": {
+    "LINK_CAPTURA": "",
+    "LINK_GRUPO": "https://chat.whatsapp.com/KLBvnw1NKLu7L4mmfCgQuP",
+    "LINK_MAPA": "https://ruby-vicuna-637.notion.site/Mapa-do-Produto-42c8beff349081679cd2e8784f27bbf2",
+    "LINK_VENDAS": ""
+  },
+  "boasVindas": {
+    "ativa": false,
+    "mensagem": "Oi, {nome}! Recebi sua mensagem e já te respondo pessoalmente.\nEnquanto isso, se você quer descobrir qual produto digital pode criar com o que já sabe, pega o meu Mapa do Produto 👇",
+    "botaoTexto": "Quero o Mapa",
+    "botaoLink": "{LINK_CAPTURA}"
+  },
+  "automacoes": [
+    { "nome": "7a · Carrinho aberto · Comentário", "gatilho": "comentario", "palavras": ["QUERO", "LINK", "COMPRAR", "VAGA", "PRODUTO", "LUCRATIVO"], "umaVezPorPost": true, "etiquetaOrigem": true, "de": 1797375600000, "ate": 1797649199000,
+      "blocos": [{ "id": "oferta", "nome": "Oferta", "texto": "{nome}, o Produto Lucrativo está aberto! 🚀\nPasso a passo guiado com IA para criar seu produto digital em até 7 dias, com 1 hora por dia. R$ 47, acesso na hora.\nO carrinho fecha dia 18/12.", "tag": "viu_oferta", "botoes": [{ "titulo": "Ver o Produto Lucrativo", "tipo": "link", "url": "{LINK_VENDAS}" }] }] },
+    { "nome": "7b · Carrinho aberto · Resposta ao Story", "gatilho": "story", "palavras": ["QUERO", "LINK", "COMPRAR", "VAGA", "PRODUTO", "LUCRATIVO"], "etiquetaOrigem": true, "de": 1797375600000, "ate": 1797649199000,
+      "blocos": [{ "id": "oferta", "nome": "Oferta", "texto": "{nome}, o Produto Lucrativo está aberto! 🚀\nPasso a passo guiado com IA para criar seu produto digital em até 7 dias, com 1 hora por dia. R$ 47, acesso na hora.\nO carrinho fecha dia 18/12.", "tag": "viu_oferta", "botoes": [{ "titulo": "Ver o Produto Lucrativo", "tipo": "link", "url": "{LINK_VENDAS}" }] }] },
+    { "nome": "7c · Carrinho aberto · Direct", "gatilho": "dm", "canal": "instagram", "palavras": ["QUERO", "LINK", "COMPRAR", "VAGA", "PRODUTO", "LUCRATIVO"], "etiquetaOrigem": true, "de": 1797375600000, "ate": 1797649199000,
+      "blocos": [{ "id": "oferta", "nome": "Oferta", "texto": "{nome}, o Produto Lucrativo está aberto! 🚀\nPasso a passo guiado com IA para criar seu produto digital em até 7 dias, com 1 hora por dia. R$ 47, acesso na hora.\nO carrinho fecha dia 18/12.", "tag": "viu_oferta", "botoes": [{ "titulo": "Ver o Produto Lucrativo", "tipo": "link", "url": "{LINK_VENDAS}" }] }] },
+    { "nome": "1 · Mapa · Comentário em post ou Reels", "gatilho": "comentario", "palavras": ["GRUPO", "MAPA", "QUERO", "PRODUTO", "LUCRATIVO", "VIP", "LINK", "EU"], "umaVezPorPost": true, "etiquetaOrigem": true,
+      "respostasPublicas": ["Te mandei no Direct, {nome}! 📩", "Enviado! Olha seu Direct 🧭", "Pronto, chegou aí no Direct!"],
+      "blocos": [{ "id": "mapa", "nome": "Mapa do Produto", "texto": "Oi, {nome}! Aqui está o seu Mapa do Produto 🧭\nSão 15 perguntas e um prompt pronto: você responde, cola na IA e recebe 3 ideias de produto digital feitas para você.\nToca no botão, faz seu cadastro e acessa na hora 👇", "tag": "lead_mapa", "botoes": [{ "titulo": "Quero o Mapa", "tipo": "link", "url": "{LINK_CAPTURA}", "tagClique": "clicou_captura" }], "lembrete": { "horas": 3, "texto": "{nome}, conseguiu pegar o seu Mapa do Produto? Leva uns 20 minutos e já te mostra 3 ideias de produto. O link continua aqui 👇" } }] },
+    { "nome": "2 · Mapa · Resposta ao Story", "gatilho": "story", "palavras": ["GRUPO", "MAPA", "QUERO", "PRODUTO", "LUCRATIVO", "VIP", "LINK", "EU"], "etiquetaOrigem": true,
+      "blocos": [{ "id": "mapa", "nome": "Mapa do Produto", "texto": "Oi, {nome}! Aqui está o seu Mapa do Produto 🧭\nSão 15 perguntas e um prompt pronto: você responde, cola na IA e recebe 3 ideias de produto digital feitas para você.\nToca no botão, faz seu cadastro e acessa na hora 👇", "tag": "lead_mapa", "botoes": [{ "titulo": "Quero o Mapa", "tipo": "link", "url": "{LINK_CAPTURA}", "tagClique": "clicou_captura" }], "lembrete": { "horas": 3, "texto": "{nome}, conseguiu pegar o seu Mapa do Produto? Leva uns 20 minutos e já te mostra 3 ideias de produto. O link continua aqui 👇" } }] },
+    { "nome": "3 · Mapa · Menção no Story", "gatilho": "story", "mencao": true, "soMencao": true, "palavras": [], "etiquetaOrigem": true,
+      "blocos": [{ "id": "mencao", "nome": "Agradecimento", "texto": "Valeu por me marcar, {nome}! 🙌\nComo agradecimento, aqui está o meu Mapa do Produto: 15 perguntas + um prompt que te mostra 3 ideias de produto digital.", "tag": "lead_mapa", "botoes": [{ "titulo": "Quero o Mapa", "tipo": "link", "url": "{LINK_CAPTURA}", "tagClique": "clicou_captura" }] }] },
+    { "nome": "4 · Mapa · Comentário na Live", "gatilho": "live", "palavras": ["GRUPO", "MAPA", "QUERO", "PRODUTO", "LUCRATIVO", "VIP", "LINK", "EU"], "umaVezPorPost": true, "etiquetaOrigem": true,
+      "blocos": [{ "id": "live", "nome": "Na Live", "texto": "{nome}, que bom que você está na live! Aqui está o que eu prometi 👇\nMapa do Produto: 15 perguntas + prompt para descobrir 3 ideias de produto digital.\nE entra no grupo VIP: é lá que o Produto Lucrativo abre dia 15/12 às 20h.", "tag": "lead_mapa", "botoes": [{ "titulo": "Quero o Mapa", "tipo": "link", "url": "{LINK_CAPTURA}", "tagClique": "clicou_captura" }, { "titulo": "Entrar no grupo VIP", "tipo": "link", "url": "{LINK_GRUPO}" }] }] },
+    { "nome": "5 · Mapa · Palavra-chave no Direct", "gatilho": "dm", "canal": "instagram", "palavras": ["GRUPO", "MAPA", "QUERO", "PRODUTO", "LUCRATIVO", "VIP", "LINK", "EU"], "etiquetaOrigem": true,
+      "blocos": [{ "id": "mapa", "nome": "Mapa do Produto", "texto": "Oi, {nome}! Aqui está o seu Mapa do Produto 🧭\nSão 15 perguntas e um prompt pronto: você responde, cola na IA e recebe 3 ideias de produto digital feitas para você.\nToca no botão, faz seu cadastro e acessa na hora 👇", "tag": "lead_mapa", "botoes": [{ "titulo": "Quero o Mapa", "tipo": "link", "url": "{LINK_CAPTURA}", "tagClique": "clicou_captura" }], "lembrete": { "horas": 3, "texto": "{nome}, conseguiu pegar o seu Mapa do Produto? Leva uns 20 minutos e já te mostra 3 ideias de produto. O link continua aqui 👇" } }] }
+  ]
+}

@@ -763,6 +763,69 @@ servidor.listen(0, async () => {
   ok(prova.previa && prova.depoimentos.some((d) => /MODELO/.test(d.texto)), 'administrador vê a prévia com os modelos');
   ok(!JSON.parse((await req('GET', '/api/publico/prova?previa=1', null, HP)).body).previa, 'cliente não vê a prévia');
 
+  console.log('\n— 38. Pacote de lançamento (variáveis, Live, origem, agenda, boas-vindas)');
+  const donoAntigo178414 = _interno.usuarios.indice.ig['178414'];
+  _interno.usuarios.indice.ig['178414'] = 'u_admin'; // o Instagram de teste volta para a conta do administrador neste bloco
+  const kit = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'docs', 'pacote-lancamento-produto-lucrativo.json'), 'utf8'));
+  ok((await req('POST', '/api/admin/instalar', { uid: 'u_admin', ...kit }, HP)).status === 403, 'só o administrador instala pacote');
+  r = await req('POST', '/api/admin/instalar', { uid: 'u_admin', ...kit }, H);
+  est = JSON.parse((await req('GET', '/api/estado', null, H)).body);
+  const kitAutos = est.automacoes.filter((a) => /^\d[a-c]? · /.test(a.nome));
+  ok(JSON.parse(r.body).criadas.length === 8 && kitAutos.length === 8 && kitAutos.every((a) => !a.ativa) && est.automacoes[0].nome.startsWith('7a'), 'instala as 8 automações desligadas, com o carrinho (7) na frente');
+  ok(est.variaveis.LINK_GRUPO.includes('chat.whatsapp.com') && est.boasVindas.botaoLink === '{LINK_CAPTURA}' && !est.boasVindas.ativa, 'variáveis e boas-vindas (desligada) instaladas');
+  ok(JSON.parse((await req('POST', '/api/admin/instalar', { uid: 'u_admin', ...kit }, H)).body).puladas.length === 8, 'instalar de novo não duplica');
+  await req('POST', '/api/variaveis', { variaveis: { ...est.variaveis, LINK_CAPTURA: 'https://captura.exemplo/mapa' } }, H);
+  const ligar = async (prefixo, extra = {}) => { const a = JSON.parse((await req('GET', '/api/estado', null, H)).body).automacoes.find((x) => x.nome.startsWith(prefixo)); return req('POST', '/api/automacoes', { ...a, ativa: true, ...extra }, H); };
+  await ligar('1 ·');
+  const comR = (cid, from, media, tipo, field = 'comments') => JSON.stringify({ object: 'instagram', entry: [{ id: '178414', changes: [{ field, value: { from: { id: from, username: 'u' + from }, comment_id: cid, text: 'quero o mapa', media: { id: media, media_product_type: tipo } } }] }] });
+  chamadas.length = 0;
+  await envia(comR('K1', '880', 'REEL1', 'REELS'));
+  const dm880 = chamadas.find((c) => c.p.endsWith('/messages') && c.corpo?.recipient?.comment_id === 'K1');
+  const btMapa = dm880?.corpo.message.attachment?.payload.buttons[0];
+  ok(dm880 && /^Oi[,!]/.test(dm880.corpo.message.attachment.payload.text) && destinoReal(btMapa.url) === 'https://captura.exemplo/mapa', 'comentário: manda o Mapa com o link da variável {LINK_CAPTURA}');
+  ok(chamadas.some((c) => c.p.endsWith('/replies')) && _interno.db.contatos['880'].tags.includes('lead_mapa') && _interno.db.contatos['880'].tags.includes('origem_reels'), 'responde em público e etiqueta lead_mapa + origem_reels');
+  chamadas.length = 0;
+  await envia(comR('K2', '880', 'REEL1', 'REELS'));
+  ok(!chamadas.some((c) => c.p.endsWith('/messages')), 'mesma pessoa, mesma publicação: não responde de novo');
+  await req('GET', new URL(btMapa.url).pathname, null, {});
+  ok(_interno.db.contatos['880'].tags.includes('clicou_captura'), 'clicou no botão: etiqueta clicou_captura');
+  await ligar('4 ·');
+  chamadas.length = 0;
+  await envia(comR('L1', '883', 'LIVE1', '', 'live_comments'));
+  const dmLive = chamadas.find((c) => c.p.endsWith('/messages') && c.corpo?.recipient?.comment_id === 'L1');
+  const btsLive = dmLive?.corpo.message.attachment?.payload.buttons || [];
+  ok(dmLive?.corpo.message.attachment.payload.text.includes('que bom que você está na live') && btsLive.length >= 2 && destinoReal(btsLive[1].url).includes('chat.whatsapp.com') && _interno.db.contatos['883'].tags.includes('origem_live'), 'comentário na Live: mensagem da Live, 2 botões, origem_live');
+  // Agenda do carrinho (15/12 20h a 18/12 23h59): fora das datas não responde
+  await ligar('7c');
+  const dmK = (id, text) => JSON.stringify({ object: 'instagram', entry: [{ id: '178414', messaging: [{ sender: { id }, recipient: { id: '178414' }, message: { mid: 'k' + Math.random(), text } }] }] });
+  chamadas.length = 0;
+  await envia(dmK('884', 'comprar'));
+  ok(!msgsPara('884').some((c) => c.corpo.message.text?.includes('está aberto') || c.corpo.message.attachment?.payload.text?.includes('está aberto')), 'carrinho fora das datas: não responde');
+  await ligar('7c', { de: Date.now() - 60000 });
+  chamadas.length = 0;
+  await envia(dmK('884', 'comprar'));
+  const of = msgsPara('884').find((c) => (c.corpo.message.text || c.corpo.message.attachment?.payload.text || '').includes('está aberto'));
+  ok(of && !(of.corpo.message.attachment?.payload.buttons || []).some((b) => b.title === 'Ver o Produto Lucrativo') && _interno.db.historico.some((h) => /variável\) está vazio/.test(h.texto)), 'dentro das datas responde; {LINK_VENDAS} vazio: botão não vai e fica avisado');
+  // Menção no Story: só a automação 3
+  await ligar('3 ·'); await ligar('2 ·');
+  chamadas.length = 0;
+  await envia(JSON.stringify({ object: 'instagram', entry: [{ id: '178414', messaging: [{ sender: { id: '885' }, recipient: { id: '178414' }, message: { mid: 'sm1', attachments: [{ type: 'story_mention', payload: { url: 'x' } }] } }] }] }));
+  ok(msgsPara('885').some((c) => (c.corpo.message.attachment?.payload.text || '').startsWith('Valeu por me marcar')), 'menção no Story: agradecimento da automação 3');
+  chamadas.length = 0;
+  await envia(JSON.stringify({ object: 'instagram', entry: [{ id: '178414', messaging: [{ sender: { id: '886' }, recipient: { id: '178414' }, message: { mid: 'sr1', text: 'quero o mapa', reply_to: { story: { id: 'st1' } } } }] }] }));
+  ok(msgsPara('886').some((c) => (c.corpo.message.attachment?.payload.text || '').startsWith('Oi! Aqui está')) && _interno.db.contatos['886'].tags.includes('origem_story'), 'resposta ao Story: Mapa da automação 2 + origem_story');
+  // Boas-vindas com botão, sem repetir em 7 dias
+  await req('POST', '/api/boas-vindas', { ...JSON.parse((await req('GET', '/api/estado', null, H)).body).boasVindas, ativa: true }, H);
+  chamadas.length = 0;
+  await envia(dmK('887', 'oi, tudo bem?'));
+  const bv = msgsPara('887')[0];
+  ok(bv && (bv.corpo.message.attachment?.payload.buttons || [])[0]?.title === 'Quero o Mapa', 'boas-vindas com o botão "Quero o Mapa"');
+  chamadas.length = 0;
+  await envia(dmK('887', 'alô?'));
+  ok(!msgsPara('887').length, 'não manda boas-vindas de novo');
+  await req('POST', '/api/boas-vindas', { mensagem: 'x', ativa: false }, H);
+  _interno.usuarios.indice.ig['178414'] = donoAntigo178414;
+
   await espera(500); // deixa o sistema terminar de salvar
   servidor.close(); fs.rmSync(dir, { recursive: true, force: true });
   console.log(process.exitCode ? '\nAlgum teste falhou.' : '\nTodos os testes passaram.');
