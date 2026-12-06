@@ -1,4 +1,20 @@
-# Onde paramos (atualizado em 05/12/2026, noite)
+# Onde paramos (atualizado em 06/12/2026)
+
+## Planos e cobrança (06/12/2026)
+- Essencial R$ 37/mês, Pro R$ 67/mês (anual R$ 53,60/mês), Business R$ 97/mês (anual R$ 77,60/mês).
+- Links da Cakto (deduzidos pela ordem da mensagem; CONFERIR clicando em cada botão do site):
+  - 53gmfp7 = Essencial mensal
+  - 32bbefx = Pro mensal
+  - ycbifhe = Pro anual
+  - 3f64t2v_1416570 = Business mensal
+  - veoj6m2 = Business anual
+- Conta nova: 45 dias de uso sem pagar (não anunciado). Depois, o painel mostra a tela de planos e o robô para até assinar.
+  - Contas que já existiam ganharam 45 dias a partir de 06/12.
+- Limites (base ManyChat): 250 / 2.500 / 7.500 contatos ativos por mês. O administrador não tem limite.
+- Plano libera sozinho quando a venda chega na Cakto da conta do ADMINISTRADOR:
+  - Falta o Rodrigo criar na Cakto um webhook para /cakto/u_admin, com os 5 produtos.
+  - E colar a chave em adm@ → Ajustes → Vendas (Cakto).
+  - O plano é encontrado pelo e-mail da compra. Quem compra antes de criar a conta recebe o plano ao criar.
 
 ## Resumo de 05/12/2026 (leia primeiro)
 

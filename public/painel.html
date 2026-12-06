@@ -282,6 +282,22 @@
   .venda .v { text-align:right; flex:none; }
   .pill.cliente { background:rgba(37,211,102,.16); color:#128C4A; }
 
+  /* ---------- Acesso terminou: escolher plano ---------- */
+  .tela-plano { position:fixed; inset:0; z-index:16; background:var(--bg); overflow-y:auto; display:none; }
+  .tela-plano.aberta { display:block; }
+  .tp-corpo { max-width:760px; margin:0 auto; padding:calc(env(safe-area-inset-top) + 24px) 20px 60px; }
+  .tp-planos { display:grid; gap:12px; }
+  .tp-plano { display:flex; flex-direction:column; gap:4px; padding:18px; border-radius:20px; background:var(--card); border:1px solid var(--linha); box-shadow:var(--sombra-card); color:var(--texto); text-decoration:none; }
+  .tp-plano.dest { border:2px solid var(--destaque); }
+  .tp-plano b { font:800 20px var(--titulo); }
+  .tp-preco { font:800 30px var(--titulo); letter-spacing:-.02em; } .tp-preco small { font:600 14px var(--corpo); margin-left:3px; }
+  .tp-plano > small { color:var(--suave); }
+  .tp-plano .btn { margin-top:10px; } .tp-plano .tg { align-self:flex-start; }
+  @media (min-width:760px) { .tp-planos { grid-template-columns:repeat(3,1fr); } }
+  .limite-barra { height:6px; border-radius:99px; background:var(--cinza); overflow:hidden; margin-top:8px; }
+  .limite-barra i { display:block; height:100%; background:var(--destaque); }
+  .limite-barra.cheio i { background:#E5484D; }
+
   /* ---------- Minhas contas ---------- */
   .topo-esq { display:flex; align-items:center; gap:12px; min-width:0; }
   .conta-chip { display:flex; align-items:center; gap:8px; max-width:260px; background:var(--card); border:1px solid var(--linha); border-radius:99px; padding:4px 12px 4px 4px; color:var(--texto); font:600 14px var(--corpo); cursor:pointer; min-width:0; }
@@ -848,6 +864,22 @@
   </div>
 </div>
 
+<div class="tela-plano" id="telaPlano">
+  <div class="tp-corpo">
+    <img id="logoPlano" src="/marca/logo-linha-claro.svg" alt="Direct Lucrativo" style="height:26px">
+    <h1 class="tc-titulo" style="margin:28px 0 8px">Continue vendendo pelo direct</h1>
+    <p class="dica" style="font-size:16px;margin:0 0 6px">Seu acesso ao Direct Lucrativo terminou. Escolha um plano para as suas automações voltarem a responder.</p>
+    <p class="dica" style="font-size:14px;margin:0 0 20px">Use no pagamento o mesmo e-mail da sua conta: <b id="tpEmail"></b>. O plano libera sozinho em alguns minutos.</p>
+    <div class="tp-planos">
+      <a class="tp-plano" href="https://pay.cakto.com.br/53gmfp7" target="_blank" rel="noopener"><b>Essencial</b><span class="tp-preco">R$ 37,00<small>/mês</small></span><small>Até 250 contatos ativos por mês</small><span class="btn sec">Assinar Essencial</span></a>
+      <a class="tp-plano dest" href="https://pay.cakto.com.br/32bbefx" target="_blank" rel="noopener"><span class="tg">Recomendado</span><b>Pro</b><span class="tp-preco">R$ 67,00<small>/mês</small></span><small>Até 2.500 contatos · coleta, Story, etiquetas</small><span class="btn">Assinar Pro</span></a>
+      <a class="tp-plano" href="https://pay.cakto.com.br/3f64t2v_1416570" target="_blank" rel="noopener"><b>Business</b><span class="tp-preco">R$ 97,00<small>/mês</small></span><small>Até 7.500 contatos · WhatsApp, disparo</small><span class="btn sec">Assinar Business</span></a>
+    </div>
+    <p class="dica" style="margin-top:14px">Prefere pagar por ano com 20% off? <a href="/vendas#planos" target="_blank" rel="noopener">Ver planos anuais</a></p>
+    <div class="linha" style="margin-top:22px;gap:10px"><button class="btn" onclick="location.reload()">Já paguei, atualizar</button><button class="btn sec" onclick="sair()">Sair</button></div>
+  </div>
+</div>
+
 <div class="tela-contas" id="telaContas">
   <div class="tc-topo"><img id="logoContas" src="/marca/logo-linha-claro.svg" alt="Direct Lucrativo"><div class="linha" style="gap:8px;flex-wrap:nowrap"><button class="btn sec mini" id="tcVoltar" onclick="fecharContas()">Voltar ao painel</button><button class="btn sec mini" onclick="sair()">Sair</button></div></div>
   <div class="tc-corpo">
@@ -932,7 +964,12 @@ function desenharInicio() {
   // Dia a dia
   $('blocoDia').classList.toggle('oculto', !E.automacoes.length);
   const n = E.numeros, esp = E.precisaDeVoce || 0;
+  const lim = E.limite || {};
+  const pct = lim.contatos ? lim.usados / lim.contatos : 0;
+  const avisoLimite = lim.contatos && pct >= 0.7 ? `<div class="card" style="margin-top:12px"><b>${lim.usados} de ${lim.contatos} contatos ativos este mês</b><div class="limite-barra ${pct >= 1 ? 'cheio' : ''}"><i style="width:${Math.min(100, Math.round(pct * 100))}%"></i></div><div class="dica">${pct >= 1 ? 'Limite do plano atingido: contatos novos só recebem resposta no próximo mês.' : 'Perto do limite do seu plano.'} <a href="/vendas#planos" target="_blank" rel="noopener">Ver planos</a></div></div>` : '';
   $('tiles').innerHTML = `<div class="tile"><b>${n.contatos7 || 0}</b><small>contatos novos</small></div><div class="tile ${esp ? 'alerta' : ''}"><b>${esp}</b><small>esperando você</small></div><div class="tile"><b>${reaisCurto(n.vendasValor7)}</b><small>em vendas${n.vendas7 ? ' (' + n.vendas7 + ')' : ''}</small></div>`;
+  document.getElementById('avisoLimite')?.remove();
+  if (avisoLimite) $('tiles').insertAdjacentHTML('afterend', `<div id="avisoLimite">${avisoLimite}</div>`);
   $('destaqueEspera').classList.toggle('oculto', !esp);
   $('destaqueTxt').textContent = esp === 1 ? '1 pessoa quer falar com você' : `${esp} pessoas querem falar com você`;
   desenharResultadosPosts();
@@ -1100,7 +1137,7 @@ async function abrirContas(primeiraVez) {
   $('telaContas').classList.add('aberta'); document.body.style.overflow = 'hidden';
 }
 function fecharContas() { $('telaContas').classList.remove('aberta'); document.body.style.overflow = ''; sessionStorage.setItem('contaEscolhida', '1'); }
-const PLANO_CURTO = { gratis: 'Grátis', pro: 'Pro', business: 'Business' };
+const PLANO_CURTO = { gratis: 'Essencial', essencial: 'Essencial', pro: 'Pro', business: 'Business' };
 function desenharContas() {
   const q = ($('tcBusca').value || '').toLowerCase();
   const ocultas = contasLista.filter((c) => c.oculta).length;
@@ -1373,6 +1410,10 @@ document.querySelectorAll('[data-aj]').forEach((el) => el.classList.add('aj-fora
 
 async function carregar() {
   try { E = await api('/api/estado'); } catch { return; }
+  // Acesso terminou (fim do período de uso ou plano cancelado): só a tela de planos
+  const fechado = E.acesso && !E.acesso.liberado && !E.usuario?.admin;
+  $('telaPlano').classList.toggle('aberta', !!fechado);
+  if (fechado) { $('tpEmail').textContent = E.usuario?.email || ''; if (document.documentElement.getAttribute('data-tema') === 'escuro') $('logoPlano').src = '/marca/logo-linha-escuro.svg'; }
   $('login').classList.add('oculto'); $('app').classList.remove('oculto');
   desenharContaTopo();
   $('contaTopo').textContent = E.conta.username ? '@' + E.conta.username : 'conta não conectada';
@@ -1876,7 +1917,7 @@ async function testarIntegracao() {
 
 // ---- Planos: cadeados ----
 const PLANO_DO_RECURSO = { fluxoLongo: 'Pro', lembretes: 'Pro', coleta: 'Pro', story: 'Pro', mencao: 'Pro', lives: 'Pro', etiquetas: 'Pro', planilha: 'Pro', metricas: 'Pro', seguidores: 'Pro', proximoPost: 'Pro', perfilDirect: 'Pro', linksCodigo: 'Pro', whatsapp: 'Business', disparo: 'Business', integracoes: 'Business' };
-const NOME_PLANO = { gratis: 'Plano Grátis', pro: 'Plano Pro', business: 'Plano Business' };
+const NOME_PLANO = { gratis: 'Plano Essencial', essencial: 'Plano Essencial', pro: 'Plano Pro', business: 'Plano Business' };
 const libera = (r) => !E || !E.recursos || E.recursos[r] !== false;
 function travarOpcao(el, recurso, textoOriginal) {
   if (!el) return;
@@ -1924,7 +1965,7 @@ async function carregarClientes() {
   try {
     const lista = await api('/api/admin/clientes');
     $('tabClientes').innerHTML = lista.length ? lista.map((c) => `<tr><td><b>${esc(c.nome)}</b><div class="dica" style="margin:0">${esc(c.email)}</div></td><td>${c.instagram ? '@' + esc(c.instagram) : '—'}</td><td>${c.automacoes}</td><td>${c.contatos}</td><td>${new Date(c.criadoEm).toLocaleDateString('pt-BR')}</td>
-      <td><select onchange="trocarPlano('${c.id}', this.value)" style="width:auto">${['gratis', 'pro', 'business'].map((pl) => `<option value="${pl}" ${pl === c.plano ? 'selected' : ''}>${{ gratis: 'Grátis', pro: 'Pro', business: 'Business' }[pl]}</option>`).join('')}</select></td>
+      <td><select onchange="trocarPlano('${c.id}', this.value)" style="width:auto">${['gratis', 'essencial', 'pro', 'business'].map((pl) => `<option value="${pl}" ${pl === c.plano ? 'selected' : ''}>${{ gratis: 'Período de uso' + (c.testeAte ? ' (até ' + new Date(c.testeAte).toLocaleDateString('pt-BR') + ')' : ''), essencial: 'Essencial', pro: 'Pro', business: 'Business' }[pl]}</option>`).join('')}</select></td>
       <td>${!c.instagram && !c.automacoes && !c.contatos ? `<button class="btn sec" style="min-height:36px;padding:0 12px;font-size:13px" onclick="transferirPara('${c.id}', '${esc(c.email)}')">Transferir meus dados</button>` : ''}</td></tr>`).join('') : '<tr><td colspan="7" class="vazio">Nenhum cliente ainda.</td></tr>';
   } catch (e) { toast(e.message); }
 }

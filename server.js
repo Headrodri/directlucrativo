@@ -126,6 +126,7 @@ function carregarUsuarios() {
   }
   u.usuarios ||= {}; u.sessoes ||= {}; u.indice ||= { ig: {}, wa: {} };
   u.espacos ||= {}; // contas extras criadas por um usuário: id -> { id, nome, dono, criadoEm }
+  for (const x of Object.values(u.usuarios)) if (!x.admin && !x.testeAte) x.testeAte = Math.max((x.criadoEm || 0), Date.now()) + 45 * 864e5;
   return u;
 }
 let usuarios = carregarUsuarios();
@@ -254,8 +255,66 @@ function emitirEvento(evento, contato, extras = {}) {
 }
 
 // ---------- Planos: Grátis (Essencial) < Pro < Business. O administrador tem tudo. ----------
-const ORDEM_PLANOS = { gratis: 0, pro: 1, business: 2 };
-const NOME_PLANO = { gratis: 'Grátis', pro: 'Pro', business: 'Business' };
+// "gratis" = conta nova no período de uso; depois disso o Essencial (R$ 37) é pago. Mesmas funções.
+const ORDEM_PLANOS = { gratis: 0, essencial: 0, pro: 1, business: 2 };
+const NOME_PLANO = { gratis: 'Essencial', essencial: 'Essencial', pro: 'Pro', business: 'Business' };
+const DIAS_DE_USO = 45; // conta nova usa sem pagar por 45 dias (não é anunciado)
+// Limites de contatos ativos por mês (base: ManyChat Essential 250, Pro 2.500, Business 7.500)
+const LIMITE_CONTATOS = { gratis: 250, essencial: 250, pro: 2500, business: 7500 };
+// Links da Cakto de cada plano do Direct Lucrativo (código do checkout -> plano)
+const PLANOS_CAKTO = { '53gmfp7': 'essencial', '32bbefx': 'pro', ycbifhe: 'pro', '3f64t2v': 'business', veoj6m2: 'business' };
+// O acesso da conta (ou da conta extra, pelo dono) está liberado?
+function acessoDa(uid) {
+  const u = usuarios.usuarios[donoDoEspaco(uid)];
+  if (!u || u.admin || u.plano !== 'gratis' && ORDEM_PLANOS[u.plano] !== undefined) return { liberado: true };
+  const ate = u.testeAte || (u.criadoEm || Date.now()) + DIAS_DE_USO * 864e5;
+  return { liberado: Date.now() < ate, ate };
+}
+const mesAtual = () => new Date().toISOString().slice(0, 7);
+// Conta o contato no mês; se o plano já chegou no limite, quem é novo no mês não recebe automação
+function cabeNoLimite(contato) {
+  const mes = mesAtual();
+  if (contato.mesAtivo === mes) return true;
+  const u = usuarios.usuarios[donoDoEspaco(uidAtual())];
+  const limite = u?.admin ? Infinity : LIMITE_CONTATOS[planoAtual()] || 250;
+  if (db.ativosMes?.mes !== mes) db.ativosMes = { mes, n: 0, avisado: false };
+  if (db.ativosMes.n >= limite) {
+    if (!db.ativosMes.avisado) { db.ativosMes.avisado = true; registrar('limite', '', `Chegou no limite de ${limite} contatos ativos do mês no plano ${NOME_PLANO[planoAtual()]}. Contatos novos só recebem resposta no próximo mês ou mudando de plano.`); }
+    salvar();
+    return false;
+  }
+  db.ativosMes.n++; contato.mesAtivo = mes; salvar();
+  return true;
+}
+// Venda de um plano do Direct Lucrativo (aviso da Cakto na conta do administrador)
+function planoDaVenda(v) {
+  const codigo = Object.keys(PLANOS_CAKTO).find((c) => v.oferta === c || v.link.includes('/' + c) || v.oferta.startsWith(c));
+  if (codigo) return PLANOS_CAKTO[codigo];
+  const n = (v.produto || '').toLowerCase();
+  return /business/.test(n) ? 'business' : /\bpro\b/.test(n) ? 'pro' : /essencial/.test(n) ? 'essencial' : '';
+}
+function aplicarPlanoVendido(v) {
+  if (!usuarios.usuarios[donoDoEspaco(uidAtual())]?.admin || !v.email) return;
+  const plano = planoDaVenda(v);
+  if (!plano) return;
+  const u = usuarioPorEmail(v.email);
+  const libera = ['purchase_approved', 'subscription_renewed', 'subscription_created', 'subscription_reactivated'].includes(v.evento);
+  const tira = ['refund', 'chargeback', 'subscription_canceled'].includes(v.evento);
+  if (!libera && !tira) return;
+  if (!u) { // comprou antes de criar a conta: vale quando ela for criada com esse e-mail
+    usuarios.planosPendentes ||= {};
+    if (libera) usuarios.planosPendentes[v.email] = plano; else delete usuarios.planosPendentes[v.email];
+    salvarUsuarios();
+    registrar('plano', v.email, libera ? `Comprou o ${NOME_PLANO[plano]} antes de criar a conta: libera quando ela entrar` : 'Cancelou antes de criar a conta');
+    return;
+  }
+  if (u.admin) return;
+  if (libera) u.plano = plano;
+  else if (u.plano === plano) u.plano = 'gratis';
+  u.planoAtualizadoEm = Date.now();
+  salvarUsuarios();
+  registrar('plano', u.email, libera ? `${u.nome} agora está no plano ${NOME_PLANO[plano]} (Cakto)` : `${u.nome} saiu do plano ${NOME_PLANO[plano]} (${v.evento})`);
+}
 function planoAtual() {
   const u = usuarios.usuarios[donoDoEspaco(uidAtual())];
   return !u ? 'gratis' : u.admin ? 'business' : ORDEM_PLANOS[u.plano] !== undefined ? u.plano : 'gratis';
@@ -468,6 +527,7 @@ async function pedirParaSeguir(auto, contato, destino, primeiraVez) {
 async function iniciarAutomacao(auto, contato, destino) {
   destino.fluxo = destino.fluxo || auto.nome;
   if (contato.roboPausado && !destino.manual) return; // você está atendendo essa pessoa
+  if (!destino.manual && !cabeNoLimite(contato)) return;
   if (auto.pularClientes && contato.cliente && !destino.manual) { registrar('pulado', contato.username, 'Já é cliente: a automação não manda para quem já comprou', auto.nome); return; }
   if (!auto.soSeguidores || !pode('seguidores')) return dispararAutomacao(auto, contato, destino);
   if (destino.commentId) return pedirParaSeguir(auto, contato, destino, true); // no comentário ainda não dá para conferir
@@ -610,6 +670,7 @@ async function cuidarDosLembretes() {
       db.lembretes = db.lembretes.filter((l) => l.quando > agora);
       salvar();
       for (const l of vencidos) {
+        if (!acessoDa(uid).liberado) { db.lembretes = []; salvar(); break; }
         const auto = db.automacoes.find((a) => a.id === l.a), bloco = blocoPorId(auto, l.b), contato = db.contatos[l.c];
         if (!auto?.ativa || !bloco || !contato || contato.roboPausado) continue;
         if (agora > (contato.ultimaMensagem || 0) + JANELA_24H - 60e3) { registrar('lembrete', contato.username, 'Não enviado: passou das 24h da última mensagem', auto.nome); continue; }
@@ -673,6 +734,7 @@ async function aoReceberCakto(corpo) {
   const chave = v.evento + ':' + (v.id || `${v.email}:${v.oferta}:${v.quando}`);
   if (db.vendasIds.includes(chave)) return 'repetido';
   db.vendasIds.push(chave); if (db.vendasIds.length > 1000) db.vendasIds.splice(0, db.vendasIds.length - 1000);
+  try { aplicarPlanoVendido(v); } catch (e) { console.error('Plano pela Cakto:', e); }
   const c = contatoDaVenda(v);
   db.vendas.unshift({ ...v, contato: c?.id || '', em: Date.now() });
   db.vendas.length = Math.min(db.vendas.length, 300);
@@ -1352,6 +1414,7 @@ async function rotas(req, res) {
     for (const entrada of corpo.entry || []) {
       const uid = donoDoAviso(corpo, entrada);
       if (!uid) { console.warn('Aviso de uma conta que não está no Direct Lucrativo:', entrada.id); continue; }
+      if (!acessoDa(uid).liberado) continue; // acesso terminou: o robô para até a pessoa assinar
       await comConta(uid, async () => {
         for (const mudanca of entrada.changes || []) {
           if (mudanca.field === 'comments' || (mudanca.field === 'live_comments' && pode('lives'))) await aoComentar(mudanca.value || {}).catch((e) => console.error(e));
@@ -1480,7 +1543,9 @@ async function rotas(req, res) {
       if (senha.length < 8) return json(res, 400, { erro: 'A senha precisa ter pelo menos 8 caracteres' });
       if (usuarioPorEmail(email)) return json(res, 400, { erro: 'Já existe uma conta com esse e-mail. Use "Entrar".' });
       const uid = 'u_' + crypto.randomBytes(6).toString('hex');
-      usuarios.usuarios[uid] = { id: uid, nome, email, senha: resumoSenha(senha), plano: 'gratis', admin: false, criadoEm: agora };
+      const pendente = usuarios.planosPendentes?.[email];
+      usuarios.usuarios[uid] = { id: uid, nome, email, senha: resumoSenha(senha), plano: pendente || 'gratis', admin: false, criadoEm: agora, testeAte: agora + DIAS_DE_USO * 864e5 };
+      if (pendente) delete usuarios.planosPendentes[email];
       espacos.set(uid, normalizarEspaco({}));
       salvarConta(uid);
       salvarUsuarios();
@@ -1600,7 +1665,7 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
     if (p === '/api/admin/clientes') {
       const lista = Object.values(usuarios.usuarios).filter((u) => !u.admin).map((u) => {
         const e = espaco(u.id);
-        return { ...usuarioPublico(u), criadoEm: u.criadoEm, instagram: e.conta.username || '', whatsapp: e.canais.whatsapp.numero || '', automacoes: e.automacoes.length, contatos: Object.keys(e.contatos).length };
+        return { ...usuarioPublico(u), criadoEm: u.criadoEm, testeAte: u.testeAte || 0, instagram: e.conta.username || '', whatsapp: e.canais.whatsapp.numero || '', automacoes: e.automacoes.length, contatos: Object.keys(e.contatos).length };
       }).sort((a, b) => b.criadoEm - a.criadoEm);
       return json(res, 200, lista);
     }
@@ -1699,6 +1764,8 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
       contaAtiva: { id: uidAtual(), nome: nomeDaConta(uidAtual()), principal: uidAtual() === uidLogado },
       totalContas: contasDoUsuario(usuarios.usuarios[uidLogado]).length,
       plano: planoAtual(),
+      acesso: acessoDa(uidAtual()),
+      limite: { contatos: usuarios.usuarios[donoDoEspaco(uidAtual())]?.admin ? 0 : LIMITE_CONTATOS[planoAtual()] || 250, usados: db.ativosMes?.mes === mesAtual() ? db.ativosMes.n : 0 },
       recursos: recursosLiberados(),
       perfilDirect: db.perfilDirect,
       whatsapp: { conectado: !!wa().phoneNumberId, numero: wa().numero, nome: wa().nomeVerificado, phoneNumberId: wa().phoneNumberId, wabaId: wa().wabaId, temTokenProprio: !!wa().token },
@@ -1959,4 +2026,4 @@ if (require.main === module) {
   setInterval(() => cuidarDosLembretes().catch((e) => console.error('Lembretes:', e)), 60 * 1000);
 }
 
-module.exports = { servidor, _interno: { cuidarDosLembretes, aoComentar, aoReceberMensagem, aoMencionar, bateGatilho, limparAutomacao, fazerBackup, comConta, get db() { return db; }, get usuarios() { return usuarios; } } };
+module.exports = { servidor, _interno: { acessoDa, cabeNoLimite, cuidarDosLembretes, aoComentar, aoReceberMensagem, aoMencionar, bateGatilho, limparAutomacao, fazerBackup, comConta, get db() { return db; }, get usuarios() { return usuarios; } } };

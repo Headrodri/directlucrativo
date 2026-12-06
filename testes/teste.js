@@ -707,6 +707,37 @@ servidor.listen(0, async () => {
   r = await req('POST', '/api/perfil/foto', { foto: '' }, H);
   ok(JSON.parse(r.body).fotoEm === 0 && (await req('GET', '/api/perfil/foto', null, H)).status === 404, 'remove a foto');
 
+  console.log('\n— 36. Período de uso, limites e planos pela Cakto');
+  r = await req('POST', '/api/cadastro', { nome: 'Teste Plano', email: 'plano@teste.com', senha: 'senha12345' });
+  const HP = { cookie: r.headers['set-cookie'][0].split(';')[0] };
+  const up = Object.values(_interno.usuarios.usuarios).find((x) => x.email === 'plano@teste.com');
+  ok(up.plano === 'gratis' && up.testeAte - Date.now() > 44 * 864e5, 'conta nova tem 45 dias de uso');
+  est = JSON.parse((await req('GET', '/api/estado', null, HP)).body);
+  ok(est.acesso.liberado && est.limite.contatos === 250, 'no período de uso: acesso liberado e limite de 250 contatos/mês');
+  up.testeAte = Date.now() - 1000;
+  est = JSON.parse((await req('GET', '/api/estado', null, HP)).body);
+  ok(!est.acesso.liberado, 'depois do período, o acesso fecha');
+  // Venda pela Cakto na conta do administrador libera o plano
+  await req('POST', '/api/cakto', { segredo: 'segredo-adm' }, H);
+  r = await req('POST', '/cakto/u_admin', { secret: 'segredo-adm', event: 'purchase_approved', data: { id: 'DL1', customer: { email: 'Plano@teste.com' }, offer: { id: '53gmfp7', name: 'Essencial' }, amount: 37 } }, {});
+  ok(up.plano === 'essencial' && JSON.parse((await req('GET', '/api/estado', null, HP)).body).acesso.liberado, 'pagou o Essencial na Cakto: plano liberado sozinho');
+  await req('POST', '/cakto/u_admin', { secret: 'segredo-adm', event: 'purchase_approved', data: { id: 'DL2', customer: { email: 'plano@teste.com' }, offer: { id: 'ycbifhe' }, checkoutUrl: 'https://pay.cakto.com.br/ycbifhe' } }, {});
+  ok(up.plano === 'pro', 'pagou o Pro anual: vira Pro');
+  await req('POST', '/cakto/u_admin', { secret: 'segredo-adm', event: 'subscription_canceled', data: { id: 'DL3', customer: { email: 'plano@teste.com' }, offer: { id: 'ycbifhe' } } }, {});
+  ok(up.plano === 'gratis' && !JSON.parse((await req('GET', '/api/estado', null, HP)).body).acesso.liberado, 'cancelou: volta ao fim do período (acesso fechado)');
+  await req('POST', '/cakto/u_admin', { secret: 'segredo-adm', event: 'purchase_approved', data: { id: 'DL4', customer: { email: 'novo@teste.com' }, offer: { id: 'veoj6m2' } } }, {});
+  r = await req('POST', '/api/cadastro', { nome: 'Novo', email: 'novo@teste.com', senha: 'senha12345' });
+  ok(Object.values(_interno.usuarios.usuarios).find((x) => x.email === 'novo@teste.com').plano === 'business', 'comprou antes de criar a conta: o plano vale quando ela é criada');
+  // Cliente que configura a Cakto na própria conta não consegue se dar plano
+  r = await req('POST', '/api/cakto', { segredo: 'segredo-cliente' }, HP);
+  const uidP = up.id; up.plano = 'essencial';
+  await req('POST', '/cakto/' + uidP, { secret: 'segredo-cliente', event: 'purchase_approved', data: { id: 'X1', customer: { email: 'plano@teste.com' }, offer: { id: 'veoj6m2' } } }, {});
+  ok(up.plano === 'essencial', 'aviso na conta de um cliente não libera plano do Direct Lucrativo');
+  // Limite de contatos
+  _interno.comConta(uidP, () => { _interno.db.ativosMes = { mes: new Date().toISOString().slice(0, 7), n: 250, avisado: false }; });
+  const [cabeNovo, cabeAntigo] = _interno.comConta(uidP, () => [_interno.cabeNoLimite({ id: 'n1' }), _interno.cabeNoLimite({ id: 'a1', mesAtivo: new Date().toISOString().slice(0, 7) })]);
+  ok(!cabeNovo && cabeAntigo, 'limite de 250 contatos: quem é novo no mês não recebe; quem já conversou no mês continua');
+
   await espera(500); // deixa o sistema terminar de salvar
   servidor.close(); fs.rmSync(dir, { recursive: true, force: true });
   console.log(process.exitCode ? '\nAlgum teste falhou.' : '\nTodos os testes passaram.');
