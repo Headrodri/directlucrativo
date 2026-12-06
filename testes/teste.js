@@ -723,10 +723,11 @@ servidor.listen(0, async () => {
   ok(up.plano === 'essencial' && JSON.parse((await req('GET', '/api/estado', null, HP)).body).acesso.liberado, 'pagou o Essencial na Cakto: plano liberado sozinho');
   await req('POST', '/cakto/u_admin', { secret: 'segredo-adm', event: 'purchase_approved', data: { id: 'DL2', customer: { email: 'plano@teste.com' }, offer: { id: 'ycbifhe' }, checkoutUrl: 'https://pay.cakto.com.br/ycbifhe' } }, {});
   ok(up.plano === 'pro', 'pagou o Pro anual: vira Pro');
-  await req('POST', '/cakto/u_admin', { secret: 'segredo-adm', event: 'purchase_approved', data: { id: 'DL2b', customer: { email: 'plano@teste.com' }, product: { name: 'Direct Lucrativo' }, offer: { id: 'Xyz123', name: 'Direct Lucrativo' }, amount: 97.99 } }, {});
-  ok(up.plano === 'business', 'código diferente: reconhece o plano pelo valor (R$ 97 + taxa)');
   await req('POST', '/cakto/u_admin', { secret: 'segredo-adm', event: 'subscription_canceled', data: { id: 'DL3', customer: { email: 'plano@teste.com' }, offer: { id: 'ycbifhe' } } }, {});
   ok(up.plano === 'gratis' && !JSON.parse((await req('GET', '/api/estado', null, HP)).body).acesso.liberado, 'cancelou: volta ao fim do período (acesso fechado)');
+  await req('POST', '/cakto/u_admin', { secret: 'segredo-adm', event: 'purchase_approved', data: { id: 'DL2b', customer: { email: 'plano@teste.com' }, product: { name: 'Direct Lucrativo' }, offer: { id: 'Xyz123', name: 'Direct Lucrativo' }, amount: 97.99 } }, {});
+  ok(up.plano === 'business', 'código diferente: reconhece o plano pelo valor (R$ 97 + taxa)');
+  up.plano = 'gratis';
   await req('POST', '/cakto/u_admin', { secret: 'segredo-adm', event: 'purchase_approved', data: { id: 'DL4', customer: { email: 'novo@teste.com' }, offer: { id: 'veoj6m2' } } }, {});
   r = await req('POST', '/api/cadastro', { nome: 'Novo', email: 'novo@teste.com', senha: 'senha12345' });
   ok(Object.values(_interno.usuarios.usuarios).find((x) => x.email === 'novo@teste.com').plano === 'business', 'comprou antes de criar a conta: o plano vale quando ela é criada');
