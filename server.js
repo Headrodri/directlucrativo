@@ -285,7 +285,12 @@ function planoDaVenda(v) {
   const codigo = Object.keys(PLANOS_CAKTO).find((c) => v.oferta === c || v.link.includes('/' + c) || v.oferta.startsWith(c));
   if (codigo) return PLANOS_CAKTO[codigo];
   const n = (v.produto || '').toLowerCase();
-  return /business/.test(n) ? 'business' : /\bpro\b/.test(n) ? 'pro' : /essencial/.test(n) ? 'essencial' : '';
+  const porNome = /business/.test(n) ? 'business' : /\bpro\b/.test(n) ? 'pro' : /essencial/.test(n) ? 'essencial' : '';
+  if (porNome) return porNome;
+  // Um produto só com várias ofertas: reconhece pelo valor (com ou sem a taxa de R$ 0,99 da Cakto)
+  const precos = [[47, 'essencial'], [67, 'pro'], [643.2, 'pro'], [97, 'business'], [931.2, 'business']];
+  const achou = precos.find(([preco]) => Math.abs(v.valor - preco) < 0.02 || Math.abs(v.valor - preco - 0.99) < 0.02);
+  return achou ? achou[1] : '';
 }
 function aplicarPlanoVendido(v) {
   if (!usuarios.usuarios[donoDoEspaco(uidAtual())]?.admin || !v.email) return;
