@@ -186,6 +186,10 @@
   .ndl b { font:800 12px var(--titulo); color:var(--texto); letter-spacing:.04em; }
   footer.ndl { padding:10px 20px 30px; }
   .oculto { display:none !important; }
+  .presente { display:flex; gap:12px; align-items:center; margin:0 0 14px; padding:14px 16px; border-radius:18px; background:linear-gradient(135deg, rgba(157,255,58,.22), rgba(157,255,58,.08)); border:1px solid rgba(120,200,40,.35); }
+  .presente-ic { font-size:26px; line-height:1; }
+  .presente b { display:block; font:800 16px var(--titulo); }
+  .presente small { color:var(--suave); font-size:13.5px; }
   .plano-status { margin-top:14px; border-radius:14px; padding:12px 14px; background:var(--tile); font-size:14px; }
   .plano-status b { display:block; font:800 16px var(--titulo); margin-bottom:2px; }
   .plano-status.acabou { background:rgba(229,72,77,.09); }
@@ -533,6 +537,7 @@
     <section data-sec="inicio">
       <h1 class="ola" id="ola">Olá</h1>
       <p class="ola-sub" id="olaSub"></p>
+      <div class="presente oculto" id="presente"><span class="presente-ic">🎁</span><div><b id="presenteTit"></b><small id="presenteTxt"></small></div></div>
       <div class="card passos-card" id="cardPassos">
         <div class="entre" style="flex-wrap:nowrap"><b class="passos-tit" id="passosTit">Primeiros passos</b><span class="passos-conta" id="passosConta"></span></div>
         <div class="barra"><i id="passosBarra"></i></div>
@@ -977,6 +982,15 @@ function desenharInicio() {
   const proximo = passos.findIndex((x) => !x.feito);
   $('listaPassos').innerHTML = passos.map((x, i) => `<div class="passo ${x.feito ? 'feito' : ''}"><span class="ck">${x.feito ? '✓' : i + 1}</span><div class="tx"><b>${esc(x.t)}</b><small>${esc(x.d)}</small></div>${!x.feito && x.bt ? `<button class="btn ${x.escuro || i !== proximo ? 'escuro' : ''}" onclick="${x.acao}">${x.bt}</button>` : ''}</div>${i === 3 && ajudaTeste && !x.feito ? `<div class="ajuda-teste"><b>Como testar:</b><ol><li>Abra um post que tenha automação.</li><li>Peça para alguém (ou outra conta sua) comentar a palavra-chave.</li><li>Em segundos chega o direct. Este passo fica ✓ sozinho.</li></ol></div>` : ''}`).join('');
   // Opcionais
+  // Presente: os dias grátis aparecem só aqui dentro (cliente no período inicial)
+  const ac = E.acesso || {};
+  const noPeriodo = E.plano === 'gratis' && ac.liberado && ac.ate && !E.usuario?.admin;
+  $('presente').classList.toggle('oculto', !noPeriodo);
+  if (noPeriodo) {
+    const dias = Math.ceil((ac.ate - Date.now()) / 864e5);
+    $('presenteTit').textContent = dias >= 44 ? 'Presente: 45 dias grátis no Essencial' : `Você tem ${dias} dia${dias === 1 ? '' : 's'} grátis no Essencial`;
+    $('presenteTxt').textContent = `Use à vontade até ${new Date(ac.ate).toLocaleDateString('pt-BR')}. Sem cartão.`;
+  }
   const opc = [];
   if (!E.cakto?.temSegredo) opc.push(['cakto', 'Ligar suas vendas (Cakto)', 'Quem compra vira cliente sozinho', ICONES.cakto, '#EAF7DD', '#2F6B00']);
   if (!E.whatsapp?.conectado) opc.push(['whatsapp', 'Conectar o WhatsApp', 'Responda também pelo WhatsApp', ICONES.whatsapp, '#E6F8EE', '#128C4A']);
