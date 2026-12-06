@@ -590,7 +590,7 @@
     <!-- CONTATOS -->
     <section data-sec="contatos" class="oculto">
       <div class="card">
-        <div class="entre"><h2 style="margin:0">Contatos</h2>
+        <div class="entre"><h2 style="margin:0">Sua lista</h2>
           <div class="linha"><input id="buscaContato" placeholder="Buscar @, e-mail, tag…" oninput="desenharContatos()" style="width:220px"><button class="btn" onclick="irPara('disparo')">Enviar mensagem</button><a class="btn sec" href="/api/contatos.csv" style="text-decoration:none">Baixar planilha (CSV)</a></div>
         </div>
         <div style="overflow-x:auto;margin-top:12px"><table class="tabContatos"><thead><tr><th>Usuário</th><th>E-mail</th><th>WhatsApp</th><th>Tags</th><th>Origem</th><th>Última interação</th><th></th></tr></thead><tbody id="tabContatos"></tbody></table></div>
@@ -806,7 +806,7 @@
         <h2>Zerar e recomeçar</h2>
         <div class="dica" style="margin-top:0">Para limpar os testes. Antes de apagar, o sistema guarda uma cópia de segurança. A conexão do Instagram, do WhatsApp e o seu login nunca são apagados.</div>
         <div class="zerar-item"><div><b>Zerar números</b><span>Disparos e cliques de todas as automações voltam a 0. Contatos, e-mails e WhatsApps continuam.</span></div><button class="btn sec" onclick="zerar('numeros')">Zerar</button></div>
-        <div class="zerar-item"><div><b>Limpar histórico</b><span>Apaga a lista do que aconteceu (aba Histórico). O resto continua.</span></div><button class="btn sec" onclick="zerar('historico')">Limpar</button></div>
+        <div class="zerar-item"><div><b>Limpar atividade</b><span>Apaga a lista do que aconteceu (Ajustes → Atividade). O resto continua.</span></div><button class="btn sec" onclick="zerar('historico')">Limpar</button></div>
         <div class="zerar-item"><div><b>Apagar contatos</b><span>Apaga todos os contatos, com e-mails, WhatsApps e etiquetas. As automações continuam.</span></div><button class="btn perigo" onclick="zerar('contatos')">Apagar</button></div>
         <div class="zerar-item"><div><b>Zerar tudo e começar do zero</b><span>Apaga automações, contatos, histórico e números. Ficam o login, as conexões e os outros ajustes.</span></div><button class="btn perigo" onclick="zerar('tudo')">Zerar tudo</button></div>
       </div>
@@ -972,6 +972,7 @@
 <script>
 let E = null, contatos = [], editando = null, postModo = 'todos', postsSel = [], postsCache = null, palavrasSel = [], blocos = [], blocoAberto = 0;
 const $ = (id) => document.getElementById(id);
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const NOMES = { comentario: 'Comentário', dm: 'Direct', story: 'Story', mencao: 'Menção', live: 'Live' };
 
@@ -985,7 +986,7 @@ function desenharInicio() {
   const passos = [
     { feito: true, t: 'Criar sua conta', d: 'Pronto!' },
     { feito: !!E.conta.conectada, t: 'Conectar o Instagram', d: E.conta.conectada ? '@' + E.conta.username + ' conectado' : 'Leva 1 minuto, com o login da Meta', bt: 'Conectar', acao: "irPara('ajustes');abrirAjuste('instagram')" },
-    { feito: E.automacoes.length > 0, t: 'Criar a primeira automação', d: E.automacoes.length ? E.automacoes.length + ' automação(ões) criada(s)' : 'Escolha um modelo pronto · 2 minutos', bt: 'Começar', acao: "abrirModelos('nova')" },
+    { feito: E.automacoes.length > 0, t: 'Criar a primeira automação', d: E.automacoes.length ? plural(E.automacoes.length, 'automação criada', 'automações criadas') : 'Escolha um modelo pronto · 2 minutos', bt: 'Começar', acao: "abrirModelos('nova')" },
     { feito: (E.numeros.disparosTotais || 0) > 0, t: 'Fazer um teste', d: E.numeros.disparosTotais ? 'Funcionou! O direct saiu sozinho' : 'Comente a palavra-chave no seu post', bt: 'Ver como', escuro: true, acao: 'ajudaTeste=!ajudaTeste;desenharInicio()' },
   ];
   const feitos = passos.filter((x) => x.feito).length, total = passos.length;
@@ -1060,10 +1061,10 @@ function desenharAjMenu() {
     ['Conversas no direct', [
       itemAj('boasvindas', 'Boas-vindas e menu', 'Primeira mensagem, perguntas e menu fixo', ICONES.boasvindas, '#EEF2FD', '#3B5BDB', ''),
       itemAj('humano', 'Falar com uma pessoa', 'Botão no fim dos fluxos', ICONES.humano, '#FFF4E5', '#B26A00', st(E.falarComPessoa?.ativo !== false, 'Ligado', 'Desligado')),
-      itemAj('respostas', 'Respostas prontas', (E.respostasProntas || []).length + ' resposta(s)', ICONES.respostas, cinza, txt, ''),
+      itemAj('respostas', 'Respostas prontas', (E.respostasProntas || []).length ? plural(E.respostasProntas.length, 'resposta', 'respostas') : 'Nenhuma ainda', ICONES.respostas, cinza, txt, ''),
     ]],
     ['Ferramentas', [
-      itemAj('variaveis', 'Variáveis (links)', Object.keys(E.variaveis || {}).length + ' variável(is): {LINK_CAPTURA}…', ICONES.links, '#EEF2FD', '#3B5BDB', Object.values(E.variaveis || {}).some((v) => !v) ? '<span class="st no">tem vazia</span>' : ''),
+      itemAj('variaveis', 'Variáveis (links)', Object.keys(E.variaveis || {}).length ? plural(Object.keys(E.variaveis).length, 'variável', 'variáveis') : 'Links usados nas mensagens', ICONES.links, '#EEF2FD', '#3B5BDB', Object.values(E.variaveis || {}).some((v) => !v) ? '<span class="st no">tem vazia</span>' : ''),
       itemAj('links', 'Links', 'WhatsApp e links de origem', ICONES.links, cinza, txt, ''),
       itemAj('atividade', 'Atividade', 'Tudo o que aconteceu', ICONES.atividade, cinza, txt, ''),
       itemAj('integracoes', 'Integrações', 'Para quem usa outros sistemas', ICONES.integracoes, cinza, txt, ''),
@@ -1470,7 +1471,7 @@ async function zerar(o, automacaoId) {
   } else if (!confirm(automacaoId ? 'Zerar os números (disparos e cliques) desta automação? Os contatos continuam.' : AVISO_ZERAR[o])) return;
   try {
     await api('/api/zerar', { method: 'POST', body: corpo });
-    toast({ numeros: 'Números zerados', historico: 'Histórico limpo', contatos: 'Contatos apagados', tudo: 'Tudo zerado: começando do zero' }[o]);
+    toast({ numeros: 'Números zerados', historico: 'Atividade limpa', contatos: 'Contatos apagados', tudo: 'Tudo zerado: começando do zero' }[o]);
     if (automacaoId || o === 'tudo') fecharEditor();
     carregar(); if (o === 'contatos' || o === 'tudo') carregarContatos();
   } catch (e) { toast(e.message); }
@@ -1961,13 +1962,13 @@ function contarAlvo() {
   const tag = $('dTag').value, agora = Date.now();
   const canal = $('dCanal').value;
   const n = contatos.filter((c) => agora - c.ultimaMensagem < 864e5 && (!tag || c.tags.includes(tag)) && (!canal || (String(c.id).startsWith('wa:') ? 'whatsapp' : 'instagram') === canal)).length;
-  $('dAlvo').textContent = n + ' pessoa(s) vão receber agora.';
+  $('dAlvo').textContent = n === 1 ? '1 pessoa vai receber agora.' : n + ' pessoas vão receber agora.';
 }
 async function disparar() {
   if (!$('dMsg').value.trim()) return toast('Escreva a mensagem');
   if (!confirm('Enviar agora?')) return;
   const r = await api('/api/disparo', { method: 'POST', body: { tag: $('dTag').value, canal: $('dCanal').value, mensagem: $('dMsg').value, botaoTexto: $('dBt').value, botaoLink: $('dLink').value.trim() } });
-  toast(`Enviando para ${r.enviando} pessoa(s). Acompanhe no Histórico.`);
+  toast(`Enviando para ${plural(r.enviando, 'pessoa', 'pessoas')}. Acompanhe em Ajustes → Atividade.`);
 }
 
 // ---- Perguntas e menu do direct, links ig.me e integrações ----
@@ -2078,6 +2079,8 @@ function aplicarPlano() {
   $('edTag').placeholder = libera('etiquetas') ? 'produto-lucrativo' : '🔒 Etiquetas: disponível no plano Pro';
   const proximo = [...document.querySelectorAll('#blocoPost button')].find((b) => b.textContent.startsWith('Próximo post'));
   if (proximo) { proximo.disabled = !libera('proximoPost'); proximo.textContent = 'Próximo post' + (libera('proximoPost') ? '' : ' 🔒 Pro'); }
+  // Enviar mensagem (disparo) é do Business
+  document.querySelectorAll('button[onclick="irPara(\'disparo\')"]').forEach((b) => { b.textContent = 'Enviar mensagem' + (libera('disparo') ? '' : ' 🔒'); });
   // Planilha
   const csv = document.querySelector('a[href="/api/contatos.csv"]');
   if (csv) { csv.textContent = libera('planilha') ? 'Baixar planilha (CSV)' : 'Baixar planilha 🔒 Pro'; csv.onclick = libera('planilha') ? null : (ev) => { ev.preventDefault(); toast('A planilha está disponível no plano Pro'); }; }
