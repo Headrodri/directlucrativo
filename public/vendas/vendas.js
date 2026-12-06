@@ -83,6 +83,34 @@
       topo.addEventListener('pointerleave', function () { cel.style.transform = ''; });
     }
   }
+  // Como funciona: cartões que deslizam para o lado
+  var car = document.querySelector('.carrossel');
+  if (car) {
+    var slides = car.querySelectorAll('.slide'), pontos = document.querySelectorAll('.pontos i'), setas = document.querySelectorAll('.seta-c');
+    var atualC = 0;
+    function marcar() {
+      var x = car.scrollLeft, perto = 0, menor = Infinity;
+      slides.forEach(function (sl, i) { var d = Math.abs(sl.offsetLeft - car.querySelector('.trilho-c').offsetLeft - x - parseFloat(getComputedStyle(car.querySelector('.trilho-c')).paddingLeft) + parseFloat(getComputedStyle(car.querySelector('.trilho-c')).paddingLeft)); if (d < menor) { menor = d; perto = i; } });
+      if (car.scrollLeft + car.clientWidth >= car.scrollWidth - 4) perto = slides.length - 1;
+      atualC = perto;
+      pontos.forEach(function (p, i) { p.classList.toggle('on', i === perto); });
+      setas[0].disabled = perto === 0; setas[1].disabled = perto === slides.length - 1;
+    }
+    var pedidoC = 0;
+    car.addEventListener('scroll', function () { if (!pedidoC) pedidoC = requestAnimationFrame(function () { pedidoC = 0; marcar(); }); }, { passive: true });
+    function ir(n) { n = Math.max(0, Math.min(slides.length - 1, n)); car.scrollTo({ left: slides[n].offsetLeft - slides[0].offsetLeft, behavior: parado ? 'auto' : 'smooth' }); }
+    setas.forEach(function (b) { b.addEventListener('click', function () { ir(atualC + Number(b.getAttribute('data-ir'))); }); });
+    car.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') { e.preventDefault(); ir(atualC + 1); } if (e.key === 'ArrowLeft') { e.preventDefault(); ir(atualC - 1); } });
+    // Um "empurrãozinho" na primeira vez que aparece, para mostrar que dá para arrastar
+    if (!parado && 'IntersectionObserver' in window) {
+      var dica = new IntersectionObserver(function (itens) {
+        if (!itens[0].isIntersecting) return; dica.disconnect();
+        if (car.scrollLeft > 0) return;
+        setTimeout(function () { car.scrollTo({ left: 70, behavior: 'smooth' }); setTimeout(function () { if (car.scrollLeft <= 80) car.scrollTo({ left: 0, behavior: 'smooth' }); }, 650); }, 500);
+      }, { threshold: 0.6 });
+      dica.observe(car);
+    }
+  }
   if (!('IntersectionObserver' in window)) return;
 
   // Animações em loop (celular do topo): só rodam enquanto estão visíveis
