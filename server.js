@@ -68,6 +68,7 @@ const DB_PADRAO = {
   vendasIds: [], // avisos já processados (a Cakto pode mandar de novo)
   agendados: [], // { tipo: 'carrinho', c, quando, link, produto, email, telefone }
   variaveis: {}, // NOME -> valor, usados como {NOME} nas mensagens e nos links
+  pastas: [], // nomes das pastas (uma por isca); podem existir vazias
   estatPosts: {}, // resultados por post: mediaId -> { comentarios, gatilhos, directs, contatos, dados, cliques, vendas, valor, ultimo }
   midsEnviados: [], // ids das mensagens que o sistema mandou (para não duplicar quando a Meta devolve a cópia)
   automacoes: [],
@@ -1421,6 +1422,12 @@ function limparBlocos(blocos) {
   return lista;
 }
 
+// Pastas: as criadas pelo cliente + as que já estão em alguma automação
+function listaDePastas() {
+  return [...new Set([...(db.pastas || []), ...db.automacoes.map((a) => a.pasta).filter(Boolean)])].sort((x, y) => x.localeCompare(y, 'pt-BR', { numeric: true }));
+}
+const nomeDePasta = (v) => String(v || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+
 function limparAutomacao(a) {
   const lista = (v) => (Array.isArray(v) ? v : String(v || '').split(/[\n,]/)).map((s) => s.trim()).filter(Boolean);
   return {
@@ -1952,6 +1959,7 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
       respostasProntas: db.respostasProntas,
       precisaDeVoce: Object.values(db.contatos).filter((c) => c.precisaDeVoce).length,
       automacoes: db.automacoes,
+      pastas: listaDePastas(),
       numeros: {
         contatos7: contatos.filter((c) => agora - (c.primeiroContato || 0) < 7 * 864e5).length,
         vendas7: db.vendas.filter((v) => v.evento === 'purchase_approved' && agora - (v.em || 0) < 7 * 864e5).length,
@@ -2011,8 +2019,29 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
     if (a.postId === POST_PROXIMO) a.proximoDesde = antiga?.postId === POST_PROXIMO && antiga.proximoDesde ? antiga.proximoDesde : Date.now();
     if (antiga) db.automacoes[i] = { ...a, disparos: antiga.disparos, cliques: antiga.cliques || 0, cliquesUnicos: antiga.cliquesUnicos || 0, criadaEm: antiga.criadaEm };
     else db.automacoes.unshift(a);
+    if (a.pasta && !(db.pastas ||= []).includes(a.pasta)) db.pastas.push(a.pasta);
     salvar();
     return json(res, 200, a);
+  }
+  // Pastas: criar, renomear (leva as automações junto) e excluir (só vazia)
+  if (p === '/api/pastas' && req.method === 'POST') {
+    const nome = nomeDePasta(corpo.nome), novo = nomeDePasta(corpo.novo);
+    db.pastas ||= [];
+    if (corpo.acao === 'criar') {
+      if (!nome) return json(res, 400, { erro: 'Dê um nome para a pasta' });
+      if (listaDePastas().some((x) => x.toLowerCase() === nome.toLowerCase())) return json(res, 400, { erro: 'Já existe uma pasta com esse nome' });
+      db.pastas.push(nome);
+    } else if (corpo.acao === 'renomear') {
+      if (!nome || !novo) return json(res, 400, { erro: 'Dê o novo nome da pasta' });
+      if (novo.toLowerCase() !== nome.toLowerCase() && listaDePastas().some((x) => x.toLowerCase() === novo.toLowerCase())) return json(res, 400, { erro: 'Já existe uma pasta com esse nome' });
+      db.pastas = db.pastas.map((x) => (x === nome ? novo : x)); if (!db.pastas.includes(novo)) db.pastas.push(novo);
+      for (const a of db.automacoes) if (a.pasta === nome) a.pasta = novo;
+    } else if (corpo.acao === 'excluir') {
+      if (db.automacoes.some((a) => a.pasta === nome)) return json(res, 400, { erro: 'A pasta ainda tem automações. Exclua ou mova as automações antes.' });
+      db.pastas = db.pastas.filter((x) => x !== nome);
+    } else return json(res, 400, { erro: 'Ação inválida' });
+    salvar();
+    return json(res, 200, { pastas: listaDePastas() });
   }
   if (p.startsWith('/api/automacoes/') && req.method === 'DELETE') {
     db.automacoes = db.automacoes.filter((a) => a.id !== p.split('/').pop());

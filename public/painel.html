@@ -93,13 +93,18 @@
   .linha { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
   .entre { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
   .auto { display:flex; justify-content:space-between; gap:12px; align-items:center; padding:16px 0; border-top:1px solid var(--linha); }
-  .pasta { border:1px solid var(--linha); border-radius:16px; padding:4px 14px; margin-top:12px; }
-  .pasta-topo { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:10px 0; }
-  .pasta-topo .pill { margin-right:auto; }
-  .pasta-nome { flex:1 1 100%; min-width:0; text-align:left; background:none; border:0; padding:6px 0; font:800 16px var(--titulo); color:inherit; cursor:pointer; display:flex; gap:8px; align-items:center; }
-  .pasta-nome .seta { width:16px; color:var(--suave); }
   .btn.mini { min-height:34px; padding:0 12px; font-size:13px; }
-  .auto:first-of-type { border-top:0; }
+  .pasta { border:1px solid var(--linha); border-radius:16px; padding:0 14px; margin-top:12px; }
+  .pasta-topo { width:100%; display:flex; align-items:center; gap:10px; padding:14px 0; background:none; border:0; color:inherit; cursor:pointer; text-align:left; font:inherit; }
+  .pasta-ico { flex:none; display:grid; place-items:center; width:34px; height:34px; border-radius:10px; background:rgba(157,255,58,.22); color:#3F7A00; }
+  .pasta-nome { flex:1; min-width:0; font:800 16px/1.25 var(--titulo); overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow-wrap:anywhere; }
+  .pasta-topo .pill { flex:none; }
+  .pasta-seta { flex:none; width:16px; text-align:center; color:var(--suave); font-size:18px; }
+  .pasta-acoes { display:flex; gap:8px; flex-wrap:wrap; padding:0 0 12px; }
+  .pasta-menu { display:grid; gap:6px; padding:0 0 12px; }
+  .pasta-menu button { text-align:left; background:none; border:1px solid var(--linha); border-radius:10px; padding:10px 12px; font:600 14px inherit; color:inherit; cursor:pointer; }
+  .pasta-menu button.perigo { color:#D13438; }
+  .pasta-vazia { color:var(--suave); font-size:14px; padding:4px 0 16px; }  .auto:first-of-type { border-top:0; }
   .auto .nome { font:800 16px var(--titulo); } .auto .info { color:var(--suave); font-size:13px; margin-top:2px; }
   .pill { display:inline-block; padding:3px 10px; border-radius:99px; font:600 12px var(--corpo); background:var(--realce); color:var(--destaque); margin-right:6px; }
   .pill.off { background:rgba(255,107,107,.12); color:var(--vermelho); } .pill.cinza { background:var(--cinza); color:var(--suave); }
@@ -570,7 +575,8 @@
     <!-- AUTOMAÇÕES -->
     <section data-sec="automacoes" class="oculto">
       <div class="card">
-        <div class="entre"><h2 style="margin:0">Suas automações</h2><button class="btn" onclick="abrirModelos('nova')">+ Nova automação</button></div>
+        <h2 style="margin:0">Suas automações</h2>
+        <div class="atalhos" style="margin-top:12px"><button class="btn" onclick="pastaAlvo='';abrirModelos('nova')">+ Nova automação</button><button class="btn sec" onclick="novaPasta()">+ Nova pasta</button></div>
         <div id="listaAuto" style="margin-top:8px"></div>
       </div>
       <details class="card mais-card">
@@ -835,9 +841,8 @@
     <label>Nome (só aparece para você)</label>
     <input id="edNome" placeholder="Ex: Reels Produto Lucrativo — palavra QUERO">
     <label>Pasta (opcional)</label>
-    <input id="edPasta" list="listaPastas" maxlength="40" placeholder="Ex.: Mapa do Produto">
-    <datalist id="listaPastas"></datalist>
-    <div class="dica">Junte as automações da mesma isca numa pasta. Escreva um nome novo para criar outra pasta.</div>
+    <select id="edPasta" onchange="if (this.value === '__nova__') criarPastaNoEditor()"></select>
+    <div class="dica">Toda automação fica dentro de uma pasta: uma pasta para cada isca.</div>
     <button type="button" class="btn sec" id="edDuplicar" style="margin-top:10px" onclick="duplicarAuto()">Duplicar esta automação</button>
 
     <div class="etapa" id="etGatilho">
@@ -1586,20 +1591,29 @@ async function carregar(forcar) {
       <label class="sw" title="Ligar/desligar"><input type="checkbox" ${a.ativa ? 'checked' : ''} onchange="alternar('${a.id}', this.checked)"><span></span></label>
     </div>`;
   const porNome = (x, y) => x.nome.localeCompare(y.nome, 'pt-BR', { numeric: true });
-  const nomesPastas = [...new Set(E.automacoes.map((a) => a.pasta || ''))].sort((x, y) => (!x) - (!y) || x.localeCompare(y, 'pt-BR'));
-  const comPastas = nomesPastas.some(Boolean);
-  $('listaAuto').innerHTML = !E.automacoes.length ? '<div class="vazio">Nenhuma automação ainda. Crie a primeira: alguém comenta “QUERO” e recebe o link no direct.</div>'
-    : !comPastas ? E.automacoes.slice().sort(porNome).map(itemAuto).join('')
-    : nomesPastas.map((nome) => {
-      const lista = E.automacoes.filter((a) => (a.pasta || '') === nome).sort(porNome), ligadas = lista.filter((a) => a.ativa).length, fechada = pastasFechadas.has(nome), q = esc(nome).replace(/'/g, "\\'");
-      return `<div class="pasta ${fechada ? 'fechada' : ''}">
-        <div class="pasta-topo"><button type="button" class="pasta-nome" onclick="abrirPasta('${q}')"><span class="seta">${fechada ? '›' : '⌄'}</span>📁 ${esc(nome || 'Sem pasta')}</button>
-          <span class="pill ${ligadas ? '' : 'cinza'}">${ligadas} de ${lista.length} ligada${lista.length === 1 ? '' : 's'}</span>
-          ${ligadas ? `<button type="button" class="btn sec mini" onclick="ligarPasta('${q}', false)">Desligar todas</button>` : `<button type="button" class="btn sec mini" onclick="ligarPasta('${q}', true)">Ligar todas</button>`}
-          <button type="button" class="btn sec mini" onclick="duplicarPasta('${q}')">Duplicar pasta</button>${nome ? `<button type="button" class="btn sec mini" onclick="renomearPasta('${q}')">Renomear</button>` : ''}</div>
-        ${fechada ? '' : lista.map(itemAuto).join('')}
-      </div>`;
-    }).join('');
+  const pastasTodas = [...new Set([...(E.pastas || []), ...E.automacoes.map((a) => a.pasta).filter(Boolean)])].sort((x, y) => x.localeCompare(y, 'pt-BR', { numeric: true }));
+  const soltas = E.automacoes.filter((a) => !a.pasta);
+  const pastaHtml = (nome) => {
+    const lista = E.automacoes.filter((a) => (a.pasta || '') === nome).sort(porNome), ligadas = lista.filter((a) => a.ativa).length, fechada = pastasFechadas.has(nome), q = esc(nome).replace(/'/g, "\\'");
+    return `<div class="pasta ${fechada ? 'fechada' : ''}">
+      <button type="button" class="pasta-topo" onclick="abrirPasta('${q}')" aria-expanded="${!fechada}">
+        <span class="pasta-ico">${ICONE_PASTA}</span>
+        <span class="pasta-nome">${esc(nome || 'Sem pasta')}</span>
+        <span class="pill ${ligadas ? '' : 'cinza'}">${ligadas}/${lista.length} ligadas</span>
+        <span class="pasta-seta">${fechada ? '›' : '⌄'}</span>
+      </button>
+      ${fechada ? '' : `<div class="pasta-acoes">
+        ${nome ? `<button type="button" class="btn mini" onclick="novaNaPasta('${q}')">+ Automação</button>` : ''}
+        ${lista.length ? (ligadas ? `<button type="button" class="btn sec mini" onclick="ligarPasta('${q}', false)">Desligar todas</button>` : `<button type="button" class="btn sec mini" onclick="ligarPasta('${q}', true)">Ligar todas</button>`) : ''}
+        ${nome ? `<button type="button" class="btn sec mini" onclick="menuPasta(this, '${q}')" aria-label="Mais opções da pasta">⋯</button>` : ''}
+      </div>
+      ${!nome ? '<div class="pasta-vazia">Estas estão fora de pasta. Abra cada uma e escolha uma pasta.</div>' : ''}
+      ${lista.length ? lista.map(itemAuto).join('') : '<div class="pasta-vazia">Pasta vazia. Toque em <b>+ Automação</b> para criar a primeira.</div>'}`}
+    </div>`;
+  };
+  $('listaAuto').innerHTML = !E.automacoes.length && !pastasTodas.length
+    ? '<div class="vazio">Comece criando uma pasta para a sua isca (ex.: <b>Mapa do Produto</b>) e depois as automações dentro dela.</div>'
+    : pastasTodas.map(pastaHtml).join('') + (soltas.length ? pastaHtml('') : '');
 
   $('tabHist').innerHTML = E.historico.length ? E.historico.map((h) => `<tr><td>${quando(h.em)}</td><td><span class="pill ${h.tipo === 'erro' ? 'off' : 'cinza'}">${esc(h.tipo)}</span></td><td>${h.contato ? (h.contato.startsWith('+') ? esc(h.contato) : '@' + esc(h.contato)) : ''}</td><td>${esc(h.texto)}</td><td>${esc(h.automacao)}</td></tr>`).join('') : '<tr><td colspan="5" class="vazio">Nada ainda.</td></tr>';
 
@@ -1625,6 +1639,11 @@ async function carregar(forcar) {
   $('dTag').innerHTML = '<option value="">Todos com conversa aberta</option>' + E.tags.map((t) => `<option value="${esc(t)}">Etiqueta: ${esc(t)}</option>`).join('');
 }
 
+function opcoesDePasta(sel) {
+  const lista = [...new Set([...(E.pastas || []), ...E.automacoes.map((x) => x.pasta).filter(Boolean)])].sort((x, y) => x.localeCompare(y, 'pt-BR', { numeric: true }));
+  $('edPasta').innerHTML = `<option value="">Escolha a pasta…</option>` + lista.map((x) => `<option value="${esc(x)}" ${x === sel ? 'selected' : ''}>${esc(x)}</option>`).join('') + '<option value="__nova__">+ Criar nova pasta…</option>';
+}
+async function criarPastaNoEditor() { opcoesDePasta((await novaPasta()) || ''); }
 // Duplica a automação aberta (sai desligada, com números zerados) e abre a cópia para editar
 async function duplicarAuto() {
   const a = E.automacoes.find((x) => x.id === editando); if (!a) return;
@@ -1632,6 +1651,29 @@ async function duplicarAuto() {
     const nova = await api('/api/automacoes', { method: 'POST', body: { ...a, id: undefined, nome: (a.nome + ' (cópia)').slice(0, 80), ativa: false, disparos: 0, cliques: 0, cliquesUnicos: 0, criadaEm: undefined } });
     await carregar(true); abrirEditor(nova.id); toast('Cópia criada, desligada. Faça as mudanças e salve.');
   } catch (e) { toast(e.message); }
+}
+const ICONE_PASTA = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.6l2 2h7.4A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z" fill="currentColor"/></svg>';
+let pastaAlvo = ''; // pasta escolhida ao criar uma automação de dentro dela
+async function novaPasta() {
+  const nome = (prompt('Nome da nova pasta (ex.: Aula Grátis · Produto Lucrativo):') || '').trim();
+  if (!nome) return null;
+  try { const r = await api('/api/pastas', { method: 'POST', body: { acao: 'criar', nome } }); E.pastas = r.pastas; pastasFechadas.delete(nome); toast('Pasta criada'); carregar(true); return nome; }
+  catch (e) { toast(e.message); return null; }
+}
+function novaNaPasta(nome) { pastaAlvo = nome; abrirModelos('nova'); }
+function menuPasta(bt, nome) {
+  const vazia = !E.automacoes.some((a) => a.pasta === nome), q = esc(nome).replace(/'/g, "\\'");
+  const box = bt.closest('.pasta').querySelector('.pasta-menu');
+  if (box) return box.remove();
+  bt.closest('.pasta-acoes').insertAdjacentHTML('afterend', `<div class="pasta-menu">
+    <button type="button" onclick="duplicarPasta('${q}')">Duplicar pasta (cópia desligada)</button>
+    <button type="button" onclick="renomearPasta('${q}')">Renomear pasta</button>
+    ${vazia ? `<button type="button" class="perigo" onclick="excluirPasta('${q}')">Excluir pasta</button>` : '<span class="dica" style="margin:6px 0 0">Para excluir a pasta, exclua antes as automações dela.</span>'}
+  </div>`);
+}
+async function excluirPasta(nome) {
+  if (!confirm(`Excluir a pasta "${nome}"?`)) return;
+  try { const r = await api('/api/pastas', { method: 'POST', body: { acao: 'excluir', nome } }); E.pastas = r.pastas; toast('Pasta excluída'); carregar(true); } catch (e) { toast(e.message); }
 }
 // Pastas: abrir/fechar fica guardado no aparelho
 const pastasFechadas = new Set(JSON.parse(localStorage.getItem('dl_pastas_fechadas') || '[]'));
@@ -1641,15 +1683,14 @@ async function duplicarPasta(nome) {
   const lista = E.automacoes.filter((a) => (a.pasta || '') === nome);
   const nova = (prompt(`Nome da nova pasta (vai copiar ${plural(lista.length, 'automação', 'automações')}, todas desligadas):`, (nome || 'Nova isca') + ' (cópia)') || '').trim().slice(0, 40);
   if (!nova) return;
-  if (E.automacoes.some((a) => a.pasta === nova)) return toast('Já existe uma pasta com esse nome.');
+  try { await api('/api/pastas', { method: 'POST', body: { acao: 'criar', nome: nova } }); } catch (e) { return toast(e.message); }
   for (const a of lista) { try { await api('/api/automacoes', { method: 'POST', body: { ...a, id: undefined, pasta: nova, ativa: false, disparos: 0, cliques: 0, cliquesUnicos: 0, criadaEm: undefined } }); } catch (e) { toast(e.message); break; } }
   toast(`Pasta "${nova}" criada, tudo desligado.`); carregar(true);
 }
 async function renomearPasta(nome) {
-  const novo = (prompt('Novo nome da pasta:', nome) || '').trim().slice(0, 40);
+  const novo = (prompt('Novo nome da pasta:', nome) || '').trim();
   if (!novo || novo === nome) return;
-  for (const a of E.automacoes.filter((x) => (x.pasta || '') === nome)) { try { await api('/api/automacoes', { method: 'POST', body: { ...a, pasta: novo } }); } catch (e) { toast(e.message); break; } }
-  toast('Pasta renomeada'); carregar(true);
+  try { const r = await api('/api/pastas', { method: 'POST', body: { acao: 'renomear', nome, novo } }); E.pastas = r.pastas; toast('Pasta renomeada'); carregar(true); } catch (e) { toast(e.message); }
 }
 async function ligarPasta(nome, ativa) {
   const lista = E.automacoes.filter((a) => (a.pasta || '') === nome && a.ativa !== ativa);
@@ -1667,7 +1708,7 @@ function abrirEditor(id) {
   const a = E.automacoes.find((x) => x.id === id) || { gatilho: 'comentario', ativa: true, palavras: [], respostasPublicas: ['Te mandei no direct! 📩', 'Corre no direct que já tá lá 🚀', 'Enviado! Confere seu direct 😉'] };
   editando = id || null;
   $('edTitulo').textContent = id ? 'Editar automação' : 'Nova automação';
-  $('edNome').value = a.nome || ''; $('edPasta').value = a.pasta || ''; $('listaPastas').innerHTML = [...new Set(E.automacoes.map((x) => x.pasta).filter(Boolean))].map((x) => `<option value="${esc(x)}">`).join(''); $('edGatilho').value = a.gatilho; $('edPalavras').value = ''; palavrasSel = [...(a.palavras || [])]; desenharChips();
+  $('edNome').value = a.nome || ''; opcoesDePasta(a.pasta || (id ? '' : pastaAlvo)); $('edGatilho').value = a.gatilho; $('edPalavras').value = ''; palavrasSel = [...(a.palavras || [])]; desenharChips();
   $('edQualquer').checked = !!a.qualquer; $('edExata').checked = !!a.exata; $('edMencao').checked = !!a.mencao;
   definirPublicas(a.respostasPublicas || []);
   $('edCanal').value = a.canal || 'instagram';
@@ -2001,8 +2042,9 @@ function desenharPosts() {
   numerarEtapas();
 }
 async function salvarAuto() {
+  if (!$('edPasta').value || $('edPasta').value === '__nova__') { $('edPasta').focus(); return toast('Escolha em qual pasta fica esta automação (ou crie uma nova).'); }
   const corpo = {
-    id: editando || undefined, nome: $('edNome').value.trim() || 'Automação', pasta: $('edPasta').value.trim(), gatilho: $('edGatilho').value,
+    id: editando || undefined, nome: $('edNome').value.trim() || 'Automação', pasta: $('edPasta').value, gatilho: $('edGatilho').value,
     palavras: [...palavrasSel, ...$('edPalavras').value.split(',').map((x) => x.trim()).filter(Boolean)], qualquer: $('edQualquer').checked, exata: $('edExata').checked, mencao: $('edMencao').checked,
     postId: postModo === 'proximo' ? '__proximo__' : '', postIds: postModo === 'escolher' ? postsSel.map((x) => x.id) : [], postLegendas: postModo === 'escolher' ? postsSel.map((x) => x.legenda) : [],
     respostasPublicas: lerPublicas(),

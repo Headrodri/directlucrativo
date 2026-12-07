@@ -908,6 +908,19 @@ servidor.listen(0, async () => {
   ok(descreverAnexos([{ type: 'template', payload: { generic: { elements: [{ title: 'Seu guia', subtitle: 'Toque abaixo', buttons: [{ title: 'Abrir' }] }] } } }]) === '🧩 Seu guia\nToque abaixo\n[Abrir]', 'mensagem com botões de outro robô mostra o texto e os botões');
   ok(descreverAnexos([{ type: 'qualquer' }]) === '📎 Anexo', 'anexo desconhecido vira "Anexo"');
 
+  console.log('\n45) Pastas: criar vazia, não repetir, renomear levando as automações, excluir só vazia');
+  const P = (corpo) => req('POST', '/api/pastas', corpo, H).then((r) => ({ status: r.status, ...JSON.parse(r.body) }));
+  let r45 = await P({ acao: 'criar', nome: 'Aula Grátis' });
+  ok(r45.status === 200 && r45.pastas.includes('Aula Grátis'), 'cria pasta vazia');
+  ok((await P({ acao: 'criar', nome: 'aula grátis' })).status === 400, 'não deixa criar pasta com nome repetido');
+  await req('POST', '/api/automacoes', { nome: '1 · Aula', pasta: 'Aula Grátis', gatilho: 'dm', palavras: ['AULA45'], ativa: false }, H);
+  r45 = await P({ acao: 'renomear', nome: 'Aula Grátis', novo: 'Aula Ao Vivo' });
+  const est45 = JSON.parse((await req('GET', '/api/estado', null, H)).body);
+  ok(r45.status === 200 && est45.pastas.includes('Aula Ao Vivo') && !est45.pastas.includes('Aula Grátis') && est45.automacoes.find((a) => a.nome === '1 · Aula').pasta === 'Aula Ao Vivo', 'renomear leva as automações junto');
+  ok((await P({ acao: 'excluir', nome: 'Aula Ao Vivo' })).status === 400, 'não exclui pasta que tem automação');
+  await P({ acao: 'criar', nome: 'Vazia 45' });
+  ok(!(await P({ acao: 'excluir', nome: 'Vazia 45' })).pastas.includes('Vazia 45'), 'exclui pasta vazia');
+
   await espera(500); // deixa o sistema terminar de salvar
   servidor.close(); fs.rmSync(dir, { recursive: true, force: true });
   console.log(process.exitCode ? '\nAlgum teste falhou.' : '\nTodos os testes passaram.');
