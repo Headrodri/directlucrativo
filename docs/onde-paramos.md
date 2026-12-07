@@ -1,4 +1,29 @@
-# Onde paramos (atualizado em 06/12/2026)
+# Onde paramos (atualizado em 07/12/2026)
+
+## Lançamento do Produto Lucrativo: estado CERTO (07/12/2026)
+Conta: cnttrodrigocruz (@head_rodri, Business). Carrinho: 15/12 20h até 18/12 23h59 (Bahia).
+
+**Site (Netlify, já no ar; não precisa subir de novo)**
+- Início: https://produtolucrativo.netlify.app
+- Lista de espera (cadastro → planilha → abre o Mapa): https://produtolucrativo.netlify.app/lista-de-espera
+- Mapa (15 perguntas + prompt + comunidade): https://produtolucrativo.netlify.app/mapa
+- Vendas (checkout Cakto https://pay.cakto.com.br/3ck9o39_1053486): https://produtolucrativo.netlify.app/produto-lucrativo
+- /obrigado existe, mas o caminho normal não passa mais por ela.
+- Comunidade (WhatsApp): https://chat.whatsapp.com/FLBD84uKXpvIlHU1VbiHrk
+- Cópia das páginas (igual ao Netlify, rodapé sem @): artifact "Páginas do lançamento".
+
+**Automações (palavra-chave: MAPA; novas palavras vão em todas as do Mapa)**
+- Lançamento - grupo: comentário em todos os posts, só seguidores. LIGADA.
+- 2 · Resposta ao Story: LIGADA. 5 · Direct: LIGADA. 4 · Live: LIGADA (perfil precisa de 1.000 seguidores para fazer Live; nunca testada ao vivo).
+- 3 · Menção no Story: pronta, desligada.
+- Conversa de todas: pede e-mail → Mapa (link da lista de espera com utm_campaign=mapa, lembrete 23h) → 15 min depois do clique "Conseguiu fazer o Mapa?" [Sim/Ainda não] (lembrete 5 min "ainda está aí?") → Sim: comunidade / Não: Mapa de novo.
+- 7a/7b/7c Carrinho aberto: desligadas; só funcionam de 15/12 20h a 18/12 23h59. Ligar antes do dia 15.
+- Variável usada: LINK_VENDAS = página de vendas com utm_campaign=carrinho.
+- Cakto do Produto Lucrativo: ligada na conta, etiqueta "comprador" (casa a venda pelo e-mail pedido no direct).
+
+**Esperando a Meta:** verificação da empresa (em análise) e acesso avançado (ainda "Pronto para teste").
+
+**Ferramentas de suporte (administrador):** /api/admin/automacoes (ver), /api/admin/automacao (editar existente, não liga/desliga), /api/admin/simular (testar palavra), /api/admin/instalar (variáveis e automações novas).
 
 ## Planos e cobrança (06/12/2026)
 - Essencial R$ 47/mês (era 37; link novo da Cakto pendente), Pro R$ 67/mês (anual R$ 53,60/mês), Business R$ 97/mês (anual R$ 77,60/mês).

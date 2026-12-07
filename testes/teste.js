@@ -766,7 +766,7 @@ servidor.listen(0, async () => {
   console.log('\n— 38. Pacote de lançamento (variáveis, Live, origem, agenda, boas-vindas)');
   const donoAntigo178414 = _interno.usuarios.indice.ig['178414'];
   _interno.usuarios.indice.ig['178414'] = 'u_admin'; // o Instagram de teste volta para a conta do administrador neste bloco
-  const kit = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'docs', 'pacote-lancamento-produto-lucrativo.json'), 'utf8'));
+  const kit = JSON.parse(fs.readFileSync(path.join(__dirname, 'pacote-exemplo.json'), 'utf8'));
   ok((await req('POST', '/api/admin/instalar', { uid: 'u_admin', ...kit }, HP)).status === 403, 'só o administrador instala pacote');
   r = await req('POST', '/api/admin/instalar', { uid: 'u_admin', ...kit }, H);
   est = JSON.parse((await req('GET', '/api/estado', null, H)).body);
