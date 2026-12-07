@@ -93,6 +93,12 @@
   .linha { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
   .entre { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
   .auto { display:flex; justify-content:space-between; gap:12px; align-items:center; padding:16px 0; border-top:1px solid var(--linha); }
+  .pasta { border:1px solid var(--linha); border-radius:16px; padding:4px 14px; margin-top:12px; }
+  .pasta-topo { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:10px 0; }
+  .pasta-topo .pill { margin-right:auto; }
+  .pasta-nome { flex:1 1 100%; min-width:0; text-align:left; background:none; border:0; padding:6px 0; font:800 16px var(--titulo); color:inherit; cursor:pointer; display:flex; gap:8px; align-items:center; }
+  .pasta-nome .seta { width:16px; color:var(--suave); }
+  .btn.mini { min-height:34px; padding:0 12px; font-size:13px; }
   .auto:first-of-type { border-top:0; }
   .auto .nome { font:800 16px var(--titulo); } .auto .info { color:var(--suave); font-size:13px; margin-top:2px; }
   .pill { display:inline-block; padding:3px 10px; border-radius:99px; font:600 12px var(--corpo); background:var(--realce); color:var(--destaque); margin-right:6px; }
@@ -828,6 +834,11 @@
 
     <label>Nome (só aparece para você)</label>
     <input id="edNome" placeholder="Ex: Reels Produto Lucrativo — palavra QUERO">
+    <label>Pasta (opcional)</label>
+    <input id="edPasta" list="listaPastas" maxlength="40" placeholder="Ex.: Mapa do Produto">
+    <datalist id="listaPastas"></datalist>
+    <div class="dica">Junte as automações da mesma isca numa pasta. Escreva um nome novo para criar outra pasta.</div>
+    <button type="button" class="btn sec" id="edDuplicar" style="margin-top:10px" onclick="duplicarAuto()">Duplicar esta automação</button>
 
     <div class="etapa" id="etGatilho">
       <div class="et-topo"><span class="et-num"></span><h3>Quando disparar</h3></div>
@@ -1566,14 +1577,28 @@ async function carregar(forcar) {
   if (abaAtual === 'inicio') desenharInicio();
   if (abaAtual === 'ajustes') desenharAjMenu();
 
-  $('listaAuto').innerHTML = E.automacoes.length ? E.automacoes.map((a) => `
+  const itemAuto = (a) => `
     <div class="auto">
       <div style="cursor:pointer;flex:1" onclick="abrirEditor('${a.id}')">
         <div class="nome">${esc(a.nome)}</div>
         <div class="info"><span class="pill cinza">${a.gatilho === 'dm' && a.canal === 'whatsapp' ? 'WhatsApp' : a.gatilho === 'dm' && a.canal === 'todos' ? 'Direct + WhatsApp' : NOMES[a.gatilho]}</span>${a.qualquer ? 'qualquer texto' : esc(a.palavras.join(', ') || '—')}${a.postId === '__proximo__' ? ' · <b>aguardando o próximo post</b>' : (a.postIds || []).length > 1 ? ` · ${a.postIds.length} posts` : a.postLegenda ? ' · post: ' + esc(a.postLegenda.slice(0, 40)) : ''}${(a.blocos || []).length > 1 ? ' · fluxo de ' + a.blocos.length + ' blocos' : ''}${a.de || a.ate ? ' · 📅 ' + (a.de ? new Date(a.de).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '') + ' → ' + (a.ate ? new Date(a.ate).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '') : ''}${a.coletar ? ' · pede ' + a.coletar : ''}${a.soSeguidores ? ' · só seguidores' : ''} · <b>${a.disparos || 0}</b> disparos${a.botaoLink && libera('metricas') ? ` · <b>${a.cliquesUnicos || 0}</b> cliques${a.disparos ? ' (' + Math.round(100 * (a.cliquesUnicos || 0) / a.disparos) + '%)' : ''}` : ''}</div>
       </div>
       <label class="sw" title="Ligar/desligar"><input type="checkbox" ${a.ativa ? 'checked' : ''} onchange="alternar('${a.id}', this.checked)"><span></span></label>
-    </div>`).join('') : '<div class="vazio">Nenhuma automação ainda. Crie a primeira: alguém comenta “QUERO” e recebe o link no direct.</div>';
+    </div>`;
+  const porNome = (x, y) => x.nome.localeCompare(y.nome, 'pt-BR', { numeric: true });
+  const nomesPastas = [...new Set(E.automacoes.map((a) => a.pasta || ''))].sort((x, y) => (!x) - (!y) || x.localeCompare(y, 'pt-BR'));
+  const comPastas = nomesPastas.some(Boolean);
+  $('listaAuto').innerHTML = !E.automacoes.length ? '<div class="vazio">Nenhuma automação ainda. Crie a primeira: alguém comenta “QUERO” e recebe o link no direct.</div>'
+    : !comPastas ? E.automacoes.slice().sort(porNome).map(itemAuto).join('')
+    : nomesPastas.map((nome) => {
+      const lista = E.automacoes.filter((a) => (a.pasta || '') === nome).sort(porNome), ligadas = lista.filter((a) => a.ativa).length, fechada = pastasFechadas.has(nome);
+      return `<div class="pasta ${fechada ? 'fechada' : ''}">
+        <div class="pasta-topo"><button type="button" class="pasta-nome" onclick="abrirPasta('${esc(nome).replace(/'/g, "\\'")}')"><span class="seta">${fechada ? '›' : '⌄'}</span>📁 ${esc(nome || 'Sem pasta')}</button>
+          <span class="pill ${ligadas ? '' : 'cinza'}">${ligadas} de ${lista.length} ligada${lista.length === 1 ? '' : 's'}</span>
+          ${ligadas ? `<button type="button" class="btn sec mini" onclick="ligarPasta('${esc(nome).replace(/'/g, "\\'")}', false)">Desligar todas</button>` : `<button type="button" class="btn sec mini" onclick="ligarPasta('${esc(nome).replace(/'/g, "\\'")}', true)">Ligar todas</button>`}</div>
+        ${fechada ? '' : lista.map(itemAuto).join('')}
+      </div>`;
+    }).join('');
 
   $('tabHist').innerHTML = E.historico.length ? E.historico.map((h) => `<tr><td>${quando(h.em)}</td><td><span class="pill ${h.tipo === 'erro' ? 'off' : 'cinza'}">${esc(h.tipo)}</span></td><td>${h.contato ? (h.contato.startsWith('+') ? esc(h.contato) : '@' + esc(h.contato)) : ''}</td><td>${esc(h.texto)}</td><td>${esc(h.automacao)}</td></tr>`).join('') : '<tr><td colspan="5" class="vazio">Nada ainda.</td></tr>';
 
@@ -1599,6 +1624,23 @@ async function carregar(forcar) {
   $('dTag').innerHTML = '<option value="">Todos com conversa aberta</option>' + E.tags.map((t) => `<option value="${esc(t)}">Etiqueta: ${esc(t)}</option>`).join('');
 }
 
+// Duplica a automação aberta (sai desligada, com números zerados) e abre a cópia para editar
+async function duplicarAuto() {
+  const a = E.automacoes.find((x) => x.id === editando); if (!a) return;
+  try {
+    const nova = await api('/api/automacoes', { method: 'POST', body: { ...a, id: undefined, nome: (a.nome + ' (cópia)').slice(0, 80), ativa: false, disparos: 0, cliques: 0, cliquesUnicos: 0, criadaEm: undefined } });
+    await carregar(true); abrirEditor(nova.id); toast('Cópia criada, desligada. Faça as mudanças e salve.');
+  } catch (e) { toast(e.message); }
+}
+// Pastas: abrir/fechar fica guardado no aparelho
+const pastasFechadas = new Set(JSON.parse(localStorage.getItem('dl_pastas_fechadas') || '[]'));
+function abrirPasta(nome) { pastasFechadas.has(nome) ? pastasFechadas.delete(nome) : pastasFechadas.add(nome); localStorage.setItem('dl_pastas_fechadas', JSON.stringify([...pastasFechadas])); carregar(true); }
+async function ligarPasta(nome, ativa) {
+  const lista = E.automacoes.filter((a) => (a.pasta || '') === nome && a.ativa !== ativa);
+  if (!confirm(`${ativa ? 'Ligar' : 'Desligar'} ${plural(lista.length, 'automação', 'automações')} da pasta "${nome || 'Sem pasta'}"?`)) return;
+  for (const a of lista) { try { await api('/api/automacoes', { method: 'POST', body: { ...a, ativa } }); } catch (e) { toast(e.message); break; } }
+  toast(ativa ? 'Pasta ligada' : 'Pasta desligada'); carregar(true);
+}
 async function alternar(id, ativa) {
   const a = E.automacoes.find((x) => x.id === id);
   await api('/api/automacoes', { method: 'POST', body: { ...a, ativa } }); toast(ativa ? 'Ligada' : 'Desligada'); carregar();
@@ -1609,7 +1651,7 @@ function abrirEditor(id) {
   const a = E.automacoes.find((x) => x.id === id) || { gatilho: 'comentario', ativa: true, palavras: [], respostasPublicas: ['Te mandei no direct! 📩', 'Corre no direct que já tá lá 🚀', 'Enviado! Confere seu direct 😉'] };
   editando = id || null;
   $('edTitulo').textContent = id ? 'Editar automação' : 'Nova automação';
-  $('edNome').value = a.nome || ''; $('edGatilho').value = a.gatilho; $('edPalavras').value = ''; palavrasSel = [...(a.palavras || [])]; desenharChips();
+  $('edNome').value = a.nome || ''; $('edPasta').value = a.pasta || ''; $('listaPastas').innerHTML = [...new Set(E.automacoes.map((x) => x.pasta).filter(Boolean))].map((x) => `<option value="${esc(x)}">`).join(''); $('edGatilho').value = a.gatilho; $('edPalavras').value = ''; palavrasSel = [...(a.palavras || [])]; desenharChips();
   $('edQualquer').checked = !!a.qualquer; $('edExata').checked = !!a.exata; $('edMencao').checked = !!a.mencao;
   definirPublicas(a.respostasPublicas || []);
   $('edCanal').value = a.canal || 'instagram';
@@ -1620,6 +1662,7 @@ function abrirEditor(id) {
   $('edDe').value = paraCampo(a.de); $('edAte').value = paraCampo(a.ate);
   $('edSeguidores').checked = !!a.soSeguidores; $('edMsgSeguir').value = a.mensagemSeguir || ''; $('edBtSeguir').value = a.botaoSeguir || '';
   $('edExcluir').style.display = id ? '' : 'none';
+  $('edDuplicar').style.display = id ? '' : 'none';
   $('edZerar').style.display = id ? '' : 'none';
   $('gradePosts').innerHTML = '';
   const ids = a.postIds?.length ? a.postIds : a.postId && a.postId !== '__proximo__' ? [a.postId] : [];
@@ -1943,7 +1986,7 @@ function desenharPosts() {
 }
 async function salvarAuto() {
   const corpo = {
-    id: editando || undefined, nome: $('edNome').value.trim() || 'Automação', gatilho: $('edGatilho').value,
+    id: editando || undefined, nome: $('edNome').value.trim() || 'Automação', pasta: $('edPasta').value.trim(), gatilho: $('edGatilho').value,
     palavras: [...palavrasSel, ...$('edPalavras').value.split(',').map((x) => x.trim()).filter(Boolean)], qualquer: $('edQualquer').checked, exata: $('edExata').checked, mencao: $('edMencao').checked,
     postId: postModo === 'proximo' ? '__proximo__' : '', postIds: postModo === 'escolher' ? postsSel.map((x) => x.id) : [], postLegendas: postModo === 'escolher' ? postsSel.map((x) => x.legenda) : [],
     respostasPublicas: lerPublicas(),

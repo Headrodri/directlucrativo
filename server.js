@@ -1411,6 +1411,7 @@ function limparAutomacao(a) {
   return {
     id: a.id || novoId(),
     nome: String(a.nome || 'Sem nome').slice(0, 80),
+    pasta: String(a.pasta || '').trim().slice(0, 40), // pasta só para organizar a lista (ex.: "Mapa do Produto")
     ativa: a.ativa !== false,
     gatilho: ['comentario', 'dm', 'story', 'mencao', 'live'].includes(a.gatilho) ? a.gatilho : 'comentario',
     canal: a.gatilho === 'dm' && ['instagram', 'whatsapp', 'todos'].includes(a.canal) ? a.canal : 'instagram',

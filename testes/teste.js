@@ -896,6 +896,13 @@ servidor.listen(0, async () => {
   const depois42 = JSON.parse((await req('GET', '/api/estado', null, H)).body);
   ok(rz42.status === 200 && depois42.cakto.vendas.length === 0 && depois42.cakto.temSegredo, 'Limpar vendas: lista vazia e a Cakto continua ligada');
 
+  console.log('\n44) Pastas: a automação guarda a pasta');
+  const r44 = await req('POST', '/api/automacoes', { nome: '9 · Teste pasta', pasta: '  Mapa do Produto  ', gatilho: 'dm', palavras: ['PASTA44'], ativa: false }, H);
+  const a44 = JSON.parse(r44.body);
+  ok(a44.pasta === 'Mapa do Produto', 'pasta salva (sem espaços sobrando)');
+  const r44b = await req('POST', '/api/automacoes', { ...a44, nome: '9 · Teste pasta (cópia)', id: undefined, disparos: 0 }, H);
+  ok(JSON.parse(r44b.body).pasta === 'Mapa do Produto' && JSON.parse(r44b.body).id !== a44.id, 'cópia fica na mesma pasta, com outro id');
+
   await espera(500); // deixa o sistema terminar de salvar
   servidor.close(); fs.rmSync(dir, { recursive: true, force: true });
   console.log(process.exitCode ? '\nAlgum teste falhou.' : '\nTodos os testes passaram.');
