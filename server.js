@@ -889,12 +889,27 @@ async function aoComentar(valor, naLive = false) {
   catch (e) { registrar('erro', autor.username, 'Direct: ' + e.message, auto.nome); }
 }
 
+// Descreve fotos, vídeos, áudios e mensagens com botões (de outros robôs) em vez de "[foto ou anexo]"
+function descreverAnexos(anexos) {
+  const NOMES = { image: '📷 Foto', video: '🎥 Vídeo', audio: '🎤 Áudio', file: '📎 Arquivo', share: '🔗 Compartilhou uma publicação', ig_reel: '🎬 Compartilhou um Reels', reel: '🎬 Compartilhou um Reels', story_mention: '[mencionou você no Story]', animated_image: '🖼️ GIF', sticker: '🙂 Figurinha', like_heart: '❤️' };
+  const partes = (anexos || []).map((a) => {
+    const pl = a.payload || {};
+    const els = pl.generic?.elements || pl.elements || (pl.title || pl.subtitle || pl.text ? [pl] : []);
+    if (a.type === 'template' || a.type === 'fallback' || els.length) {
+      const txt = els.map((e) => [e.title, e.subtitle || e.text].filter(Boolean).join('\n') + ((e.buttons || pl.buttons || []).length ? '\n' + (e.buttons || pl.buttons).map((b) => `[${b.title}]`).join(' ') : '')).filter(Boolean).join('\n\n');
+      return txt ? '🧩 ' + txt : '🧩 Mensagem com botões';
+    }
+    return NOMES[a.type] || '📎 Anexo';
+  });
+  return partes.join('\n');
+}
+
 async function aoReceberMensagem(ev) {
   const remetente = ev.sender?.id;
   // Cópia de uma mensagem que saiu da conta: se não foi o sistema, foi você pelo app do Instagram
   if (ev.message?.is_echo) {
     const para = ev.recipient?.id, mid = ev.message.mid;
-    if (para && db.contatos[para] && !db.midsEnviados.includes(mid)) anotar(para, 'voce', ev.message.text || '[foto ou anexo]', { pelo: 'app' });
+    if (para && db.contatos[para] && !db.midsEnviados.includes(mid)) anotar(para, 'voce', ev.message.text || descreverAnexos(ev.message.attachments) || '📎 Anexo', { pelo: 'app' });
     return;
   }
   if (!remetente || remetente === db.conta.userId || remetente === db.conta.id) return;
@@ -932,7 +947,7 @@ async function aoReceberMensagem(ev) {
   {
     const anexosRec = ev.message?.attachments || [];
     const conteudo = ev.postback ? ev.postback.title || 'tocou num botão'
-      : ev.message?.text || (anexosRec.some((a) => a.type === 'story_mention') ? '[mencionou você no Story]' : anexosRec.length ? '[foto ou anexo]' : '');
+      : ev.message?.text || (anexosRec.length ? descreverAnexos(anexosRec) : '');
     anotar(remetente, 'pessoa', conteudo, ev.postback || ev.message?.quick_reply ? { botao: true } : {});
   }
   if (ev.canal === 'whatsapp') {
@@ -2226,4 +2241,4 @@ if (require.main === module) {
   setInterval(() => cuidarDosLembretes().catch((e) => console.error('Lembretes:', e)), 60 * 1000);
 }
 
-module.exports = { servidor, _interno: { acessoDa, cuidarDosLembretes, aoComentar, aoReceberMensagem, aoMencionar, bateGatilho, limparAutomacao, fazerBackup, comConta, get db() { return db; }, get usuarios() { return usuarios; } } };
+module.exports = { servidor, _interno: { acessoDa, descreverAnexos, cuidarDosLembretes, aoComentar, aoReceberMensagem, aoMencionar, bateGatilho, limparAutomacao, fazerBackup, comConta, get db() { return db; }, get usuarios() { return usuarios; } } };

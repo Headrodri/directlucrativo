@@ -896,6 +896,12 @@ servidor.listen(0, async () => {
   const depois42 = JSON.parse((await req('GET', '/api/estado', null, H)).body);
   ok(rz42.status === 200 && depois42.cakto.vendas.length === 0 && depois42.cakto.temSegredo, 'Limpar vendas: lista vazia e a Cakto continua ligada');
 
+  console.log('\n43) Conversas: fotos e mensagens de outros robôs aparecem legíveis');
+  const { descreverAnexos } = _interno;
+  ok(descreverAnexos([{ type: 'image', payload: { url: 'x' } }]) === '📷 Foto' && descreverAnexos([{ type: 'audio' }]) === '🎤 Áudio', 'foto e áudio com nome');
+  ok(descreverAnexos([{ type: 'template', payload: { generic: { elements: [{ title: 'Seu guia', subtitle: 'Toque abaixo', buttons: [{ title: 'Abrir' }] }] } } }]) === '🧩 Seu guia\nToque abaixo\n[Abrir]', 'mensagem com botões de outro robô mostra o texto e os botões');
+  ok(descreverAnexos([{ type: 'qualquer' }]) === '📎 Anexo', 'anexo desconhecido vira "Anexo"');
+
   await espera(500); // deixa o sistema terminar de salvar
   servidor.close(); fs.rmSync(dir, { recursive: true, force: true });
   console.log(process.exitCode ? '\nAlgum teste falhou.' : '\nTodos os testes passaram.');
