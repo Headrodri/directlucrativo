@@ -902,6 +902,11 @@ servidor.listen(0, async () => {
   ok(a44.pasta === 'Mapa do Produto', 'pasta salva (sem espaços sobrando)');
   const r44b = await req('POST', '/api/automacoes', { ...a44, nome: '9 · Teste pasta (cópia)', id: undefined, disparos: 0 }, H);
   ok(JSON.parse(r44b.body).pasta === 'Mapa do Produto' && JSON.parse(r44b.body).id !== a44.id, 'cópia fica na mesma pasta, com outro id');
+  console.log('\n43) Conversas: fotos e mensagens de outros robôs aparecem legíveis');
+  const { descreverAnexos } = _interno;
+  ok(descreverAnexos([{ type: 'image', payload: { url: 'x' } }]) === '📷 Foto' && descreverAnexos([{ type: 'audio' }]) === '🎤 Áudio', 'foto e áudio com nome');
+  ok(descreverAnexos([{ type: 'template', payload: { generic: { elements: [{ title: 'Seu guia', subtitle: 'Toque abaixo', buttons: [{ title: 'Abrir' }] }] } } }]) === '🧩 Seu guia\nToque abaixo\n[Abrir]', 'mensagem com botões de outro robô mostra o texto e os botões');
+  ok(descreverAnexos([{ type: 'qualquer' }]) === '📎 Anexo', 'anexo desconhecido vira "Anexo"');
 
   await espera(500); // deixa o sistema terminar de salvar
   servidor.close(); fs.rmSync(dir, { recursive: true, force: true });
