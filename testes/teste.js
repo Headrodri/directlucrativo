@@ -886,6 +886,16 @@ servidor.listen(0, async () => {
   ok(ai41?.text === 'Ainda está aí?' && ai41.buttons.length === 2, '"Ainda está aí?" vai com os botões Sim e Não');
   _interno.usuarios.indice.ig['178414'] = antes41;
 
+  console.log('\n42) Limpar vendas (testes da Cakto) sem desligar a Cakto');
+  await req('POST', '/api/cakto', { segredo: 'chave42' }, H);
+  const est42 = JSON.parse((await req('GET', '/api/estado', null, H)).body);
+  const caktoUrl42 = new URL(est42.cakto.url).pathname;
+  await req('POST', caktoUrl42, { secret: 'chave42', event: 'purchase_approved', data: { id: 'v42', amount: 90, customer: { email: 'teste42@exemplo.com' }, product: { name: 'Teste' } } }, {});
+  ok(JSON.parse((await req('GET', '/api/estado', null, H)).body).cakto.vendas.length > 0, 'venda de teste registrada');
+  const rz42 = await req('POST', '/api/zerar', { o: 'vendas' }, H);
+  const depois42 = JSON.parse((await req('GET', '/api/estado', null, H)).body);
+  ok(rz42.status === 200 && depois42.cakto.vendas.length === 0 && depois42.cakto.temSegredo, 'Limpar vendas: lista vazia e a Cakto continua ligada');
+
   await espera(500); // deixa o sistema terminar de salvar
   servidor.close(); fs.rmSync(dir, { recursive: true, force: true });
   console.log(process.exitCode ? '\nAlgum teste falhou.' : '\nTodos os testes passaram.');

@@ -1761,7 +1761,7 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
   // Zerar: números, histórico, contatos ou tudo (sempre guarda uma cópia antes)
   if (p === '/api/zerar' && req.method === 'POST') {
     const oQue = corpo.o;
-    if (!['numeros', 'historico', 'contatos', 'tudo', 'conexoes'].includes(oQue)) return json(res, 400, { erro: 'O que zerar?' });
+    if (!['numeros', 'historico', 'contatos', 'tudo', 'conexoes', 'vendas'].includes(oQue)) return json(res, 400, { erro: 'O que zerar?' });
     if (oQue === 'tudo' && String(corpo.confirmar || '').trim().toUpperCase() !== 'ZERAR') return json(res, 400, { erro: 'Digite ZERAR para confirmar' });
     try {
       const pasta = path.join(CFG.pastaDados, 'backups', 'zerar');
@@ -1780,6 +1780,12 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
       registrar('zerado', '', corpo.automacaoId ? `Números da automação "${alvo[0].nome}" zerados` : 'Números de todas as automações zerados');
     }
     if (oQue === 'conexoes') { desconectarInstagram(); desconectarWhatsAppConta(); desconectarCakto(); registrar('zerado', '', 'Todas as conexões desconectadas'); }
+    if (oQue === 'vendas') { // apaga as vendas registradas (ex.: os testes da Cakto); a conexão com a Cakto continua
+      db.vendas = []; db.agendados = (db.agendados || []).filter((a) => a.tipo !== 'carrinho');
+      for (const e of Object.values(db.estatPosts || {})) { e.vendas = 0; e.valor = 0; }
+      for (const c of Object.values(db.contatos)) { if (c.cliente) { c.cliente = false; c.tags = (c.tags || []).filter((t) => t !== (db.cakto.tagCliente || 'cliente')); } }
+      registrar('zerado', '', 'Vendas apagadas');
+    }
     if (oQue === 'historico') db.historico = [];
     if (oQue === 'contatos') { db.contatos = {}; db.lembretes = []; db.aposClique = []; registrar('zerado', '', 'Contatos apagados'); }
     if (oQue === 'tudo') {

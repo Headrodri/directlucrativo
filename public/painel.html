@@ -811,6 +811,7 @@
         <div class="dica" style="margin-top:0">Para limpar os testes. Antes de apagar, o sistema guarda uma cópia de segurança. A conexão do Instagram, do WhatsApp e o seu login nunca são apagados.</div>
         <div class="zerar-item"><div><b>Zerar números</b><span>Disparos e cliques de todas as automações voltam a 0. Contatos, e-mails e WhatsApps continuam.</span></div><button class="btn sec" onclick="zerar('numeros')">Zerar</button></div>
         <div class="zerar-item"><div><b>Limpar atividade</b><span>Apaga a lista do que aconteceu (Ajustes → Atividade). O resto continua.</span></div><button class="btn sec" onclick="zerar('historico')">Limpar</button></div>
+        <div class="zerar-item"><div><b>Limpar vendas</b><span>Apaga as vendas registradas (inclusive os testes da Cakto). A conexão com a Cakto continua ligada.</span></div><button class="btn sec" onclick="zerar('vendas')">Limpar</button></div>
         <div class="zerar-item"><div><b>Apagar contatos</b><span>Apaga todos os contatos, com e-mails, WhatsApps e etiquetas. As automações continuam.</span></div><button class="btn perigo" onclick="zerar('contatos')">Apagar</button></div>
         <div class="zerar-item"><div><b>Desconectar tudo</b><span>Desconecta Instagram, WhatsApp e Cakto. Automações, contatos e ajustes continuam; é só conectar de novo.</span></div><button class="btn perigo" onclick="zerar('conexoes')">Desconectar</button></div>
         <div class="zerar-item"><div><b>Zerar tudo e começar do zero</b><span>Apaga automações, contatos, histórico e números. Ficam o login, as conexões e os outros ajustes.</span></div><button class="btn perigo" onclick="zerar('tudo')">Zerar tudo</button></div>
@@ -1466,6 +1467,7 @@ setInterval(() => { if (document.hidden || !E) return; if (abaAtual === 'convers
 const AVISO_ZERAR = {
   numeros: 'Zerar os números (disparos e cliques) de todas as automações? Contatos, e-mails e WhatsApps continuam.',
   historico: 'Limpar todo o histórico?',
+  vendas: 'Apagar todas as vendas registradas, inclusive os testes da Cakto? A conexão com a Cakto continua ligada.',
   contatos: 'Apagar TODOS os contatos, com e-mails, WhatsApps e etiquetas? As automações continuam.',
   conexoes: 'Desconectar Instagram, WhatsApp e Cakto?\n\nO robô para de responder até você conectar de novo. Automações, contatos e ajustes continuam guardados.',
 };
@@ -1478,7 +1480,7 @@ async function zerar(o, automacaoId) {
   } else if (!confirm(automacaoId ? 'Zerar os números (disparos e cliques) desta automação? Os contatos continuam.' : AVISO_ZERAR[o])) return;
   try {
     await api('/api/zerar', { method: 'POST', body: corpo });
-    toast({ numeros: 'Números zerados', historico: 'Atividade limpa', contatos: 'Contatos apagados', conexoes: 'Tudo desconectado', tudo: 'Tudo zerado: começando do zero' }[o]);
+    toast({ numeros: 'Números zerados', historico: 'Atividade limpa', vendas: 'Vendas apagadas', contatos: 'Contatos apagados', conexoes: 'Tudo desconectado', tudo: 'Tudo zerado: começando do zero' }[o]);
     if (automacaoId || o === 'tudo') fecharEditor();
     carregar(true); if (o === 'contatos' || o === 'tudo') carregarContatos();
   } catch (e) { toast(e.message); }
