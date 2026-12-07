@@ -175,7 +175,10 @@
   .previa { background:var(--previa); border:1px solid var(--linha); border-radius:16px; padding:14px; margin-top:6px; }
   .bolha { background:var(--bolha); color:var(--bolha-texto); border-radius:18px; padding:10px 14px; white-space:pre-wrap; max-width:85%; }
   .bolha .bt { display:block; text-align:center; margin:10px -14px -10px; padding:9px; border-top:1px solid var(--bolha-linha); color:var(--bolha-link); font-weight:600; }
-  #toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--texto); color:var(--bg); font-weight:600; padding:11px 18px; border-radius:12px; display:none; z-index:20; max-width:90vw; }
+  #toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--texto); color:var(--bg); font-weight:600; font-size:15px; line-height:1.4; padding:12px 8px 12px 18px; border-radius:14px; display:none; align-items:center; gap:10px; z-index:20; width:min(440px, calc(100vw - 32px)); box-shadow:0 10px 30px rgba(0,0,0,.25); }
+  #toast .toast-tx { flex:1; }
+  #toast .toast-x { flex:none; width:36px; height:36px; border:0; border-radius:10px; background:transparent; color:inherit; font-size:16px; cursor:pointer; opacity:.75; }
+  #toast .toast-x:hover { opacity:1; background:rgba(127,127,127,.2); }
   /* tela de entrada */
   #login { min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:40px 20px; gap:28px; }
   #login .logo { height:72px; }
@@ -479,7 +482,7 @@
     .btn { border-radius:14px; min-height:48px; }
     .linha > .btn { flex:1; }
     .aviso { border-radius:16px; }
-    #toast { bottom:calc(env(safe-area-inset-bottom) + 92px); border-radius:99px; }
+    #toast { bottom:calc(env(safe-area-inset-bottom) + 92px); }
     /* Contatos em cartões */
     .tabContatos thead { display:none; }
     .tabContatos, .tabContatos tbody, .tabContatos tr, .tabContatos td { display:block; width:100%; }
@@ -969,7 +972,7 @@
   </div>
 </div>
 
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite"><span class="toast-tx"></span><button type="button" class="toast-x" onclick="fecharToast()" aria-label="Fechar aviso">✕</button></div>
 
 <script>
 let E = null, contatos = [], editando = null, postModo = 'todos', postsSel = [], postsCache = null, palavrasSel = [], blocos = [], blocoAberto = 0;
@@ -1489,7 +1492,12 @@ function trocarTema() {
 }
 function aplicarLogo() { if ($('logoContas')) $('logoContas').src = document.documentElement.getAttribute('data-tema') === 'escuro' ? '/marca/logo-linha-escuro.svg' : '/marca/logo-linha-claro.svg'; $('logoTopo').src = document.documentElement.getAttribute('data-tema') === 'escuro' ? '/marca/logo-linha-escuro.svg' : '/marca/logo-linha-claro.svg'; }
 aplicarLogo();
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(t._t); t._t = setTimeout(() => (t.style.display = 'none'), 2800); }
+function fecharToast() { const t = $('toast'); clearTimeout(t._t); t.style.display = 'none'; }
+function toast(msg) {
+  const t = $('toast'); msg = String(msg ?? '');
+  t.querySelector('.toast-tx').textContent = msg; t.style.display = 'flex'; clearTimeout(t._t);
+  t._t = setTimeout(fecharToast, Math.min(12000, Math.max(5000, msg.length * 90))); // textos longos ficam mais tempo
+}
 async function api(caminho, opcoes = {}) {
   const r = await fetch(caminho, { ...opcoes, headers: { 'Content-Type': 'application/json' }, body: opcoes.body ? JSON.stringify(opcoes.body) : undefined });
   const d = await r.json().catch(() => ({}));
@@ -1636,6 +1644,7 @@ function trocarGatilho() {
 }
 function ajustarCampos() {
   const g = $('edGatilho').value;
+  if (typeof avisarFluxo === 'function' && typeof blocos !== 'undefined') avisarFluxo();
   $('blocoPost').style.display = g === 'comentario' ? '' : 'none';
   $('blocoPublica').style.display = g === 'comentario' || g === 'mencao' || g === 'live' ? '' : 'none';
   $('blocoSoMencao').style.display = g === 'story' ? '' : 'none';
@@ -1806,7 +1815,8 @@ $('listaBlocos').addEventListener('input', (ev) => {
 // No comentário, a Meta só deixa UMA mensagem até a pessoa responder
 function avisarFluxo() {
   const b1 = blocos[0], g = $('edGatilho').value;
-  const precisa = g === 'comentario' && blocos.length > 1 && b1 && !b1.coletar && !b1.botoes.some((x) => x.tipo !== 'link');
+  const seguidoresAbre = $('edSeguidores').checked && libera('seguidores'); // o botão de "seguir" já faz a pessoa responder
+  const precisa = g === 'comentario' && !seguidoresAbre && blocos.length > 1 && b1 && !b1.coletar && !b1.botoes.some((x) => x.tipo !== 'link');
   $('avisoFluxo').classList.toggle('oculto', !precisa);
   $('avisoFluxo').innerHTML = 'No comentário, a Meta só deixa mandar <b>1 mensagem</b> até a pessoa responder. Coloque no bloco 1 um botão <b>"Ir para outro bloco"</b> (ex.: "Quero meu presente") para a conversa continuar.';
 }
