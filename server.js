@@ -76,6 +76,7 @@ const DB_PADRAO = {
   comentariosProcessados: [],
   links: {}, // código curto -> { a: automação, c: contato, u: endereço, em, cliques, d: bloco depois do clique }
   lembretes: [], // fluxos: { c: contato, a: automação, b: bloco, quando } -> lembra quem não respondeu
+  aposClique: [], // "depois do clique, esperar X minutos": { c, a, b, quando } -> manda o bloco na hora marcada
   integracao: { url: '', segredo: '' }, // envio de eventos para outros sistemas (webhook)
   perfilDirect: { quebraGelos: [], menu: [] }, // perguntas de quebra-gelo e menu fixo do direct
   // Canais além do Instagram (a conta do Instagram continua em "conta")
@@ -398,10 +399,10 @@ function anotarEnvio(destino, texto, resposta, extra = {}) {
 const janelaAte = (c) => (c?.ultimaMensagem ? c.ultimaMensagem + JANELA_24H : 0);
 
 // ---------- Métricas de clique: o link do botão passa pelo servidor ----------
-function linkRastreado(url, automacaoId, contatoId, depois = '', tag = '') {
+function linkRastreado(url, automacaoId, contatoId, depois = '', tag = '', espera = 0) {
   if (!url || !CFG.urlPublica || (!pode('metricas') && !depois && !tag)) return url; // "depois do clique" e etiqueta precisam passar pelo servidor
   const codigo = uidAtual() + '.' + crypto.randomBytes(6).toString('base64url');
-  db.links[codigo] = { a: automacaoId || '', c: contatoId || '', u: url, em: Date.now(), cliques: 0, ...(depois ? { d: depois } : {}), ...(tag ? { t: tag } : {}) };
+  db.links[codigo] = { a: automacaoId || '', c: contatoId || '', u: url, em: Date.now(), cliques: 0, ...(depois ? { d: depois } : {}), ...(depois && espera ? { e: espera } : {}), ...(tag ? { t: tag } : {}) };
   const codigos = Object.keys(db.links);
   if (codigos.length > 20000) for (const k of codigos.slice(0, codigos.length - 20000)) delete db.links[k];
   salvar();
@@ -606,7 +607,7 @@ async function enviarMensagemBloco(auto, bloco, contato, destino, texto) {
   return r;
 }
 async function enviarMensagemBlocoCru(auto, bloco, contato, destino, texto) {
-  const botoes = (bloco.botoes || []).slice(0, 3).map((b, i) => ({ ...b, payload: `${PAYLOAD_BLOCO}${auto.id}:${bloco.id}:${i}`, link: b.tipo === 'link' ? linkRastreado(urlDoBotao(b.url), auto.id, contato.id, b.depois, b.tagClique) : '' }))
+  const botoes = (bloco.botoes || []).slice(0, 3).map((b, i) => ({ ...b, payload: `${PAYLOAD_BLOCO}${auto.id}:${bloco.id}:${i}`, link: b.tipo === 'link' ? linkRastreado(urlDoBotao(b.url), auto.id, contato.id, b.depois, b.tagClique, b.espera) : '' }))
     .filter((b) => b.tipo !== 'link' || b.link); // variável vazia: o botão não vai (e fica registrado)
   if ((bloco.botoes || []).some((b) => b.tipo === 'link' && !urlDoBotao(b.url))) registrar('aviso', contato.username, 'Um botão ficou de fora: o link (variável) está vazio. Preencha em Ajustes → Variáveis.', auto.nome);
   const fp = db.falarComPessoa || {};
@@ -682,6 +683,17 @@ async function cuidarDosLembretes() {
   for (const uid of todosEspacos()) {
     await comConta(uid, async () => {
       await cuidarDosCarrinhos(agora).catch((e) => console.error('Carrinhos:', e));
+      const prontos = (db.aposClique || []).filter((g) => g.quando <= agora);
+      if (prontos.length) {
+        db.aposClique = db.aposClique.filter((g) => g.quando > agora);
+        salvar();
+        for (const g of prontos) {
+          const auto = db.automacoes.find((a) => a.id === g.a), bloco = blocoPorId(auto, g.b), contato = db.contatos[g.c];
+          if (!acessoDa(uid).liberado || !auto?.ativa || !bloco || !contato || contato.roboPausado) continue;
+          if (agora > (contato.ultimaMensagem || 0) + JANELA_24H - 60e3) { registrar('lembrete', contato.username, 'Não enviado: passou das 24h da última mensagem', auto.nome); continue; }
+          await enviarBloco(auto, bloco, contato, { id: contato.id, fluxo: auto.nome }).catch((e) => registrar('erro', contato.username, e.message, auto.nome));
+        }
+      }
       const vencidos = db.lembretes.filter((l) => l.quando <= agora);
       if (!vencidos.length) return;
       db.lembretes = db.lembretes.filter((l) => l.quando > agora);
@@ -1249,7 +1261,10 @@ function abrirLink(res, codigo) {
     const proximo = blocoPorId(auto, L.d);
     if (proximo && Date.now() < (contato.ultimaMensagem || 0) + JANELA_24H) {
       const uid = uidAtual();
-      setTimeout(() => comConta(uid, () => !contato.roboPausado && enviarBloco(auto, proximo, contato, { id: contato.id, fluxo: auto.nome }).catch((e) => registrar('erro', contato.username, e.message, auto.nome))), 1500);
+      if (L.e) { // espera alguns minutos (a pessoa ainda está na página)
+        (db.aposClique ||= []).push({ c: contato.id, a: auto.id, b: proximo.id, quando: Date.now() + L.e * 60e3 });
+        salvar();
+      } else setTimeout(() => comConta(uid, () => !contato.roboPausado && enviarBloco(auto, proximo, contato, { id: contato.id, fluxo: auto.nome }).catch((e) => registrar('erro', contato.username, e.message, auto.nome))), 1500);
     }
   }
   res.writeHead(302, { Location: L.u, 'Cache-Control': 'no-store' });
@@ -1380,6 +1395,7 @@ function limparBlocos(blocos) {
       bloco: idSeguro(x.bloco),
       url: urlValida(x.url) ? String(x.url).trim().slice(0, 1000) : '',
       depois: idSeguro(x.depois),
+      espera: Math.min(1380, Math.max(0, Math.round(Number(x.espera) || 0))), // minutos entre o clique e o próximo bloco
       tagClique: textoCurto(x.tagClique, 40),
     })).filter((x) => (x.tipo === 'link' ? x.url : true)),
     seguir: idSeguro(b.seguir),
@@ -1765,11 +1781,11 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
     }
     if (oQue === 'conexoes') { desconectarInstagram(); desconectarWhatsAppConta(); desconectarCakto(); registrar('zerado', '', 'Todas as conexões desconectadas'); }
     if (oQue === 'historico') db.historico = [];
-    if (oQue === 'contatos') { db.contatos = {}; db.lembretes = []; registrar('zerado', '', 'Contatos apagados'); }
+    if (oQue === 'contatos') { db.contatos = {}; db.lembretes = []; db.aposClique = []; registrar('zerado', '', 'Contatos apagados'); }
     if (oQue === 'tudo') {
       // Começar do zero: apaga automações, contatos, histórico, números e lembretes.
       // Fica: login, conexão do Instagram e do WhatsApp e os demais ajustes.
-      db.automacoes = []; db.contatos = {}; db.historico = []; db.lembretes = []; db.links = {}; db.estatPosts = {};
+      db.automacoes = []; db.contatos = {}; db.historico = []; db.lembretes = []; db.aposClique = []; db.links = {}; db.estatPosts = {};
       registrar('zerado', '', 'Tudo zerado: começando do zero');
     }
     salvar();

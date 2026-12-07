@@ -1719,7 +1719,8 @@ function desenharChips() {
 // ---- Fluxo: conversa em blocos ----
 const novoIdBloco = () => 'b' + Math.random().toString(36).slice(2, 8);
 const blocoVazio = (nome = '') => ({ id: novoIdBloco(), nome, texto: '', coletar: '', botoes: [], seguir: '', tag: '', lembrete: { horas: 0, texto: '' } });
-const HORAS = [[0.25, '15 minutos'], [0.5, '30 minutos'], [1, '1 hora'], [2, '2 horas'], [3, '3 horas'], [4, '4 horas'], [8, '8 horas'], [12, '12 horas'], [23, '23 horas']];
+const ESPERAS = [[0, 'Mandar logo depois do clique'], [5, 'Esperar 5 minutos'], [10, 'Esperar 10 minutos'], [15, 'Esperar 15 minutos'], [30, 'Esperar 30 minutos'], [60, 'Esperar 1 hora']];
+const HORAS = [[5 / 60, '5 minutos'], [0.25, '15 minutos'], [0.5, '30 minutos'], [1, '1 hora'], [2, '2 horas'], [3, '3 horas'], [4, '4 horas'], [8, '8 horas'], [12, '12 horas'], [23, '23 horas']];
 // Automações antigas viram um fluxo equivalente (pergunta + mensagem com link)
 function blocosDaAutomacao(a) {
   if (a.blocos?.length) return JSON.parse(JSON.stringify(a.blocos)).map((b) => ({ ...blocoVazio(), ...b, lembrete: { horas: 0, texto: '', ...(b.lembrete || {}) } }));
@@ -1759,7 +1760,8 @@ function editorDoBloco(b, i) {
         ${x.tipo === 'link'
           ? `<input data-bt="${j}" data-campo="url" value="${esc(x.url)}" placeholder="https://... ou {LINK_CAPTURA}" inputmode="url" autocapitalize="off">
              <input data-bt="${j}" data-campo="tagClique" value="${esc(x.tagClique || '')}" maxlength="40" placeholder="Etiqueta ao clicar (opcional)">
-             <select data-bt="${j}" data-campo="depois">${opcoesDeBloco(x.depois, b.id, 'Depois do clique: não mandar mais nada')}</select>`
+             <select data-bt="${j}" data-campo="depois">${opcoesDeBloco(x.depois, b.id, 'Depois do clique: não mandar mais nada')}</select>
+             ${x.depois ? `<select data-bt="${j}" data-campo="espera">${ESPERAS.map(([v, n]) => `<option value="${v}" ${v === Number(x.espera || 0) ? 'selected' : ''}>${n}</option>`).join('')}</select><div class="dica">Dê tempo para a pessoa usar a página antes da próxima mensagem.</div>` : ''}`
           : `<select data-bt="${j}" data-campo="bloco">${opcoesDeBloco(x.bloco, b.id)}</select>`}</div>`;
     });
     if (b.botoes.length < 3) h += `<button type="button" class="add-bloco" style="min-height:40px;margin-top:8px" onclick="novoBotao(${i})">+ Botão</button>`;

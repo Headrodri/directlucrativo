@@ -860,6 +860,32 @@ servidor.listen(0, async () => {
   ok((await sim('Mapa')).includes('Captação GRUPO') && (await sim('mapa')).includes('Captação GRUPO') && !(await sim('GRUPO')).includes('Captação GRUPO'), 'testador: MAPA/mapa/Mapa disparam, GRUPO não');
   ok((await req('POST', '/api/admin/automacao', { uid: cli40.id, automacao: { id: 'naoexiste' } }, H)).status === 404, 'suporte não cria automação nova por aqui');
 
+  console.log('\n41) Depois do clique: esperar X minutos; lembrete de 5 minutos');
+  await req('POST', '/api/automacoes', { nome: 'Teste espera', gatilho: 'dm', palavras: ['TESTEMAPA'], ativa: true, blocos: [
+    { id: 'm1', texto: 'Seu Mapa', botoes: [{ titulo: 'Acessar o Mapa', tipo: 'link', url: 'https://mapa.com', depois: 'm2', espera: 15 }] },
+    { id: 'm2', texto: 'Conseguiu fazer o Mapa?', botoes: [{ titulo: 'Sim', tipo: 'bloco', bloco: 'm3' }, { titulo: 'Não', tipo: 'bloco', bloco: 'm4' }], lembrete: { horas: 5 / 60, texto: 'Ainda está aí?' } },
+    { id: 'm3', texto: 'Boa!' }, { id: 'm4', texto: 'Tenta de novo' }] }, H);
+  const dono41 = [...new Set([...Object.keys(_interno.usuarios.usuarios), ...Object.values(_interno.usuarios.indice.ig)])].find((u) => _interno.comConta(u, () => _interno.db.automacoes.some((x) => x.nome === 'Teste espera')));
+  const antes41 = _interno.usuarios.indice.ig['178414']; _interno.usuarios.indice.ig['178414'] = dono41;
+  chamadas.length = 0;
+  await envia(JSON.stringify({ object: 'instagram', entry: [{ id: '178414', messaging: [{ sender: { id: '890' }, recipient: { id: '178414' }, message: { mid: 'e1', text: 'testemapa' } }] }] }));
+  const link41 = msgsPara('890').at(-1)?.corpo.message.attachment?.payload.buttons[0].url;
+  chamadas.length = 0;
+  const r41 = await req('GET', new URL(link41).pathname, null, {}); await espera(2000);
+  const fila41 = _interno.comConta(dono41, () => (_interno.db.aposClique || []).find((g) => g.c === '890'));
+  ok(r41.status === 302 && !msgsPara('890').length && fila41 && Math.abs(fila41.quando - Date.now() - 15 * 60e3) < 10e3, 'clicou: não manda na hora, marca para daqui a 15 minutos');
+  fila41.quando = Date.now() - 1;
+  await _interno.cuidarDosLembretes();
+  const per41 = msgsPara('890').at(-1)?.corpo.message.attachment?.payload;
+  ok(per41?.text === 'Conseguiu fazer o Mapa?' && per41.buttons.length === 2, 'depois dos 15 minutos pergunta se conseguiu, com Sim e Não');
+  const lem41 = _interno.comConta(dono41, () => _interno.db.lembretes.find((l) => l.c === '890'));
+  ok(lem41 && Math.abs(lem41.quando - Date.now() - 5 * 60e3) < 10e3, 'lembrete marcado para 5 minutos');
+  lem41.quando = Date.now() - 1; chamadas.length = 0;
+  await _interno.cuidarDosLembretes();
+  const ai41 = msgsPara('890').at(-1)?.corpo.message.attachment?.payload;
+  ok(ai41?.text === 'Ainda está aí?' && ai41.buttons.length === 2, '"Ainda está aí?" vai com os botões Sim e Não');
+  _interno.usuarios.indice.ig['178414'] = antes41;
+
   await espera(500); // deixa o sistema terminar de salvar
   servidor.close(); fs.rmSync(dir, { recursive: true, force: true });
   console.log(process.exitCode ? '\nAlgum teste falhou.' : '\nTodos os testes passaram.');
