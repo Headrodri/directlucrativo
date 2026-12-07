@@ -1823,6 +1823,34 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
       });
       return json(res, 200, { criadas, puladas });
     }
+    // Ver e editar as automações de um cliente (suporte), sem mudar mais nada da conta
+    if (p === '/api/admin/automacoes' && req.method === 'GET') {
+      const alvo = usuarios.usuarios[url.searchParams.get('uid')];
+      if (!alvo) return json(res, 400, { erro: 'Usuário não encontrado' });
+      return json(res, 200, comConta(alvo.id, () => ({ automacoes: db.automacoes, variaveis: db.variaveis || {} })));
+    }
+    if (p === '/api/admin/automacao' && req.method === 'POST') {
+      const alvo = usuarios.usuarios[corpo.uid];
+      if (!alvo) return json(res, 400, { erro: 'Usuário não encontrado' });
+      return comConta(alvo.id, () => {
+        const i = db.automacoes.findIndex((x) => x.id === corpo.automacao?.id);
+        if (i < 0) return json(res, 404, { erro: 'Automação não encontrada (o suporte só edita automações que já existem)' });
+        const antiga = db.automacoes[i];
+        const a = limparAutomacao({ ...corpo.automacao, ativa: antiga.ativa });
+        if (a.blocos.length) { a.mensagem = a.blocos[0].texto; a.coletar = ''; a.botaoLink = ''; a.botaoTexto = ''; }
+        db.automacoes[i] = { ...a, disparos: antiga.disparos, cliques: antiga.cliques || 0, cliquesUnicos: antiga.cliquesUnicos || 0, criadaEm: antiga.criadaEm };
+        registrar('ajuste', '', `Automação "${a.nome}" ajustada pelo suporte`);
+        salvar();
+        return json(res, 200, db.automacoes[i]);
+      });
+    }
+    // Testar uma palavra-chave na conta do cliente, ligadas ou desligadas
+    if (p === '/api/admin/simular' && req.method === 'POST') {
+      const alvo = usuarios.usuarios[corpo.uid];
+      if (!alvo) return json(res, 400, { erro: 'Usuário não encontrado' });
+      const tipo = corpo.gatilho || 'comentario';
+      return json(res, 200, comConta(alvo.id, () => ({ dispararia: db.automacoes.filter((a) => a.gatilho === tipo && bateGatilho(a, corpo.texto)).map((a) => ({ nome: a.nome, ligada: ligada(a) })) })));
+    }
     if (p === '/api/admin/plano' && req.method === 'POST') {
       const u = usuarios.usuarios[corpo.uid];
       if (!u || u.admin) return json(res, 400, { erro: 'Cliente não encontrado' });

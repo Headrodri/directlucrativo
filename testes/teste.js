@@ -847,6 +847,19 @@ servidor.listen(0, async () => {
   const est3 = JSON.parse((await req('GET', '/api/estado', null, H)).body);
   ok(rz.status === 200 && !est3.cakto.temSegredo && !est3.conta.conectada && !est3.whatsapp?.conectado && est3.automacoes.length === nAuto, 'Zerar → Desconectar tudo: Instagram, WhatsApp e Cakto desconectados, automações continuam');
 
+  console.log('\n40) Suporte: ver, editar e testar automações de um cliente');
+  const cli40 = Object.values(_interno.usuarios.usuarios).find((u) => !u.admin);
+  await req('POST', '/api/admin/instalar', { uid: cli40.id, automacoes: [{ nome: 'Captação GRUPO', gatilho: 'comentario', palavras: ['GRUPO'], postIds: ['P1'], soSeguidores: true, ativa: true, blocos: [{ id: 'b1', texto: 'Entra no grupo VIP', tag: 'lead', botoes: [{ titulo: 'Entrar', tipo: 'link', url: 'https://exemplo.com' }] }] }] }, H);
+  const lista40 = JSON.parse((await req('GET', '/api/admin/automacoes?uid=' + cli40.id, null, H)).body).automacoes;
+  const cap = lista40.find((x) => x.nome === 'Captação GRUPO');
+  ok(cap && !cap.ativa, 'suporte vê as automações do cliente');
+  const r40 = await req('POST', '/api/admin/automacao', { uid: cli40.id, automacao: { ...cap, palavras: ['MAPA'], ativa: true, blocos: [{ ...cap.blocos[0], texto: 'Mapa', tag: 'mapa-do-produto', lembrete: { horas: 23, texto: 'lembra' } }] } }, H);
+  const ed = JSON.parse(r40.body);
+  ok(r40.status === 200 && ed.id === cap.id && !ed.ativa && ed.soSeguidores && ed.blocos[0].tag === 'mapa-do-produto' && ed.blocos[0].lembrete.horas === 23, 'edita a mesma automação: mantém ligada/desligada e o resto da configuração');
+  const sim = (texto) => req('POST', '/api/admin/simular', { uid: cli40.id, gatilho: 'comentario', texto }, H).then((r) => JSON.parse(r.body).dispararia.map((x) => x.nome));
+  ok((await sim('Mapa')).includes('Captação GRUPO') && (await sim('mapa')).includes('Captação GRUPO') && !(await sim('GRUPO')).includes('Captação GRUPO'), 'testador: MAPA/mapa/Mapa disparam, GRUPO não');
+  ok((await req('POST', '/api/admin/automacao', { uid: cli40.id, automacao: { id: 'naoexiste' } }, H)).status === 404, 'suporte não cria automação nova por aqui');
+
   await espera(500); // deixa o sistema terminar de salvar
   servidor.close(); fs.rmSync(dir, { recursive: true, force: true });
   console.log(process.exitCode ? '\nAlgum teste falhou.' : '\nTodos os testes passaram.');
