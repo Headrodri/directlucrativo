@@ -1871,8 +1871,9 @@ function editorDoBloco(b, i) {
     if (b.botoes.length < 3) h += `<button type="button" class="add-bloco" style="min-height:40px;margin-top:8px" onclick="novoBotao(${i})">+ Botão</button>`;
     if (b.botoes.length) h += `<label>Se a pessoa digitar em vez de tocar num botão</label><select data-campo="textoSegue">${opcoesDeBloco(b.textoSegue, b.id, 'Não fazer nada')}</select>`;
   }
-  if (coleta || !b.botoes.length) h += `<label>${coleta ? 'Depois da resposta, mandar' : 'Em seguida, mandar'}</label><select data-campo="seguir">${opcoesDeBloco(b.seguir, b.id, coleta ? 'Só um "Recebido! ✅"' : 'Nada (fim da conversa)')}</select>`;
-  if (!coleta && !b.botoes.length && b.seguir) h += `<select data-campo="seguirHoras">${[[0, 'Na hora'], [1, 'Depois de 1 hora'], [2, 'Depois de 2 horas'], [3, 'Depois de 3 horas'], [4, 'Depois de 4 horas'], [6, 'Depois de 6 horas'], [8, 'Depois de 8 horas'], [12, 'Depois de 12 horas'], [23, 'Depois de 23 horas']].map(([v, n]) => `<option value="${v}" ${v === Number(b.seguirHoras || 0) ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
+  const soLinks = b.botoes.length && b.botoes.every((x) => x.tipo === 'link');
+  if (coleta || !b.botoes.length || soLinks) h += `<label>${coleta ? 'Depois da resposta, mandar' : soLinks ? 'Em seguida, mandar (mesmo sem clicar no link)' : 'Em seguida, mandar'}</label><select data-campo="seguir">${opcoesDeBloco(b.seguir, b.id, coleta ? 'Só um "Recebido! ✅"' : 'Nada (fim da conversa)')}</select>`;
+  if (!coleta && (!b.botoes.length || soLinks) && b.seguir) h += `<select data-campo="seguirHoras">${[[0, 'Na hora'], [1, 'Depois de 1 hora'], [2, 'Depois de 2 horas'], [3, 'Depois de 3 horas'], [4, 'Depois de 4 horas'], [6, 'Depois de 6 horas'], [8, 'Depois de 8 horas'], [12, 'Depois de 12 horas'], [23, 'Depois de 23 horas']].map(([v, n]) => `<option value="${v}" ${v === Number(b.seguirHoras || 0) ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
   h += `<label>Etiqueta ao chegar aqui (opcional)</label><input data-campo="tag" value="${esc(b.tag)}" maxlength="40" ${podeTag ? '' : 'disabled'} placeholder="${podeTag ? 'ex.: interessado' : '🔒 Etiquetas: disponível no plano Pro'}">`;
   if (coleta || b.botoes.length) {
     const ligado = !!b.lembrete.horas;

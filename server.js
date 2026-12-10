@@ -667,10 +667,12 @@ async function enviarBloco(auto, bloco, contato, destino, passos = 0) {
     return;
   }
   await enviarMensagemBloco(auto, bloco, contato, destino, bloco.texto);
-  if ((bloco.botoes || []).length) {
+  const soLinks = (bloco.botoes || []).length && bloco.botoes.every((x) => x.tipo === 'link') && bloco.seguir;
+  if ((bloco.botoes || []).length && !soLinks) {
     if (bloco.textoSegue) { contato.estado = { aguardaBotao: true, automacaoId: auto.id, blocoId: bloco.id }; salvar(); }
     return agendarLembrete(auto, bloco, contato);
   }
+  // Bloco só com botões de link e "Em seguida": a conversa continua mesmo sem o clique
   // Sem botões: manda o próximo bloco em seguida (no comentário a Meta só deixa UMA mensagem)
   if (bloco.seguirHoras && blocoPorId(auto, bloco.seguir)) { // "Em seguida, depois de X horas"
     (db.aposClique ||= []).push({ c: contato.id, a: auto.id, b: bloco.seguir, quando: Date.now() + bloco.seguirHoras * 3600e3 }); salvar();

@@ -951,6 +951,71 @@ servidor.listen(0, async () => {
   ok(!msgsPara('895').length, 'a mesma pessoa não recebe de novo dentro de 7 dias');
   _interno.usuarios.indice.ig['178414'] = antes46;
 
+  console.log('\n47) As 8 iscas como estão na conta: comentário → confirmação → entrega → pergunta → 3 horas depois');
+  const pacoteIscas = JSON.parse(fs.readFileSync(path.join(__dirname, 'pacote-iscas.json'), 'utf8'));
+  const pac47 = { ...pacoteIscas, automacoes: pacoteIscas.automacoes.map((x) => ({ ...x, ativa: true })) };
+  await req('POST', '/api/admin/instalar', { ...pac47, uid: undefined }, H).catch(() => {});
+  const dono47 = [...new Set([...Object.keys(_interno.usuarios.usuarios), ...Object.values(_interno.usuarios.indice.ig)])].find((u) => _interno.comConta(u, () => _interno.db.automacoes.length >= 0 && u === Object.values(_interno.usuarios.indice.ig)[0]));
+  // instala direto no espaço da conta 178414, ligadas, e desliga as outras automações para não interferirem
+  const conta47 = _interno.usuarios.indice.ig['178414'];
+  _interno.comConta(conta47, () => { for (const x of _interno.db.automacoes) x.ativa = false; for (const x of pac47.automacoes) _interno.db.automacoes.push(_interno.limparAutomacao({ ...x, id: undefined })); });
+  const com47 = (cid, from, text) => JSON.stringify({ object: 'instagram', entry: [{ id: '178414', changes: [{ field: 'comments', value: { from: { id: from, username: 'u' + from }, comment_id: cid, text, media: { id: 'M47', media_product_type: 'REELS' } } }] }] });
+  const toque47 = (from, payload, title) => JSON.stringify({ object: 'instagram', entry: [{ id: '178414', messaging: [{ sender: { id: from }, recipient: { id: '178414' }, postback: { mid: 'p' + Math.random(), title, payload } }] }] });
+  const txt47 = (c) => c.corpo?.message?.text || c.corpo?.message?.attachment?.payload?.text || '';
+  const iscas47 = [['MAPA', 'mapa 🙏', 'mapa'], ['TEMA', 'Tema!', 'tema'], ['VALIDAÇÃO', 'validacao', 'validacao'], ['ESTRUTURA', 'ESTRUTURA', 'estrutura'], ['HUMANO', 'humano', 'humano'], ['PREÇO', 'preço', 'preco'], ['OFERTA', 'Oferta', 'oferta'], ['ZAP', 'zap', 'zap']];
+  let n47 = 0;
+  for (const [P, comentado, slug] of iscas47) {
+    const pessoa = String(9100 + n47++);
+    chamadas.length = 0;
+    await envia(com47('C47' + slug, pessoa, comentado));
+    const publica = chamadas.find((c) => c.p.includes('/replies'));
+    const priv = chamadas.find((c) => c.corpo?.recipient?.comment_id === 'C47' + slug);
+    const bts = priv?.corpo.message.attachment?.payload.buttons || [];
+    const okConf = priv && txt47(priv).startsWith(`Oi! Vi que você comentou ${P}.`) && bts.map((b) => b.title).join('|') === 'Já sigo, manda aí|Vou seguir agora';
+    chamadas.length = 0;
+    await envia(toque47(pessoa, bts[0]?.payload, bts[0]?.title)); await espera(2500);
+    const msgs = msgsPara(pessoa);
+    const entrega = msgs.find((c) => txt47(c).startsWith(`Aqui está seu ${P}`));
+    const linkEnt = (entrega?.corpo.message.attachment?.payload.buttons || []).find((b) => b.title === 'Liberar agora');
+    const okEntrega = entrega && _interno.comConta(conta47, () => destinoReal(linkEnt?.url)) === `https://headrodri.com.br/iscas?isca=${slug}`;
+    const tagConfig = pac47.automacoes.find((a) => a.blocos.some((b) => b.tag === 'isca-' + slug));
+    ok(!!publica && okConf && okEntrega && !!tagConfig, `${P}: resposta pública, confirmação com 2 botões, entrega com o link certo e etiqueta isca-${slug}`);
+  }
+  // a pergunta da isca vem logo depois da entrega, mesmo sem clicar no link
+  const pZap = String(9100 + 7);
+  ok(msgsPara(pZap).some((c) => txt47(c).startsWith('Você já tem umas 10 pessoas em mente pra abordar? Ah, e o ZAP é só uma das etapas.')), 'logo depois da entrega chega a pergunta da isca (sem precisar clicar)');
+  const fila47 = _interno.comConta(conta47, () => (_interno.db.aposClique || []).find((g) => g.c === pZap));
+  ok(fila47 && Math.abs(fila47.quando - Date.now() - 3 * 3600e3) < 60e3, 'a mensagem 4 fica marcada para 3 horas depois');
+  fila47.quando = Date.now() - 1; chamadas.length = 0;
+  await _interno.cuidarDosLembretes();
+  ok(msgsPara(pZap).some((c) => txt47(c).startsWith('Conseguiu abrir o ZAP?')), 'chega a mensagem 4 (com o bônus até 13/12)');
+  // "Vou seguir agora" → "Segui, pode mandar" → entrega
+  chamadas.length = 0;
+  await envia(com47('C47b', '9200', 'MAPA'));
+  const b47 = chamadas.find((c) => c.corpo?.recipient?.comment_id === 'C47b').corpo.message.attachment.payload.buttons;
+  chamadas.length = 0;
+  await envia(toque47('9200', b47[1].payload, b47[1].title));
+  const segue = msgsPara('9200').find((c) => txt47(c).startsWith('Boa! Segue lá'));
+  const bSeg = segue?.corpo.message.attachment.payload.buttons[0];
+  chamadas.length = 0;
+  await envia(toque47('9200', bSeg.payload, bSeg.title)); await espera(1200);
+  ok(bSeg.title === 'Segui, pode mandar' && msgsPara('9200').some((c) => txt47(c).startsWith('Aqui está seu MAPA')), '"Vou seguir agora" → "Segui, pode mandar" → entrega');
+  // regras de disparo e repetição
+  chamadas.length = 0;
+  await envia(com47('C47c', '9300', 'esse mapa ficou bom'));
+  await envia(com47('C47d', '9301', 'qual o preço?'));
+  ok(!chamadas.some((c) => c.p.endsWith('/messages') || c.p.includes('/replies')), '"esse mapa ficou bom" e "qual o preço?" não disparam');
+  chamadas.length = 0;
+  await envia(com47('C47e', '9100', 'MAPA de novo'));
+  ok(!chamadas.some((c) => c.p.endsWith('/messages')), 'a mesma pessoa comentando MAPA de novo não recebe de novo (7 dias)');
+  chamadas.length = 0;
+  await envia(com47('C47f', '9100', 'ZAP'));
+  ok(chamadas.some((c) => c.corpo?.recipient?.comment_id === 'C47f'), 'a mesma pessoa pedindo outra isca (ZAP) recebe normalmente');
+  // a mensagem de confirmação/entrega nunca cita outra isca
+  const todas47 = Object.keys(_interno.comConta(conta47, () => _interno.db.contatos)).filter((id) => id.startsWith('9')).flatMap((id) => msgsPara(id)).map(txt47);
+  ok(pac47.automacoes.every((a) => { const outras = iscas47.map((x) => x[0]).filter((x) => !a.nome.includes(x)); return a.blocos.every((b) => outras.every((o) => !b.texto.includes(' ' + o + ' ') && !b.texto.includes(' ' + o + '?') && !b.texto.includes(' ' + o + '.'))); }), 'nenhuma mensagem de uma isca cita outra isca');
+  _interno.comConta(conta47, () => { _interno.db.automacoes = _interno.db.automacoes.filter((x) => !/Isca /.test(x.nome)); });
+
   await espera(500); // deixa o sistema terminar de salvar
   servidor.close(); fs.rmSync(dir, { recursive: true, force: true });
   console.log(process.exitCode ? '\nAlgum teste falhou.' : '\nTodos os testes passaram.');
