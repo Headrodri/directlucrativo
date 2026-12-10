@@ -1922,7 +1922,7 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
         const i = db.automacoes.findIndex((x) => x.id === corpo.automacao?.id);
         if (i < 0) return json(res, 404, { erro: 'Automação não encontrada (o suporte só edita automações que já existem)' });
         const antiga = db.automacoes[i];
-        const a = limparAutomacao({ ...corpo.automacao, ativa: antiga.ativa });
+        const a = limparAutomacao({ ...corpo.automacao, ativa: typeof corpo.ligar === 'boolean' ? corpo.ligar : antiga.ativa }); // suporte só liga/desliga quando pedido
         if (a.blocos.length) { a.mensagem = a.blocos[0].texto; a.coletar = ''; a.botaoLink = ''; a.botaoTexto = ''; }
         db.automacoes[i] = { ...a, disparos: antiga.disparos, cliques: antiga.cliques || 0, cliquesUnicos: antiga.cliquesUnicos || 0, criadaEm: antiga.criadaEm };
         registrar('ajuste', '', `Automação "${a.nome}" ajustada pelo suporte`);

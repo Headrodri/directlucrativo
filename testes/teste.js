@@ -859,6 +859,9 @@ servidor.listen(0, async () => {
   const sim = (texto) => req('POST', '/api/admin/simular', { uid: cli40.id, gatilho: 'comentario', texto }, H).then((r) => JSON.parse(r.body).dispararia.map((x) => x.nome));
   ok((await sim('Mapa')).includes('Captação GRUPO') && (await sim('mapa')).includes('Captação GRUPO') && !(await sim('GRUPO')).includes('Captação GRUPO'), 'testador: MAPA/mapa/Mapa disparam, GRUPO não');
   ok((await req('POST', '/api/admin/automacao', { uid: cli40.id, automacao: { id: 'naoexiste' } }, H)).status === 404, 'suporte não cria automação nova por aqui');
+  const lig40 = JSON.parse((await req('POST', '/api/admin/automacao', { uid: cli40.id, automacao: ed, ligar: true }, H)).body);
+  const semPedir40 = JSON.parse((await req('POST', '/api/admin/automacao', { uid: cli40.id, automacao: { ...lig40, ativa: false } }, H)).body);
+  ok(lig40.ativa === true && semPedir40.ativa === true, 'suporte liga quando pedido, e sem pedir não muda');
 
   console.log('\n41) Depois do clique: esperar X minutos; lembrete de 5 minutos');
   await req('POST', '/api/automacoes', { nome: 'Teste espera', gatilho: 'dm', palavras: ['TESTEMAPA'], ativa: true, blocos: [
