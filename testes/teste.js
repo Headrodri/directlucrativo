@@ -921,6 +921,36 @@ servidor.listen(0, async () => {
   await P({ acao: 'criar', nome: 'Vazia 45' });
   ok(!(await P({ acao: 'excluir', nome: 'Vazia 45' })).pastas.includes('Vazia 45'), 'exclui pasta vazia');
 
+  console.log('\n46) Iscas: primeira palavra, não repetir em 7 dias, resposta digitada e mensagem horas depois');
+  const bg = (txt) => _interno.bateGatilho({ palavras: ['VALIDAÇÃO', 'valida'], primeiraPalavra: true }, txt);
+  ok(bg('VALIDAÇÃO') && bg('validacao 🙏') && bg('Valida!') && bg('  validação, quero'), 'dispara quando a palavra é a primeira (sem acento, com emoji e pontuação)');
+  ok(!bg('quero validação') && !bg('esse mapa ficou bom') && !bg('validacoes'), 'não dispara se a palavra não for a primeira');
+  await req('POST', '/api/automacoes', { nome: 'Isca teste', gatilho: 'dm', palavras: ['ISCA46'], primeiraPalavra: true, naoRepetirDias: 7, ativa: true, blocos: [
+    { id: 'c1', texto: 'Você já me segue?', botoes: [{ titulo: 'Já sigo', tipo: 'bloco', bloco: 'c2' }], textoSegue: 'c2' },
+    { id: 'c2', texto: 'Aqui está: https://exemplo.com', seguir: 'c3', tag: 'isca-teste' },
+    { id: 'c3', texto: 'Pergunta da isca', seguir: 'c4', seguirHoras: 3 },
+    { id: 'c4', texto: 'Conseguiu abrir?' }] }, H);
+  const dono46 = [...new Set([...Object.keys(_interno.usuarios.usuarios), ...Object.values(_interno.usuarios.indice.ig)])].find((u) => _interno.comConta(u, () => _interno.db.automacoes.some((x) => x.nome === 'Isca teste')));
+  const antes46 = _interno.usuarios.indice.ig['178414']; _interno.usuarios.indice.ig['178414'] = dono46;
+  const dm46 = (id, text) => JSON.stringify({ object: 'instagram', entry: [{ id: '178414', messaging: [{ sender: { id }, recipient: { id: '178414' }, message: { mid: 'i' + Math.random(), text } }] }] });
+  chamadas.length = 0;
+  await envia(dm46('895', 'isca46 por favor'));
+  ok((msgsPara('895').at(-1)?.corpo.message.attachment?.payload.text || '') === 'Você já me segue?', 'manda a confirmação com botão');
+  chamadas.length = 0;
+  await envia(dm46('895', 'sim, já sigo'));
+  await espera(4000);
+  const textos46 = msgsPara('895').map((c) => c.corpo.message.text || c.corpo.message.attachment?.payload.text);
+  ok(textos46.includes('Aqui está: https://exemplo.com') && textos46.includes('Pergunta da isca') && !textos46.includes('Conseguiu abrir?'), 'digitar vale como confirmação: entrega e pergunta, sem a mensagem das horas');
+  const fila46 = _interno.comConta(dono46, () => (_interno.db.aposClique || []).find((g) => g.c === '895'));
+  ok(fila46 && Math.abs(fila46.quando - Date.now() - 3 * 3600e3) < 60e3 && _interno.comConta(dono46, () => _interno.db.contatos['895'].tags.includes('isca-teste')), 'a mensagem 4 fica marcada para 3 horas depois, e a etiqueta entra');
+  fila46.quando = Date.now() - 1; chamadas.length = 0;
+  await _interno.cuidarDosLembretes();
+  ok(msgsPara('895').some((c) => (c.corpo.message.text || c.corpo.message.attachment?.payload.text) === 'Conseguiu abrir?'), 'depois das horas, chega a mensagem 4');
+  chamadas.length = 0;
+  await envia(dm46('895', 'ISCA46'));
+  ok(!msgsPara('895').length, 'a mesma pessoa não recebe de novo dentro de 7 dias');
+  _interno.usuarios.indice.ig['178414'] = antes46;
+
   await espera(500); // deixa o sistema terminar de salvar
   servidor.close(); fs.rmSync(dir, { recursive: true, force: true });
   console.log(process.exitCode ? '\nAlgum teste falhou.' : '\nTodos os testes passaram.');

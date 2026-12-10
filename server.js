@@ -249,10 +249,13 @@ function preencher(texto, contato) {
     .replace(/ +([!?.,])/g, '$1');
 }
 
+const soLetras = (t) => normalizar(t).replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
 function bateGatilho(auto, texto) {
   if (auto.qualquer) return true;
   const t = normalizar(texto);
   if (!t) return false;
+  // "Só se a palavra for a primeira do comentário": ignora maiúsculas, acentos, pontuação e emoji
+  if (auto.primeiraPalavra) { const primeira = soLetras(texto).split(' ')[0]; return !!primeira && (auto.palavras || []).some((p) => soLetras(p) === primeira); }
   return (auto.palavras || []).some((p) => {
     const k = normalizar(p);
     return k && (auto.exata ? t === k : t.includes(k));
@@ -540,11 +543,23 @@ async function pedirParaSeguir(auto, contato, destino, primeiraVez) {
   salvar();
 }
 
+// "Não repetir por X dias": marca e diz se a pessoa já recebeu esta automação há pouco
+function recebeuHaPouco(auto, contato) {
+  const dias = Number(auto.naoRepetirDias || 0);
+  if (!dias) return false;
+  contato.recebeuAuto ||= {};
+  const ultima = contato.recebeuAuto[auto.id] || 0;
+  if (Date.now() - ultima < dias * 864e5) { registrar('pulado', contato.username, `Já recebeu esta automação nos últimos ${dias} dias`, auto.nome); return true; }
+  contato.recebeuAuto[auto.id] = Date.now(); salvar();
+  return false;
+}
+
 // Começa uma automação: se ela é "só para seguidores", confere antes de entregar
 async function iniciarAutomacao(auto, contato, destino) {
   destino.fluxo = destino.fluxo || auto.nome;
   if (contato.roboPausado && !destino.manual) return; // você está atendendo essa pessoa
   if (auto.etiquetaOrigem && destino.origem && pode('etiquetas')) adicionarTag(contato, 'origem_' + destino.origem);
+  if (!destino.commentId && !destino.manual && recebeuHaPouco(auto, contato)) return; // no comentário já foi conferido antes da resposta pública
   if (auto.pularClientes && contato.cliente && !destino.manual) { registrar('pulado', contato.username, 'Já é cliente: a automação não manda para quem já comprou', auto.nome); return; }
   if (!auto.soSeguidores || !pode('seguidores')) return dispararAutomacao(auto, contato, destino);
   if (destino.commentId) return pedirParaSeguir(auto, contato, destino, true); // no comentário ainda não dá para conferir
@@ -652,8 +667,15 @@ async function enviarBloco(auto, bloco, contato, destino, passos = 0) {
     return;
   }
   await enviarMensagemBloco(auto, bloco, contato, destino, bloco.texto);
-  if ((bloco.botoes || []).length) return agendarLembrete(auto, bloco, contato);
+  if ((bloco.botoes || []).length) {
+    if (bloco.textoSegue) { contato.estado = { aguardaBotao: true, automacaoId: auto.id, blocoId: bloco.id }; salvar(); }
+    return agendarLembrete(auto, bloco, contato);
+  }
   // Sem botões: manda o próximo bloco em seguida (no comentário a Meta só deixa UMA mensagem)
+  if (bloco.seguirHoras && blocoPorId(auto, bloco.seguir)) { // "Em seguida, depois de X horas"
+    (db.aposClique ||= []).push({ c: contato.id, a: auto.id, b: bloco.seguir, quando: Date.now() + bloco.seguirHoras * 3600e3 }); salvar();
+    return;
+  }
   if (!destino.commentId) return seguirDepois(auto, bloco.seguir, contato, destino, passos);
 }
 async function seguirDepois(auto, blocoId, contato, destino, passos) {
@@ -671,6 +693,7 @@ async function aoTocarBotaoDoFluxo(payload, contato, destino, tituloTocado) {
   const botao = bloco?.botoes?.[Number(i)];
   if (!auto || !botao) { registrar('botão', contato.username, tituloTocado || '', '— botão de um fluxo que mudou ou não existe mais'); return; }
   cancelarLembretes(contato.id, auto.id);
+  if (contato.estado?.aguardaBotao) contato.estado = null;
   registrar('botão', contato.username, botao.titulo, auto.nome);
   emitirEvento('fluxo.botao', contato, { automacao: { id: auto.id, nome: auto.nome }, bloco: bloco.nome || bloco.id, botao: botao.titulo });
   destino.fluxo = auto.nome;
@@ -878,6 +901,7 @@ async function aoComentar(valor, naLive = false) {
     if (contato.postsRespondidos.length > 200) contato.postsRespondidos.splice(0, contato.postsRespondidos.length - 200);
     salvar();
   }
+  if (recebeuHaPouco(auto, contato)) return;
   const respostas = (auto.respostasPublicas || []).filter(Boolean);
   if (respostas.length) {
     try { await responderComentario(commentId, preencher(sortear(respostas), contato)); }
@@ -1002,6 +1026,17 @@ async function aoReceberMensagem(ev) {
     return;
   }
 
+  // 0) Estava esperando um toque num botão e a pessoa digitou: vale como resposta e segue o fluxo
+  if (contato.estado?.aguardaBotao) {
+    const est = contato.estado; contato.estado = null; salvar();
+    const auto = db.automacoes.find((a) => a.id === est.automacaoId), bloco = blocoPorId(auto, est.blocoId);
+    if (auto?.ativa && bloco?.textoSegue && blocoPorId(auto, bloco.textoSegue)) {
+      cancelarLembretes(contato.id, auto.id);
+      registrar('resposta digitada', contato.username, texto, auto.nome);
+      try { await enviarBloco(auto, blocoPorId(auto, bloco.textoSegue), contato, { ...destino, fluxo: auto.nome }); } catch (e) { registrar('erro', contato.username, e.message, auto.nome); }
+      return;
+    }
+  }
   // 1) Está no meio de uma coleta (e-mail / WhatsApp)?
   if (contato.estado?.coletar) {
     const regra = COLETA[contato.estado.coletar];
@@ -1415,6 +1450,8 @@ function limparBlocos(blocos) {
       tagClique: textoCurto(x.tagClique, 40),
     })).filter((x) => (x.tipo === 'link' ? x.url : true)),
     seguir: idSeguro(b.seguir),
+    seguirHoras: Math.min(23, Math.max(0, Number(b.seguirHoras) || 0)), // "Em seguida" depois de X horas (0 = na hora)
+    textoSegue: idSeguro(b.textoSegue), // se a pessoa digitar em vez de tocar num botão, vai para este bloco
     tag: textoCurto(b.tag, 40),
     lembrete: { horas: Math.min(23, Math.max(0, Number(b.lembrete?.horas) || 0)), texto: String(b.lembrete?.texto || '').slice(0, 640) },
   }));
@@ -1453,6 +1490,8 @@ function limparAutomacao(a) {
     pularClientes: !!a.pularClientes,
     etiquetaOrigem: !!a.etiquetaOrigem,
     umaVezPorPost: !!a.umaVezPorPost,
+    primeiraPalavra: !!a.primeiraPalavra,
+    naoRepetirDias: Math.min(90, Math.max(0, Math.round(Number(a.naoRepetirDias) || 0))), // mesma pessoa não recebe de novo por X dias
     soMencao: !!a.soMencao,
     de: Number(a.de) || 0,
     ate: Number(a.ate) || 0,

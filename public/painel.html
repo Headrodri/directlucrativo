@@ -903,6 +903,7 @@
     <details class="etapa" id="etOrg">
       <summary class="et-topo"><span class="et-num"></span><h3>Mais opções</h3><span class="seta-mais">›</span></summary>
       <label class="check"><input type="checkbox" id="edExata"> Só se a mensagem for exatamente a palavra</label>
+      <label class="check"><input type="checkbox" id="edPrimeira"> Só se a palavra for a primeira do comentário ("MAPA 🙏" dispara, "esse mapa ficou bom" não)</label>
     <label class="check" ><input type="checkbox" id="edSeguidores" onchange="ajustarCampos()"> Só entregar para quem me segue</label>
     <div id="blocoSeguir">
       <label>Mensagem pedindo para seguir</label>
@@ -917,6 +918,7 @@
       <label class="check"><input type="checkbox" id="edPularClientes"> Não mandar para quem já comprou (cliente pela Cakto)</label>
       <label class="check"><input type="checkbox" id="edOrigem"> Etiqueta de origem automática (origem_post, origem_reels, origem_story, origem_live, origem_direct)</label>
       <label class="check" id="blocoUmaVez"><input type="checkbox" id="edUmaVez"> Responder no máximo uma vez por pessoa em cada publicação</label>
+      <label>Não mandar de novo para a mesma pessoa</label><select id="edNaoRepetir"><option value="0">Pode mandar sempre</option><option value="1">Por 1 dia</option><option value="3">Por 3 dias</option><option value="7">Por 7 dias</option><option value="15">Por 15 dias</option><option value="30">Por 30 dias</option></select>
       <label style="margin-top:14px">Funcionar só entre estas datas (opcional)</label>
       <div class="linha" style="gap:10px;flex-wrap:nowrap"><input type="datetime-local" id="edDe" style="flex:1"><input type="datetime-local" id="edAte" style="flex:1"></div>
       <div class="dica">Ligada e fora das datas, ela não responde. Bom para "carrinho aberto".</div>
@@ -1709,7 +1711,7 @@ function abrirEditor(id) {
   editando = id || null;
   $('edTitulo').textContent = id ? 'Editar automação' : 'Nova automação';
   $('edNome').value = a.nome || ''; opcoesDePasta(a.pasta || (id ? '' : pastaAlvo)); $('edGatilho').value = a.gatilho; $('edPalavras').value = ''; palavrasSel = [...(a.palavras || [])]; desenharChips();
-  $('edQualquer').checked = !!a.qualquer; $('edExata').checked = !!a.exata; $('edMencao').checked = !!a.mencao;
+  $('edQualquer').checked = !!a.qualquer; $('edExata').checked = !!a.exata; $('edPrimeira').checked = !!a.primeiraPalavra; $('edNaoRepetir').value = String(a.naoRepetirDias || 0); $('edMencao').checked = !!a.mencao;
   definirPublicas(a.respostasPublicas || []);
   $('edCanal').value = a.canal || 'instagram';
   blocos = blocosDaAutomacao(a); blocoAberto = id ? -1 : 0;
@@ -1867,8 +1869,10 @@ function editorDoBloco(b, i) {
           : `<select data-bt="${j}" data-campo="bloco">${opcoesDeBloco(x.bloco, b.id)}</select>`}</div>`;
     });
     if (b.botoes.length < 3) h += `<button type="button" class="add-bloco" style="min-height:40px;margin-top:8px" onclick="novoBotao(${i})">+ Botão</button>`;
+    if (b.botoes.length) h += `<label>Se a pessoa digitar em vez de tocar num botão</label><select data-campo="textoSegue">${opcoesDeBloco(b.textoSegue, b.id, 'Não fazer nada')}</select>`;
   }
   if (coleta || !b.botoes.length) h += `<label>${coleta ? 'Depois da resposta, mandar' : 'Em seguida, mandar'}</label><select data-campo="seguir">${opcoesDeBloco(b.seguir, b.id, coleta ? 'Só um "Recebido! ✅"' : 'Nada (fim da conversa)')}</select>`;
+  if (!coleta && !b.botoes.length && b.seguir) h += `<select data-campo="seguirHoras">${[[0, 'Na hora'], [1, 'Depois de 1 hora'], [2, 'Depois de 2 horas'], [3, 'Depois de 3 horas'], [4, 'Depois de 4 horas'], [6, 'Depois de 6 horas'], [8, 'Depois de 8 horas'], [12, 'Depois de 12 horas'], [23, 'Depois de 23 horas']].map(([v, n]) => `<option value="${v}" ${v === Number(b.seguirHoras || 0) ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
   h += `<label>Etiqueta ao chegar aqui (opcional)</label><input data-campo="tag" value="${esc(b.tag)}" maxlength="40" ${podeTag ? '' : 'disabled'} placeholder="${podeTag ? 'ex.: interessado' : '🔒 Etiquetas: disponível no plano Pro'}">`;
   if (coleta || b.botoes.length) {
     const ligado = !!b.lembrete.horas;
@@ -2045,7 +2049,7 @@ async function salvarAuto() {
   if (!$('edPasta').value || $('edPasta').value === '__nova__') { $('edPasta').focus(); return toast('Escolha em qual pasta fica esta automação (ou crie uma nova).'); }
   const corpo = {
     id: editando || undefined, nome: $('edNome').value.trim() || 'Automação', pasta: $('edPasta').value, gatilho: $('edGatilho').value,
-    palavras: [...palavrasSel, ...$('edPalavras').value.split(',').map((x) => x.trim()).filter(Boolean)], qualquer: $('edQualquer').checked, exata: $('edExata').checked, mencao: $('edMencao').checked,
+    palavras: [...palavrasSel, ...$('edPalavras').value.split(',').map((x) => x.trim()).filter(Boolean)], qualquer: $('edQualquer').checked, exata: $('edExata').checked, primeiraPalavra: $('edPrimeira').checked, naoRepetirDias: Number($('edNaoRepetir').value) || 0, mencao: $('edMencao').checked,
     postId: postModo === 'proximo' ? '__proximo__' : '', postIds: postModo === 'escolher' ? postsSel.map((x) => x.id) : [], postLegendas: postModo === 'escolher' ? postsSel.map((x) => x.legenda) : [],
     respostasPublicas: lerPublicas(),
     blocos: $('edGatilho').value === 'mencao' ? [] : blocos.map((b) => ({ ...b, texto: b.texto.trim(), botoes: b.botoes.map((x) => ({ ...x, titulo: x.titulo.trim(), url: x.url.trim() })) })),
