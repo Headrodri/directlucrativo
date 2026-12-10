@@ -546,6 +546,8 @@ async function pedirParaSeguir(auto, contato, destino, primeiraVez) {
 }
 
 // "Não repetir por X dias": marca e diz se a pessoa já recebeu esta automação há pouco
+// Se a entrega falhar, a pessoa não fica marcada (pode tentar de novo)
+function desmarcarRecebido(auto, contato) { if (contato?.recebeuAuto?.[auto.id]) { delete contato.recebeuAuto[auto.id]; salvar(); } }
 function recebeuHaPouco(auto, contato) {
   const dias = Number(auto.naoRepetirDias || 0);
   if (!dias) return false;
@@ -915,7 +917,7 @@ async function aoComentar(valor, naLive = false) {
   const tipoMidia = String(valor.media?.media_product_type || '').toUpperCase();
   const origem = naLive || tipoMidia === 'LIVE' ? 'live' : tipoMidia === 'REELS' ? 'reels' : 'post';
   try { await iniciarAutomacao(auto, contato, { commentId, id: autor.id, origem }); contarNoPost(mediaId, 'directs'); registrar('enviado', autor.username, auto.soSeguidores ? 'Direct enviado (pedindo para seguir)' : 'Direct enviado', auto.nome); }
-  catch (e) { registrar('erro', autor.username, 'Direct: ' + e.message, auto.nome); }
+  catch (e) { desmarcarRecebido(auto, contato); registrar('erro', autor.username, 'Direct: ' + e.message, auto.nome); }
 }
 
 // Descreve fotos, vídeos, áudios e mensagens com botões (de outros robôs) em vez de "[foto ou anexo]"
@@ -1082,7 +1084,7 @@ async function aoReceberMensagem(ev) {
     const auto = pode('story') && db.automacoes.find((a) => ligada(a) && a.gatilho === 'story' && (ehMencao ? a.mencao || a.qualquer : !a.soMencao && bateGatilho(a, texto)));
     if (auto) {
       registrar(ehMencao ? 'menção no story' : 'resposta ao story', contato.username, texto, auto.nome);
-      try { await iniciarAutomacao(auto, contato, { ...destino, origem: 'story' }); } catch (e) { registrar('erro', contato.username, e.message, auto.nome); }
+      try { await iniciarAutomacao(auto, contato, { ...destino, origem: 'story' }); } catch (e) { desmarcarRecebido(auto, contato); registrar('erro', contato.username, e.message, auto.nome); }
       return;
     }
   }
@@ -1092,7 +1094,7 @@ async function aoReceberMensagem(ev) {
   const auto = db.automacoes.find((a) => ligada(a) && a.gatilho === 'dm' && ((a.canal || 'instagram') === canal || a.canal === 'todos') && bateGatilho(a, texto));
   if (auto) {
     registrar('direct', contato.username, texto, auto.nome);
-    try { await iniciarAutomacao(auto, contato, { ...destino, origem: 'direct' }); } catch (e) { registrar('erro', contato.username, e.message, auto.nome); }
+    try { await iniciarAutomacao(auto, contato, { ...destino, origem: 'direct' }); } catch (e) { desmarcarRecebido(auto, contato); registrar('erro', contato.username, e.message, auto.nome); }
     return;
   }
 
