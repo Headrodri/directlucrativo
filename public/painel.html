@@ -661,6 +661,36 @@
         <label>Nova senha (mínimo 8 caracteres)</label><input id="mcNovaSenha" type="password" autocomplete="new-password" placeholder="Deixe em branco para não trocar">
         <div style="margin-top:12px"><button class="btn" onclick="salvarMinhaConta()">Salvar</button></div>
       </div>
+      <div data-aj="iscas" class="card">
+        <h2>Iscas</h2>
+        <div class="dica" style="margin-top:0">Cada isca vira uma automação de comentário: a pessoa comenta a palavra, confirma que te segue, recebe o link da página de captura e, depois de deixar WhatsApp e e-mail, abre o material. Tudo pronto ao salvar.</div>
+        <div id="listaIscas" style="margin-top:14px"></div>
+        <button class="btn" id="btNovaIsca" style="margin-top:14px" onclick="editarIsca('')">+ Nova isca</button>
+        <div id="iscaForm" class="oculto" style="margin-top:16px">
+          <h3 id="iscaFormTit">Nova isca</h3>
+          <input type="hidden" id="isSlugOriginal">
+          <label>Nome que aparece (curto, ex.: AULA)</label><input id="isNome" maxlength="20" placeholder="AULA">
+          <label>Palavras-chave (separe com vírgula)</label><input id="isPalavras" placeholder="AULA, aula">
+          <div class="dica">Dispara só quando a palavra é a primeira do comentário. Acentos e maiúsculas não importam.</div>
+          <label>Frase curta do que é</label><input id="isDesc" maxlength="160" placeholder="Ex.: A aula que mostra como montar sua oferta.">
+          <label>Link do material (Notion publicado)</label><input id="isLink" inputmode="url" autocapitalize="off" placeholder="https://...">
+          <label>Pergunta da mensagem 3</label><input id="isPergunta" maxlength="300" placeholder="Ex.: Você já tem sua oferta pronta?">
+          <label class="check" style="margin-top:12px"><input type="checkbox" id="isAtiva" checked> Isca ligada</label>
+          <div class="linha" style="margin-top:12px"><button class="btn" onclick="salvarIsca()">Salvar isca</button><button class="btn sec" onclick="$('iscaForm').classList.add('oculto');$('btNovaIsca').classList.remove('oculto')">Cancelar</button></div>
+        </div>
+        <details class="avancado" style="margin-top:18px"><summary>Modelo das mensagens (vale para todas as iscas)</summary>
+          <div class="dica">Use <b>[PALAVRA]</b> para o nome da isca e <b>[PERGUNTA]</b> para a pergunta dela. Ao salvar, todas as iscas são atualizadas.</div>
+          <label>Mensagem 1 (confirmação + seguir)</label><textarea id="miMsg1" maxlength="640"></textarea>
+          <div class="linha" style="gap:10px;flex-wrap:nowrap"><input id="miBotaoSim" maxlength="20"><input id="miBotaoSeguir" maxlength="20"></div>
+          <label>Se tocar em "seguir agora"</label><textarea id="miMsgSeguir" maxlength="640" style="min-height:60px"></textarea><input id="miBotaoSegui" maxlength="20" style="margin-top:8px">
+          <label>Mensagem 2 (entrega)</label><textarea id="miMsg2" maxlength="640"></textarea><input id="miBotaoEntrega" maxlength="20" style="margin-top:8px">
+          <label>Mensagem 3 (logo depois)</label><textarea id="miMsg3" maxlength="640"></textarea>
+          <label>Mensagem 4 (deixe vazio para não mandar)</label><select id="miHoras"><option value="1">1 hora depois</option><option value="2">2 horas depois</option><option value="3">3 horas depois</option><option value="6">6 horas depois</option><option value="12">12 horas depois</option><option value="23">23 horas depois</option></select><textarea id="miMsg4" maxlength="640" style="margin-top:8px"></textarea>
+          <label>Respostas públicas no comentário (uma por linha)</label><textarea id="miPublicas" maxlength="640" style="min-height:60px"></textarea>
+          <label>Endereço da página de captura</label><input id="miPagina" inputmode="url" autocapitalize="off">
+          <div class="linha" style="margin-top:12px"><button class="btn" onclick="salvarModeloIsca()">Salvar modelo</button><button class="btn sec" onclick="salvarModeloIsca(true)">Voltar ao padrão</button></div>
+        </details>
+      </div>
       <div data-aj="variaveis" class="card">
         <h2>Variáveis (links)</h2>
         <div class="dica" style="margin-top:0">Use <b>{NOME}</b> nas mensagens e nos botões, como <b>{LINK_CAPTURA}</b>. Trocou aqui, muda em todas as automações na hora.</div>
@@ -1087,6 +1117,9 @@ function desenharAjMenu() {
       itemAj('humano', 'Falar com uma pessoa', 'Botão no fim dos fluxos', ICONES.humano, '#FFF4E5', '#B26A00', st(E.falarComPessoa?.ativo !== false, 'Ligado', 'Desligado')),
       itemAj('respostas', 'Respostas prontas', (E.respostasProntas || []).length ? plural(E.respostasProntas.length, 'resposta', 'respostas') : 'Nenhuma ainda', ICONES.respostas, cinza, txt, ''),
     ]],
+    ['Captação', [
+      itemAj('iscas', 'Iscas', (E.iscasResumo || 'Material gratuito em troca de WhatsApp e e-mail'), '<svg viewBox="0 0 24 24"><path d="M20 12v8H4v-8M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z"/></svg>', '#EAF7DD', '#2F6B00', ''),
+    ]],
     ['Ferramentas', [
       itemAj('variaveis', 'Variáveis (links)', Object.keys(E.variaveis || {}).length ? plural(Object.keys(E.variaveis).length, 'variável', 'variáveis') : 'Links usados nas mensagens', ICONES.links, '#EEF2FD', '#3B5BDB', Object.values(E.variaveis || {}).some((v) => !v) ? '<span class="st no">tem vazia</span>' : ''),
       itemAj('links', 'Links', 'WhatsApp e links de origem', ICONES.links, cinza, txt, ''),
@@ -1114,7 +1147,8 @@ function abrirAjuste(k) {
   if (k === 'depoimento' && !$('dpNome').value) $('dpNome').value = E.usuario?.nome || '';
   if (k === 'depoimento' && !$('dpPerfil').value && E.conta.username) $('dpPerfil').value = '@' + E.conta.username;
   if (k === 'variaveis') { variaveisEd = Object.entries(E.variaveis || {}); desenharVariaveis(); }
-  const nomes = { variaveis: 'Variáveis (links)', depoimento: 'Conte sua experiência', perfil: 'Meu perfil e aparência', clientes: 'Clientes', instagram: 'Instagram', whatsapp: 'WhatsApp', cakto: 'Vendas (Cakto)', boasvindas: 'Boas-vindas e menu', humano: 'Falar com uma pessoa', respostas: 'Respostas prontas', links: 'Links', integracoes: 'Integrações', zerar: 'Zerar e recomeçar' };
+  if (k === 'iscas') carregarIscas();
+  const nomes = { iscas: 'Iscas', variaveis: 'Variáveis (links)', depoimento: 'Conte sua experiência', perfil: 'Meu perfil e aparência', clientes: 'Clientes', instagram: 'Instagram', whatsapp: 'WhatsApp', cakto: 'Vendas (Cakto)', boasvindas: 'Boas-vindas e menu', humano: 'Falar com uma pessoa', respostas: 'Respostas prontas', links: 'Links', integracoes: 'Integrações', zerar: 'Zerar e recomeçar' };
   $('tituloAba').textContent = 'Ajustes';
   $('tituloAba').classList.toggle('oculto', !!k);
   window.scrollTo(0, 0);
@@ -1203,6 +1237,60 @@ async function salvarCakto() {
   salvandoCakto = false; bt.disabled = false; bt.textContent = 'Salvar';
 }
 async function copiarCampo(id) { try { await navigator.clipboard.writeText($(id).value); toast('Copiado'); } catch { $(id).select(); toast('Selecionado: é só copiar'); } }
+
+// ---- Iscas ----
+let ISCAS = { iscas: [], modelo: {} };
+async function carregarIscas() {
+  try { ISCAS = await api('/api/iscas'); } catch (e) { return toast(e.message); }
+  const m = ISCAS.modelo;
+  const campos = { miMsg1: 'msg1', miBotaoSim: 'botaoSim', miBotaoSeguir: 'botaoSeguir', miMsgSeguir: 'msgSeguir', miBotaoSegui: 'botaoSegui', miMsg2: 'msg2', miBotaoEntrega: 'botaoEntrega', miMsg3: 'msg3', miHoras: 'horas', miMsg4: 'msg4', miPublicas: 'publicas', miPagina: 'pagina' };
+  for (const [id, k] of Object.entries(campos)) $(id).value = m[k] ?? '';
+  desenharIscas();
+}
+function desenharIscas() {
+  const pag = ISCAS.modelo.pagina || '';
+  $('listaIscas').innerHTML = ISCAS.iscas.length ? ISCAS.iscas.slice().sort((a, b) => (b.criadaEm || 0) - (a.criadaEm || 0)).map((i) => `<div class="auto">
+    <div style="flex:1;cursor:pointer" onclick="editarIsca('${i.slug}')">
+      <div class="nome">${esc(i.nome)}</div>
+      <div class="info"><span class="pill cinza">${esc(i.palavras.join(', '))}</span><b>${i.pedidos || 0}</b> ${i.pedidos === 1 ? 'pedido' : 'pedidos'} · <a href="${esc(pag)}?isca=${i.slug}" target="_blank" rel="noopener" onclick="event.stopPropagation()">ver página</a>${i.automacaoExiste ? '' : ' · <b>automação apagada: salve de novo</b>'}</div>
+    </div>
+    <label class="sw" title="Ligar/desligar"><input type="checkbox" ${i.ativa ? 'checked' : ''} onchange="alternarIsca('${i.slug}', this.checked)"><span></span></label>
+  </div>`).join('') : '<div class="vazio">Nenhuma isca ainda. Crie a primeira.</div>';
+}
+function editarIsca(slug) {
+  const i = ISCAS.iscas.find((x) => x.slug === slug) || { nome: '', palavras: [], desc: '', link: '', pergunta: '', ativa: true };
+  $('iscaFormTit').textContent = slug ? 'Editar isca ' + i.nome : 'Nova isca';
+  $('isSlugOriginal').value = slug || ''; $('isNome').value = i.nome; $('isPalavras').value = i.palavras.join(', ');
+  $('isDesc').value = i.desc || ''; $('isLink').value = i.link || ''; $('isPergunta').value = i.pergunta || ''; $('isAtiva').checked = i.ativa !== false;
+  $('iscaForm').classList.remove('oculto'); $('btNovaIsca').classList.add('oculto');
+  if (slug && !$('btExcluirIsca')) $('iscaForm').querySelector('.linha').insertAdjacentHTML('beforeend', '<button class="btn perigo" id="btExcluirIsca" onclick="excluirIsca()">Excluir</button>');
+  if ($('btExcluirIsca')) $('btExcluirIsca').style.display = slug ? '' : 'none';
+  $('isNome').focus();
+}
+async function salvarIsca() {
+  const corpo = { slugOriginal: $('isSlugOriginal').value || undefined, nome: $('isNome').value.trim().toUpperCase(), palavras: $('isPalavras').value || $('isNome').value, desc: $('isDesc').value, link: $('isLink').value.trim(), pergunta: $('isPergunta').value, ativa: $('isAtiva').checked };
+  try {
+    const r = await api('/api/iscas', { method: 'POST', body: corpo });
+    toast(r.aviso || `Isca ${r.isca.nome} salva${r.isca.ativa ? ' e ligada' : ''} ✓`);
+    $('iscaForm').classList.add('oculto'); $('btNovaIsca').classList.remove('oculto');
+    await carregarIscas(); carregar(true);
+  } catch (e) { toast(e.message); }
+}
+async function alternarIsca(slug, ativa) {
+  const i = ISCAS.iscas.find((x) => x.slug === slug); if (!i) return;
+  try { const r = await api('/api/iscas', { method: 'POST', body: { ...i, slugOriginal: slug, ativa } }); toast(r.aviso || (r.isca.ativa ? 'Isca ligada' : 'Isca desligada')); } catch (e) { toast(e.message); }
+  await carregarIscas(); carregar(true);
+}
+async function excluirIsca() {
+  const slug = $('isSlugOriginal').value; const i = ISCAS.iscas.find((x) => x.slug === slug);
+  if (!i || !confirm(`Excluir a isca ${i.nome} e a automação dela? O link dela deixa de funcionar.`)) return;
+  try { await api('/api/iscas/' + slug, { method: 'DELETE' }); toast('Isca excluída'); $('iscaForm').classList.add('oculto'); $('btNovaIsca').classList.remove('oculto'); await carregarIscas(); carregar(true); } catch (e) { toast(e.message); }
+}
+async function salvarModeloIsca(padrao) {
+  if (padrao && !confirm('Voltar todas as mensagens das iscas para o texto padrão?')) return;
+  const modelo = { msg1: $('miMsg1').value, botaoSim: $('miBotaoSim').value, botaoSeguir: $('miBotaoSeguir').value, msgSeguir: $('miMsgSeguir').value, botaoSegui: $('miBotaoSegui').value, msg2: $('miMsg2').value, botaoEntrega: $('miBotaoEntrega').value, msg3: $('miMsg3').value, horas: $('miHoras').value, msg4: $('miMsg4').value, publicas: $('miPublicas').value, pagina: $('miPagina').value.trim() };
+  try { await api('/api/iscas/modelo', { method: 'POST', body: padrao ? { padrao: true } : { modelo } }); toast('Modelo salvo: todas as iscas foram atualizadas ✓'); await carregarIscas(); carregar(true); } catch (e) { toast(e.message); }
+}
 
 // ---- Variáveis ----
 let variaveisEd = [];

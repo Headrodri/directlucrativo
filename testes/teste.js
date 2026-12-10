@@ -1019,6 +1019,29 @@ servidor.listen(0, async () => {
   ok(pac47.automacoes.every((a) => { const outras = iscas47.map((x) => x[0]).filter((x) => !a.nome.includes(x)); return a.blocos.every((b) => outras.every((o) => !b.texto.includes(' ' + o + ' ') && !b.texto.includes(' ' + o + '?') && !b.texto.includes(' ' + o + '.'))); }), 'nenhuma mensagem de uma isca cita outra isca');
   _interno.comConta(conta47, () => { _interno.db.automacoes = _interno.db.automacoes.filter((x) => !/Isca /.test(x.nome)); });
 
+  console.log('\n48) Tela de iscas: cadastrar, criar a automação, página pública, modelo único, excluir');
+  const est48 = JSON.parse((await req('GET', '/api/iscas', null, H)).body);
+  const conta48 = est48.conta;
+  let r48 = await req('POST', '/api/iscas', { nome: 'aula', palavras: 'AULA, aulinha', desc: 'A aula da oferta.', link: 'https://exemplo.notion.site/aula', pergunta: 'Você já tem oferta?' }, H);
+  let i48 = JSON.parse(r48.body);
+  ok(r48.status === 200 && i48.isca.slug === 'aula' && i48.isca.ativa, 'cadastra a isca e já liga');
+  const a48 = JSON.parse((await req('GET', '/api/estado', null, H)).body).automacoes.find((x) => x.id === i48.isca.automacaoId);
+  ok(a48 && a48.ativa && a48.primeiraPalavra && a48.naoRepetirDias === 7 && a48.palavras.includes('aulinha') && a48.blocos[2].botoes[0].url.endsWith('/iscas?isca=aula') && a48.blocos[2].tag === 'isca-aula' && a48.blocos[3].texto.startsWith('Você já tem oferta? Ah, e o aula') && a48.blocos[3].seguirHoras === 3, 'cria a automação com o fluxo padrão');
+  ok(a48.blocos[0].texto.includes('comentou aula') || a48.blocos[0].texto.includes('comentou AULA'), 'a mensagem 1 usa o nome da isca');
+  const pub48 = await req('GET', `/api/publico/iscas/${conta48}?isca=aula`, null, {});
+  ok(pub48.status === 200 && JSON.parse(pub48.body).link === 'https://exemplo.notion.site/aula', 'a página pública encontra a isca');
+  ok((await req('GET', `/api/publico/iscas/${conta48}?isca=naoexiste`, null, {})).status === 404, 'isca que não existe: 404');
+  ok((await req('POST', '/api/iscas', { nome: 'OUTRA', palavras: 'aulinha', link: 'https://x.com' }, H)).status === 400, 'não deixa repetir palavra de outra isca');
+  ok((await req('POST', '/api/iscas', { nome: 'SEMLINK', palavras: 'semlink', link: 'notion' }, H)).status === 400, 'exige link https');
+  await req('POST', '/api/iscas/modelo', { modelo: { ...est48.modelo, msg4: '' } }, H);
+  const a48b = JSON.parse((await req('GET', '/api/estado', null, H)).body).automacoes.find((x) => x.id === i48.isca.automacaoId);
+  ok(a48b.blocos.length === 4 && !a48b.blocos[3].seguir, 'modelo sem mensagem 4: todas as iscas atualizam');
+  await req('POST', '/api/iscas', { ...i48.isca, slugOriginal: 'aula', ativa: false }, H);
+  ok((await req('GET', `/api/publico/iscas/${conta48}?isca=aula`, null, {})).status === 404 && !JSON.parse((await req('GET', '/api/estado', null, H)).body).automacoes.find((x) => x.id === i48.isca.automacaoId).ativa, 'desligar a isca desliga a automação e a página');
+  await req('DELETE', '/api/iscas/aula', null, H);
+  ok(!JSON.parse((await req('GET', '/api/estado', null, H)).body).automacoes.some((x) => x.id === i48.isca.automacaoId), 'excluir a isca apaga a automação');
+  await req('POST', '/api/iscas/modelo', { padrao: true }, H);
+
   await espera(500); // deixa o sistema terminar de salvar
   servidor.close(); fs.rmSync(dir, { recursive: true, force: true });
   console.log(process.exitCode ? '\nAlgum teste falhou.' : '\nTodos os testes passaram.');

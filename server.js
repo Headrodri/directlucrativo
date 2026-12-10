@@ -69,6 +69,8 @@ const DB_PADRAO = {
   agendados: [], // { tipo: 'carrinho', c, quando, link, produto, email, telefone }
   variaveis: {}, // NOME -> valor, usados como {NOME} nas mensagens e nos links
   pastas: [], // nomes das pastas (uma por isca); podem existir vazias
+  iscas: [], // iscas de captação: { slug, nome, palavras, desc, link, pergunta, ativa, automacaoId, criadaEm }
+  modeloIsca: null, // textos das mensagens de todas as iscas (null = padrão)
   estatPosts: {}, // resultados por post: mediaId -> { comentarios, gatilhos, directs, contatos, dados, cliques, vendas, valor, ultimo }
   midsEnviados: [], // ids das mensagens que o sistema mandou (para não duplicar quando a Meta devolve a cópia)
   automacoes: [],
@@ -1465,6 +1467,48 @@ function limparBlocos(blocos) {
 function listaDePastas() {
   return [...new Set([...(db.pastas || []), ...db.automacoes.map((a) => a.pasta).filter(Boolean)])].sort((x, y) => x.localeCompare(y, 'pt-BR', { numeric: true }));
 }
+// ---------- Iscas: cada isca vira uma automação de comentário a partir de um modelo único ----------
+const MODELO_ISCA = {
+  pagina: 'https://headrodri.com.br/iscas',
+  publicas: 'Te mandei no Direct! 📩\nEnviado! Confere seu Direct 👀',
+  msg1: 'Oi! Vi que você comentou [PALAVRA]. Antes de te mandar: você já me segue? 😂 É aqui que eu posto os próximos passos pra transformar seu conhecimento em produto lucrativo com IA, um de cada vez.',
+  botaoSim: 'Já sigo, manda aí', botaoSeguir: 'Vou seguir agora',
+  msgSeguir: 'Boa! Segue lá e toca aqui quando seguir 👇', botaoSegui: 'Segui, pode mandar',
+  msg2: 'Aqui está seu [PALAVRA] 👇 É só confirmar seu WhatsApp e e-mail que eu libero na hora.', botaoEntrega: 'Liberar agora',
+  msg3: '[PERGUNTA] Ah, e o [PALAVRA] é só uma das etapas. O caminho inteiro, pra descobrir e estruturar seu produto em aproximadamente 40 minutos com a IA fazendo a parte pesada, está no link da bio.',
+  horas: 3,
+  msg4: 'Conseguiu abrir o [PALAVRA]? Faz ele hoje, leva poucos minutos. E se quiser o processo completo, com todas as etapas na ordem, é o Produto Lucrativo, R$ 47, no link da bio.',
+  pasta: 'Iscas · Vídeos',
+};
+const modeloIsca = () => ({ ...MODELO_ISCA, ...(db.modeloIsca || {}) });
+const slugIsca = (t) => normalizar(t).replace(/[^a-z0-9]/g, '').slice(0, 30);
+function automacaoDaIsca(i, antiga) {
+  const m = modeloIsca(), P = i.nome, troca = (t) => String(t || '').replace(/\[PALAVRA\]/g, P).replace(/\[PERGUNTA\]/g, i.pergunta || '').replace(/\s+([!?.,])/g, '$1').trim();
+  return limparAutomacao({
+    ...(antiga || {}), id: antiga?.id, nome: antiga?.nome || `Isca ${P}`, pasta: antiga?.pasta || m.pasta, gatilho: 'comentario', palavras: i.palavras, primeiraPalavra: true, naoRepetirDias: 7,
+    qualquer: false, exata: false, postIds: [], postId: '', ativa: !!i.ativa, respostasPublicas: String(m.publicas || '').split('\n').map((x) => x.trim()).filter(Boolean),
+    blocos: [
+      { id: 'confirma', nome: 'Confirmação + seguir', texto: troca(m.msg1), botoes: [{ titulo: m.botaoSim, tipo: 'bloco', bloco: 'entrega' }, { titulo: m.botaoSeguir, tipo: 'bloco', bloco: 'seguir' }], textoSegue: 'entrega' },
+      { id: 'seguir', nome: 'Vou seguir agora', texto: troca(m.msgSeguir), botoes: [{ titulo: m.botaoSegui, tipo: 'bloco', bloco: 'entrega' }], textoSegue: 'entrega' },
+      { id: 'entrega', nome: 'Entrega', tag: 'isca-' + i.slug, texto: troca(m.msg2), botoes: [{ titulo: m.botaoEntrega, tipo: 'link', url: `${m.pagina}?isca=${i.slug}` }], seguir: 'pergunta' },
+      { id: 'pergunta', nome: 'Pergunta', texto: troca(m.msg3), seguir: m.msg4 ? 'lembrete' : '', seguirHoras: Number(m.horas) || 3 },
+      ...(m.msg4 ? [{ id: 'lembrete', nome: 'Algumas horas depois', texto: troca(m.msg4) }] : []),
+    ],
+    disparos: antiga?.disparos || 0, criadaEm: antiga?.criadaEm,
+  });
+}
+// Cria ou atualiza a automação ligada à isca
+function sincronizarIsca(i) {
+  const k = db.automacoes.findIndex((a) => a.id === i.automacaoId);
+  const antiga = k >= 0 ? db.automacoes[k] : null;
+  const a = automacaoDaIsca(i, antiga);
+  if (antiga) db.automacoes[k] = { ...a, cliques: antiga.cliques || 0, cliquesUnicos: antiga.cliquesUnicos || 0 };
+  else { db.automacoes.unshift(a); i.automacaoId = a.id; }
+  if (a.pasta && !(db.pastas ||= []).includes(a.pasta)) db.pastas.push(a.pasta);
+  return a;
+}
+const iscaPublica = (i) => ({ slug: i.slug, nome: i.nome, desc: i.desc, link: i.link });
+
 const nomeDePasta = (v) => String(v || '').trim().replace(/\s+/g, ' ').slice(0, 40);
 
 function limparAutomacao(a) {
@@ -1576,6 +1620,17 @@ async function rotas(req, res) {
 
   if (p === '/saude') return json(res, 200, { ok: true });
   if (p === '/api/sessao') return json(res, 200, { logado: !!logado(req) }, { 'Cache-Control': 'no-store' });
+
+  // --- Iscas (pública): a página de captura do site pergunta nome, frase e link da isca ---
+  const pubIsca = p.match(/^\/api\/publico\/iscas\/(u_[a-z0-9]+|c_[a-z0-9]+)$/);
+  if (pubIsca) {
+    const cors = { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=60' };
+    if (!usuarios.usuarios[pubIsca[1]] && !todosEspacos().includes(pubIsca[1])) return json(res, 404, { erro: 'conta não encontrada' }, cors);
+    const lista = espaco(pubIsca[1]).iscas || [];
+    const pedida = slugIsca(url.searchParams.get('isca') || '');
+    const i = lista.find((x) => x.slug === pedida && x.ativa);
+    return json(res, i ? 200 : 404, i ? iscaPublica(i) : { erro: 'isca não encontrada' }, cors);
+  }
 
   // --- Prova social (pública): só números reais e depoimentos aprovados pelo administrador ---
   if (p === '/api/publico/prova') {
@@ -1930,6 +1985,25 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
         return json(res, 200, db.automacoes[i]);
       });
     }
+    // Passar iscas para o cadastro de iscas do cliente, ligando cada uma à automação que já existe (pelo nome)
+    if (p === '/api/admin/iscas' && req.method === 'POST') {
+      const alvo = usuarios.usuarios[corpo.uid];
+      if (!alvo) return json(res, 400, { erro: 'Usuário não encontrado' });
+      return comConta(alvo.id, () => {
+        db.iscas ||= [];
+        if (corpo.modelo) db.modeloIsca = { ...(db.modeloIsca || {}), ...corpo.modelo };
+        const feitas = [];
+        for (const x of corpo.iscas || []) {
+          const slug = slugIsca(x.slug || x.nome);
+          if (!slug || db.iscas.some((i) => i.slug === slug)) continue;
+          const auto = db.automacoes.find((a) => a.nome === x.automacao);
+          const i = { slug, nome: String(x.nome).slice(0, 20), palavras: x.palavras, desc: x.desc || '', link: x.link, pergunta: x.pergunta || '', ativa: auto ? auto.ativa : x.ativa !== false, automacaoId: auto?.id, criadaEm: Date.now() };
+          db.iscas.push(i); sincronizarIsca(i); feitas.push(i.nome);
+        }
+        salvar();
+        return json(res, 200, { feitas });
+      });
+    }
     // Testar uma palavra-chave na conta do cliente, ligadas ou desligadas
     if (p === '/api/admin/simular' && req.method === 'POST') {
       const alvo = usuarios.usuarios[corpo.uid];
@@ -2219,6 +2293,52 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
     db.respostasProntas = (Array.isArray(corpo.lista) ? corpo.lista : []).slice(0, 50).map((r) => ({ titulo: String(r.titulo || '').trim().slice(0, 40), texto: String(r.texto || '').trim().slice(0, 1000) })).filter((r) => r.texto);
     salvar();
     return json(res, 200, db.respostasProntas);
+  }
+  if (p === '/api/iscas' && req.method === 'GET') {
+    return json(res, 200, { iscas: (db.iscas || []).map((i) => ({ ...i, pedidos: db.automacoes.find((a) => a.id === i.automacaoId)?.disparos || 0, automacaoExiste: db.automacoes.some((a) => a.id === i.automacaoId) })), modelo: modeloIsca(), padrao: MODELO_ISCA, conta: uidAtual() });
+  }
+  if (p === '/api/iscas' && req.method === 'POST') {
+    const nome = String(corpo.nome || '').trim().slice(0, 20);
+    const slug = slugIsca(corpo.slug || nome);
+    const palavras = (Array.isArray(corpo.palavras) ? corpo.palavras : String(corpo.palavras || '').split(/[,\n]/)).map((x) => x.trim()).filter(Boolean).slice(0, 10);
+    const link = String(corpo.link || '').trim();
+    if (!nome || !slug) return json(res, 400, { erro: 'Dê um nome para a isca (ex.: AULA)' });
+    if (!palavras.length) return json(res, 400, { erro: 'Coloque pelo menos uma palavra-chave' });
+    if (!/^https:\/\//.test(link)) return json(res, 400, { erro: 'O link da isca precisa começar com https://' });
+    db.iscas ||= [];
+    const outra = db.iscas.find((x) => x.slug === slug && x.slug !== corpo.slugOriginal);
+    if (outra) return json(res, 400, { erro: `Já existe uma isca chamada ${outra.nome}` });
+    const palavraUsada = db.iscas.filter((x) => x.slug !== (corpo.slugOriginal || slug)).find((x) => x.palavras.some((w) => palavras.some((v) => soLetras(v) === soLetras(w))));
+    if (palavraUsada) return json(res, 400, { erro: `A palavra já é usada pela isca ${palavraUsada.nome}` });
+    let i = db.iscas.find((x) => x.slug === (corpo.slugOriginal || slug));
+    const dados = { slug, nome, palavras, link, desc: String(corpo.desc || '').trim().slice(0, 160), pergunta: String(corpo.pergunta || '').trim().slice(0, 300), ativa: corpo.ativa !== false };
+    if (i) Object.assign(i, dados); else { i = { ...dados, criadaEm: Date.now() }; db.iscas.push(i); }
+    const lim = limiteAutomacoes();
+    if (i.ativa && db.automacoes.filter((x) => x.ativa && x.id !== i.automacaoId).length >= lim) i.ativa = false;
+    const a = sincronizarIsca(i);
+    registrar('ajuste', '', `Isca ${i.nome} salva${i.ativa ? ' e ligada' : ''}`);
+    salvar();
+    return json(res, 200, { isca: i, automacao: a.nome, aviso: dados.ativa && !i.ativa ? `Seu plano permite ${lim} automações ligadas: a isca foi salva desligada.` : '' });
+  }
+  if (p === '/api/iscas/modelo' && req.method === 'POST') {
+    const novo = {};
+    for (const k of Object.keys(MODELO_ISCA)) if (corpo.modelo && k in corpo.modelo) novo[k] = k === 'horas' ? Math.min(23, Math.max(1, Number(corpo.modelo[k]) || 3)) : String(corpo.modelo[k] ?? '').slice(0, k.startsWith('botao') ? 20 : 640);
+    if (novo.pagina && !/^https:\/\//.test(novo.pagina)) return json(res, 400, { erro: 'O endereço da página precisa começar com https://' });
+    db.modeloIsca = corpo.padrao ? null : novo;
+    for (const i of db.iscas || []) sincronizarIsca(i); // vale para todas as iscas
+    registrar('ajuste', '', 'Modelo das mensagens das iscas atualizado');
+    salvar();
+    return json(res, 200, { modelo: modeloIsca() });
+  }
+  const iscaApagar = p.match(/^\/api\/iscas\/([a-z0-9]+)$/);
+  if (iscaApagar && req.method === 'DELETE') {
+    const i = (db.iscas || []).find((x) => x.slug === iscaApagar[1]);
+    if (!i) return json(res, 404, { erro: 'Isca não encontrada' });
+    db.iscas = db.iscas.filter((x) => x !== i);
+    db.automacoes = db.automacoes.filter((a) => a.id !== i.automacaoId);
+    registrar('ajuste', '', `Isca ${i.nome} excluída`);
+    salvar();
+    return json(res, 200, { ok: true });
   }
   if (p === '/api/variaveis' && req.method === 'POST') {
     const v = {};
