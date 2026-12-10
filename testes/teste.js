@@ -1026,7 +1026,7 @@ servidor.listen(0, async () => {
   let i48 = JSON.parse(r48.body);
   ok(r48.status === 200 && i48.isca.slug === 'aula' && i48.isca.ativa, 'cadastra a isca e já liga');
   const a48 = JSON.parse((await req('GET', '/api/estado', null, H)).body).automacoes.find((x) => x.id === i48.isca.automacaoId);
-  ok(a48 && a48.ativa && a48.primeiraPalavra && a48.naoRepetirDias === 7 && a48.palavras.includes('aulinha') && a48.blocos[2].botoes[0].url.endsWith('/iscas?isca=aula') && a48.blocos[2].tag === 'isca-aula' && a48.blocos[3].texto.startsWith('Você já tem oferta? Ah, e o aula') && a48.blocos[3].seguirHoras === 3, 'cria a automação com o fluxo padrão');
+  ok(a48 && a48.ativa && a48.primeiraPalavra && a48.naoRepetirDias === 7 && a48.palavras.includes('aulinha') && a48.blocos[2].botoes[0].url.endsWith('/iscas?isca=aula') && a48.blocos[2].tag === 'isca-aula' && a48.blocos[3].texto.startsWith('Você já tem oferta?\n\nAh, e o aula') && a48.blocos[3].seguirHoras === 3 && Math.abs(a48.blocos[2].seguirHoras - 2 / 60) < 1e-9 && a48.blocos[3].botoes[0].url === 'https://headrodri.com.br/produto-lucrativo' && a48.blocos[2].botoes[0].titulo === 'PEGAR O MATERIAL', 'cria a automação com o fluxo padrão');
   ok(a48.blocos[0].texto.includes('comentou aula') || a48.blocos[0].texto.includes('comentou AULA'), 'a mensagem 1 usa o nome da isca');
   const pub48 = await req('GET', `/api/publico/iscas/${conta48}?isca=aula`, null, {});
   ok(pub48.status === 200 && JSON.parse(pub48.body).link === 'https://exemplo.notion.site/aula', 'a página pública encontra a isca');

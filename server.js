@@ -1473,28 +1473,30 @@ function listaDePastas() {
 const MODELO_ISCA = {
   pagina: 'https://headrodri.com.br/iscas',
   publicas: 'Te mandei no Direct! 📩\nEnviado! Confere seu Direct 👀',
-  msg1: 'Oi! Vi que você comentou [PALAVRA]. Antes de te mandar: você já me segue? 😂 É aqui que eu posto os próximos passos pra transformar seu conhecimento em produto lucrativo com IA, um de cada vez.',
+  msg1: 'Oi! Vi que você comentou [PALAVRA]. 👋\n\nAntes de te mandar: você já me segue? 😂\n\nÉ aqui que eu posto os próximos passos pra transformar seu conhecimento em produto lucrativo com IA, um de cada vez.',
   botaoSim: 'Já sigo, manda aí', botaoSeguir: 'Vou seguir agora',
-  msgSeguir: 'Boa! Segue lá e toca aqui quando seguir 👇', botaoSegui: 'Segui, pode mandar',
-  msg2: 'Aqui está seu [PALAVRA] 👇 É só confirmar seu WhatsApp e e-mail que eu libero na hora.', botaoEntrega: 'Liberar agora',
-  msg3: '[PERGUNTA] Ah, e o [PALAVRA] é só uma das etapas. O caminho inteiro, pra descobrir e estruturar seu produto em aproximadamente 40 minutos com a IA fazendo a parte pesada, está no link da bio.',
+  msgSeguir: 'Boa! Segue lá e toca aqui quando seguir. 👇', botaoSegui: 'Segui, pode mandar',
+  msg2: 'Tá aqui seu [PALAVRA] 👇', botaoEntrega: 'PEGAR O MATERIAL',
+  minutosPergunta: 2,
+  msg3: '[PERGUNTA]\n\nAh, e o [PALAVRA] é só uma das etapas.\n\nO caminho inteiro, pra descobrir e estruturar seu produto em aproximadamente 40 minutos com a IA fazendo a parte pesada, é o Produto Lucrativo: 👇',
   horas: 3,
-  msg4: 'Conseguiu abrir o [PALAVRA]? Faz ele hoje, leva poucos minutos. E se quiser o processo completo, com todas as etapas na ordem, é o Produto Lucrativo, R$ 47, no link da bio.',
+  msg4: 'Conseguiu abrir o [PALAVRA]? Faz ele hoje, leva poucos minutos.\n\nE se quiser o processo completo, com todas as etapas na ordem, é o Produto Lucrativo, R$ 47. 👇',
+  botaoProduto: 'Produto Lucrativo', linkProduto: 'https://headrodri.com.br/produto-lucrativo',
   pasta: 'Iscas · Vídeos',
 };
 const modeloIsca = () => ({ ...MODELO_ISCA, ...(db.modeloIsca || {}) });
 const slugIsca = (t) => normalizar(t).replace(/[^a-z0-9]/g, '').slice(0, 30);
 function automacaoDaIsca(i, antiga) {
-  const m = modeloIsca(), P = i.nome, troca = (t) => String(t || '').replace(/\[PALAVRA\]/g, P).replace(/\[PERGUNTA\]/g, i.pergunta || '').replace(/\s+([!?.,])/g, '$1').trim();
+  const m = modeloIsca(), produto = /^https?:\/\//.test(m.linkProduto || '') ? [{ titulo: m.botaoProduto || 'Produto Lucrativo', tipo: 'link', url: m.linkProduto }] : [], P = i.nome, troca = (t) => String(t || '').replace(/\[PALAVRA\]/g, P).replace(/\[PERGUNTA\]/g, i.pergunta || '').replace(/\s+([!?.,])/g, '$1').trim();
   return limparAutomacao({
     ...(antiga || {}), id: antiga?.id, nome: antiga?.nome || `Isca ${P}`, pasta: antiga?.pasta || m.pasta, gatilho: 'comentario', palavras: i.palavras, primeiraPalavra: true, naoRepetirDias: 7,
     qualquer: false, exata: false, postIds: [], postId: '', ativa: !!i.ativa, respostasPublicas: String(m.publicas || '').split('\n').map((x) => x.trim()).filter(Boolean),
     blocos: [
       { id: 'confirma', nome: 'Confirmação + seguir', texto: troca(m.msg1), botoes: [{ titulo: m.botaoSim, tipo: 'bloco', bloco: 'entrega' }, { titulo: m.botaoSeguir, tipo: 'bloco', bloco: 'seguir' }], textoSegue: 'entrega' },
       { id: 'seguir', nome: 'Vou seguir agora', texto: troca(m.msgSeguir), botoes: [{ titulo: m.botaoSegui, tipo: 'bloco', bloco: 'entrega' }], textoSegue: 'entrega' },
-      { id: 'entrega', nome: 'Entrega', tag: 'isca-' + i.slug, texto: troca(m.msg2), botoes: [{ titulo: m.botaoEntrega, tipo: 'link', url: `${m.pagina}?isca=${i.slug}` }], seguir: 'pergunta' },
-      { id: 'pergunta', nome: 'Pergunta', texto: troca(m.msg3), seguir: m.msg4 ? 'lembrete' : '', seguirHoras: Number(m.horas) || 3 },
-      ...(m.msg4 ? [{ id: 'lembrete', nome: 'Algumas horas depois', texto: troca(m.msg4) }] : []),
+      { id: 'entrega', nome: 'Entrega', tag: 'isca-' + i.slug, texto: troca(m.msg2), botoes: [{ titulo: m.botaoEntrega, tipo: 'link', url: `${m.pagina}?isca=${i.slug}` }], seguir: 'pergunta', seguirHoras: (Number(m.minutosPergunta) || 0) / 60 },
+      { id: 'pergunta', nome: 'Pergunta', texto: troca(m.msg3), botoes: produto, seguir: m.msg4 ? 'lembrete' : '', seguirHoras: Number(m.horas) || 3 },
+      ...(m.msg4 ? [{ id: 'lembrete', nome: 'Algumas horas depois', texto: troca(m.msg4), botoes: produto }] : []),
     ],
     disparos: antiga?.disparos || 0, criadaEm: antiga?.criadaEm,
   });
@@ -1993,7 +1995,7 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
       if (!alvo) return json(res, 400, { erro: 'Usuário não encontrado' });
       return comConta(alvo.id, () => {
         db.iscas ||= [];
-        if (corpo.modelo) db.modeloIsca = { ...(db.modeloIsca || {}), ...corpo.modelo };
+        if (corpo.modelo) { db.modeloIsca = { ...(db.modeloIsca || {}), ...corpo.modelo }; for (const i of db.iscas) sincronizarIsca(i); }
         const feitas = [];
         for (const x of corpo.iscas || []) {
           const slug = slugIsca(x.slug || x.nome);
@@ -2324,7 +2326,7 @@ async function rotasDaConta(req, res, p, url, uidLogado) {
   }
   if (p === '/api/iscas/modelo' && req.method === 'POST') {
     const novo = {};
-    for (const k of Object.keys(MODELO_ISCA)) if (corpo.modelo && k in corpo.modelo) novo[k] = k === 'horas' ? Math.min(23, Math.max(1, Number(corpo.modelo[k]) || 3)) : String(corpo.modelo[k] ?? '').slice(0, k.startsWith('botao') ? 20 : 640);
+    for (const k of Object.keys(MODELO_ISCA)) if (corpo.modelo && k in corpo.modelo) novo[k] = k === 'horas' ? Math.min(23, Math.max(1, Number(corpo.modelo[k]) || 3)) : k === 'minutosPergunta' ? Math.min(60, Math.max(0, Number(corpo.modelo[k]) || 0)) : String(corpo.modelo[k] ?? '').slice(0, k.startsWith('botao') ? 20 : 640);
     if (novo.pagina && !/^https:\/\//.test(novo.pagina)) return json(res, 400, { erro: 'O endereço da página precisa começar com https://' });
     db.modeloIsca = corpo.padrao ? null : novo;
     for (const i of db.iscas || []) sincronizarIsca(i); // vale para todas as iscas

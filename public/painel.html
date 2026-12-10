@@ -684,8 +684,9 @@
           <div class="linha" style="gap:10px;flex-wrap:nowrap"><input id="miBotaoSim" maxlength="20"><input id="miBotaoSeguir" maxlength="20"></div>
           <label>Se tocar em "seguir agora"</label><textarea id="miMsgSeguir" maxlength="640" style="min-height:60px"></textarea><input id="miBotaoSegui" maxlength="20" style="margin-top:8px">
           <label>Mensagem 2 (entrega)</label><textarea id="miMsg2" maxlength="640"></textarea><input id="miBotaoEntrega" maxlength="20" style="margin-top:8px">
-          <label>Mensagem 3 (logo depois)</label><textarea id="miMsg3" maxlength="640"></textarea>
+          <label>Mensagem 3</label><select id="miMinutos"><option value="0">Logo depois da entrega</option><option value="2">2 minutos depois da entrega</option><option value="5">5 minutos depois</option><option value="10">10 minutos depois</option></select><textarea id="miMsg3" maxlength="640" style="margin-top:8px"></textarea>
           <label>Mensagem 4 (deixe vazio para não mandar)</label><select id="miHoras"><option value="1">1 hora depois</option><option value="2">2 horas depois</option><option value="3">3 horas depois</option><option value="6">6 horas depois</option><option value="12">12 horas depois</option><option value="23">23 horas depois</option></select><textarea id="miMsg4" maxlength="640" style="margin-top:8px"></textarea>
+          <label>Botão das mensagens 3 e 4 (produto)</label><div class="linha" style="gap:10px;flex-wrap:nowrap"><input id="miBotaoProduto" maxlength="20"><input id="miLinkProduto" inputmode="url" autocapitalize="off" placeholder="https://... (vazio = sem botão)"></div>
           <label>Respostas públicas no comentário (uma por linha)</label><textarea id="miPublicas" maxlength="640" style="min-height:60px"></textarea>
           <label>Endereço da página de captura</label><input id="miPagina" inputmode="url" autocapitalize="off">
           <div class="linha" style="margin-top:12px"><button class="btn" onclick="salvarModeloIsca()">Salvar modelo</button><button class="btn sec" onclick="salvarModeloIsca(true)">Voltar ao padrão</button></div>
@@ -1243,7 +1244,7 @@ let ISCAS = { iscas: [], modelo: {} };
 async function carregarIscas() {
   try { ISCAS = await api('/api/iscas'); } catch (e) { return toast(e.message); }
   const m = ISCAS.modelo;
-  const campos = { miMsg1: 'msg1', miBotaoSim: 'botaoSim', miBotaoSeguir: 'botaoSeguir', miMsgSeguir: 'msgSeguir', miBotaoSegui: 'botaoSegui', miMsg2: 'msg2', miBotaoEntrega: 'botaoEntrega', miMsg3: 'msg3', miHoras: 'horas', miMsg4: 'msg4', miPublicas: 'publicas', miPagina: 'pagina' };
+  const campos = { miMsg1: 'msg1', miBotaoSim: 'botaoSim', miBotaoSeguir: 'botaoSeguir', miMsgSeguir: 'msgSeguir', miBotaoSegui: 'botaoSegui', miMsg2: 'msg2', miBotaoEntrega: 'botaoEntrega', miMsg3: 'msg3', miHoras: 'horas', miMsg4: 'msg4', miMinutos: 'minutosPergunta', miBotaoProduto: 'botaoProduto', miLinkProduto: 'linkProduto', miPublicas: 'publicas', miPagina: 'pagina' };
   for (const [id, k] of Object.entries(campos)) $(id).value = m[k] ?? '';
   desenharIscas();
 }
@@ -1288,7 +1289,7 @@ async function excluirIsca() {
 }
 async function salvarModeloIsca(padrao) {
   if (padrao && !confirm('Voltar todas as mensagens das iscas para o texto padrão?')) return;
-  const modelo = { msg1: $('miMsg1').value, botaoSim: $('miBotaoSim').value, botaoSeguir: $('miBotaoSeguir').value, msgSeguir: $('miMsgSeguir').value, botaoSegui: $('miBotaoSegui').value, msg2: $('miMsg2').value, botaoEntrega: $('miBotaoEntrega').value, msg3: $('miMsg3').value, horas: $('miHoras').value, msg4: $('miMsg4').value, publicas: $('miPublicas').value, pagina: $('miPagina').value.trim() };
+  const modelo = { msg1: $('miMsg1').value, botaoSim: $('miBotaoSim').value, botaoSeguir: $('miBotaoSeguir').value, msgSeguir: $('miMsgSeguir').value, botaoSegui: $('miBotaoSegui').value, msg2: $('miMsg2').value, botaoEntrega: $('miBotaoEntrega').value, msg3: $('miMsg3').value, horas: $('miHoras').value, msg4: $('miMsg4').value, minutosPergunta: $('miMinutos').value, botaoProduto: $('miBotaoProduto').value, linkProduto: $('miLinkProduto').value.trim(), publicas: $('miPublicas').value, pagina: $('miPagina').value.trim() };
   try { await api('/api/iscas/modelo', { method: 'POST', body: padrao ? { padrao: true } : { modelo } }); toast('Modelo salvo: todas as iscas foram atualizadas ✓'); await carregarIscas(); carregar(true); } catch (e) { toast(e.message); }
 }
 
